@@ -85,11 +85,23 @@ final class MCPClient
     }
 
     /**
+     * @return ArrayClass<ToolDescriptor>
+     * @throws MCPClientException
+     */
+    private function loadTools(): ArrayClass
+    {
+        $tools = $this->loadToolPages();
+        $names = $tools->map(fn(ToolDescriptor $tool): string => $tool->name);
+        $duplicate = $names->first(fn(string $name, int $index): bool => $names->firstIndex(fn(string $other): bool => $other === $name) !== $index);
+        return $duplicate === null ? $tools : throw new MCPClientException("The MCP server listed the tool $duplicate more than once.", false);
+    }
+
+    /**
      * @param Set<string> $cursors
      * @return ArrayClass<ToolDescriptor>
      * @throws MCPClientException
      */
-    private function loadTools(?string $cursor = null, Set $cursors = new Set()): ArrayClass
+    private function loadToolPages(?string $cursor = null, Set $cursors = new Set()): ArrayClass
     {
         $this->initialize();
         $result = $this->request(MCPMethod::toolsList, $cursor === null ? null : new Dictionary(["cursor" => $cursor]), $this->catalogTimeout);
@@ -112,7 +124,7 @@ final class MCPClient
         if ($cursors->count === self::maximumCatalogPages) {
             throw new MCPClientException("The MCP server paginated its catalogue beyond " . self::maximumCatalogPages . " pages.", false);
         }
-        return $page->appendingContentsOf($this->loadTools($nextCursor, $cursors));
+        return $page->appendingContentsOf($this->loadToolPages($nextCursor, $cursors));
     }
 
     /** @throws MCPClientException */

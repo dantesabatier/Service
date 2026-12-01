@@ -314,6 +314,21 @@ final class MCPClientTest extends TestCase
     }
 
     #[Test]
+    public function aToolListedTwiceAcrossPagesIsAProtocolFailure(): void
+    {
+        $transport = new RecordingMCPTransport(new ArrayClass([
+            $this->response(1, ["protocolVersion" => "2025-11-25"], new Dictionary([MCPSessionHeader => "session-duplicate"])),
+            new MCPClientResponse(202),
+            $this->response(2, ["tools" => [["name" => "search", "inputSchema" => ["type" => "object"]], ["name" => "render", "inputSchema" => ["type" => "object"]]], "nextCursor" => "page-2"]),
+            $this->response(3, ["tools" => [["name" => "search", "inputSchema" => ["type" => "object"]]]]),
+        ]));
+
+        $this->expectException(MCPClientException::class);
+        $this->expectExceptionMessageIsOrContains("listed the tool search more than once");
+        new MCPClient($transport)->tools;
+    }
+
+    #[Test]
     public function aRepeatedCatalogueCursorIsAProtocolFailure(): void
     {
         $transport = new RecordingMCPTransport(new ArrayClass([

@@ -10,6 +10,8 @@ This implementation serves the stateful, handshake-era MCP revisions `2025-03-26
 
 It does not yet implement the stateless `2026-07-28` lifecycle: there is no `server/discover`, per-request capability metadata, or `Mcp-Method`/`Mcp-Name` routing. A client that supports both eras must select its legacy or handshake mode, or explicitly request one of the supported revisions. See the [official 2026-07-28 release notes](https://blog.modelcontextprotocol.io/posts/2026-07-28/) for the lifecycle differences.
 
+`MCPClient`, the client side that consumes remote servers, speaks the same handshake-era revisions over Streamable HTTP. It accepts answers sent as JSON or as an event stream, works with or without an `Mcp-Session-Id`, and follows `tools/list` pagination. It does not resume a stream with `Last-Event-ID`, and it does not answer requests a server sends inside one: it declares no client capabilities, so a server has no reason to ask it for sampling or elicitation. A tool result's content that is not text reaches the model as a marker naming what was omitted.
+
 ## Conventions
 
 These hold across every tool:

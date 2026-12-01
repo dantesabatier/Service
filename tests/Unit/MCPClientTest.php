@@ -34,6 +34,8 @@ use Sabatier\Service\MCP\MCPClient;
 use Sabatier\Service\MCP\MCPClientException;
 use Sabatier\Service\MCP\MCPClientResponse;
 use Sabatier\Service\MCP\MCPTransport;
+use Sabatier\Service\MCP\Response\ContentItem;
+use Sabatier\Service\MCP\Response\ToolDescriptor;
 use Sabatier\Service\MCP\StreamableHTTPMCPTransport;
 use stdClass;
 use const Sabatier\Service\MCPProtocolVersionHeader;
@@ -164,18 +166,184 @@ final class MCPClientTest extends TestCase
     }
 
     #[Test]
-    public function malformedRemoteContentIsAProtocolFailure(): void
+    public function contentTheModelCannotReadIsReplacedByAMarker(): void
     {
         $transport = new RecordingMCPTransport(new ArrayClass([
             $this->response(1, ["protocolVersion" => "2025-11-25"], new Dictionary([MCPSessionHeader => "session-3"])),
             new MCPClientResponse(202),
-            $this->response(2, ["content" => [["type" => "image", "data" => "..."]]]),
+            $this->response(2, ["content" => [
+                ["type" => "text", "text" => "chart rendered"],
+                ["type" => "image", "data" => "...", "mimeType" => "image/png"],
+                ["type" => "audio", "data" => "..."],
+                ["type" => "resource_link", "uri" => "file:///report.pdf", "name" => "report.pdf"],
+                ["type" => "resource_link", "uri" => "file:///unnamed"],
+                ["type" => "resource", "resource" => ["uri" => "file:///notes.txt", "text" => "embedded notes"]],
+                ["type" => "resource", "resource" => ["uri" => "file:///photo.jpg", "blob" => "...", "mimeType" => "image/jpeg"]],
+                ["type" => "hologram"],
+            ]]),
+        ]));
+        $client = new MCPClient($transport);
+
+        $result = $client->callTool("render", new Dictionary());
+
+        $this->assertSame([
+            "chart rendered",
+            "[image content (image/png) omitted]",
+            "[audio content omitted]",
+            "[Resource link: report.pdf — file:///report.pdf]",
+            "[Resource link: file:///unnamed]",
+            "embedded notes",
+            "[resource file:///photo.jpg (image/jpeg) omitted]",
+            "[hologram content omitted]",
+        ], $result->content->map(fn(ContentItem $item): string => $item->text)->array);
+    }
+
+    /** @return iterable<string, array{mixed, string}> */
+    public static function malformedContentProvider(): iterable
+    {
+        yield "an item that is not an object" => ["text", "malformed tool content"];
+        yield "an item without a type" => [["text" => "orphan"], "malformed tool content"];
+        yield "text without its text" => [["type" => "text"], "malformed text content"];
+        yield "a link without a uri" => [["type" => "resource_link", "name" => "report.pdf"], "malformed resource_link content"];
+        yield "a resource without a uri" => [["type" => "resource", "resource" => ["text" => "notes"]], "malformed resource content"];
+    }
+
+    #[Test]
+    #[DataProvider("malformedContentProvider")]
+    public function malformedRemoteContentIsAProtocolFailure(mixed $item, string $expected): void
+    {
+        $transport = new RecordingMCPTransport(new ArrayClass([
+            $this->response(1, ["protocolVersion" => "2025-11-25"], new Dictionary([MCPSessionHeader => "session-3"])),
+            new MCPClientResponse(202),
+            $this->response(2, ["content" => [$item]]),
         ]));
         $client = new MCPClient($transport);
 
         $this->expectException(MCPClientException::class);
-        $this->expectExceptionMessageIsOrContains("unsupported tool content");
+        $this->expectExceptionMessageIsOrContains($expected);
         $client->callTool("render", new Dictionary());
+    }
+
+    #[Test]
+    public function anEventStreamAnswerIsTheMessageCarryingTheRequestIdentifier(): void
+    {
+        $answer = json_encode(["jsonrpc" => "2.0", "id" => 2, "result" => ["content" => [["type" => "text", "text" => "streamed"]]]], JSON_THROW_ON_ERROR);
+        $transport = new RecordingMCPTransport(new ArrayClass([
+            $this->response(1, ["protocolVersion" => "2025-11-25"], new Dictionary([MCPSessionHeader => "session-sse"])),
+            new MCPClientResponse(202),
+            $this->eventStream(": keep-alive\r\n\r\nevent: message\r\ndata: {\"jsonrpc\": \"2.0\", \"method\": \"notifications/progress\", \"params\": {}}\r\n\r\nid: 7\r\ndata: {\"jsonrpc\": \"2.0\", \"id\": 2, \"method\": \"ping\"}\r\n\r\ndata: $answer\r\n\r\n"),
+        ]));
+        $client = new MCPClient($transport);
+
+        $result = $client->callTool("search", new Dictionary());
+
+        $this->assertSame("streamed", $result->text);
+    }
+
+    #[Test]
+    public function anEventSpreadOverSeveralDataLinesIsJoinedBeforeDecoding(): void
+    {
+        $transport = new RecordingMCPTransport(new ArrayClass([
+            $this->eventStream("data: {\"jsonrpc\": \"2.0\",\ndata:\"id\": 1,\ndata: \"result\": {\"protocolVersion\": \"2025-11-25\"}}\n\n"),
+            new MCPClientResponse(202),
+            $this->eventStream("data: {\"jsonrpc\": \"2.0\", \"id\": 2,\rdata: \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"joined\"}]}}\r\r"),
+        ]));
+        $client = new MCPClient($transport);
+
+        $this->assertSame("joined", $client->callTool("search", new Dictionary())->text);
+        $this->assertSame("2025-11-25", $client->protocolVersion);
+    }
+
+    #[Test]
+    public function aStreamThatEndsWithoutTheAnswerIsWorthRetrying(): void
+    {
+        $exception = $this->failureFor($this->eventStream("data: {\"jsonrpc\": \"2.0\", \"method\": \"notifications/message\"}\n\ndata: {\"jsonrpc\": \"2.0\", \"id\": 1, \"result\": {}}"));
+        $this->assertStringContainsString("ended the event stream without answering", $exception->getMessage());
+        $this->assertTrue($exception->isTransient);
+    }
+
+    #[Test]
+    public function theMediaTypeIgnoresItsParametersAndTheHeaderCase(): void
+    {
+        $response = new MCPClientResponse(200, new Dictionary(["content-type" => "text/event-stream; charset=utf-8"]));
+        $this->assertSame("text/event-stream", $response->mimeType);
+        $this->assertNull(new MCPClientResponse(200)->mimeType);
+    }
+
+    #[Test]
+    public function aServerThatIssuesNoSessionIsUsedWithoutOne(): void
+    {
+        $transport = new RecordingMCPTransport(new ArrayClass([
+            $this->response(1, ["protocolVersion" => "2025-11-25"]),
+            new MCPClientResponse(202),
+            $this->response(2, ["content" => [["type" => "text", "text" => "stateless"]]]),
+            new MCPClientResponse(404, body: "no such tool endpoint"),
+        ]));
+        $client = new MCPClient($transport);
+
+        $this->assertSame("stateless", $client->callTool("search", new Dictionary())->text);
+        $this->assertNull($client->sessionIdentifier);
+        $this->assertSame(3, $transport->messages->count);
+        $this->assertNull($transport->headers[2][MCPSessionHeader]);
+        $this->assertSame("2025-11-25", $transport->headers[2][MCPProtocolVersionHeader]);
+        try {
+            $client->callTool("search", new Dictionary());
+            $this->fail("A 404 must fail the call.");
+        } catch (MCPClientException $exception) {
+            $this->assertFalse($exception->isTransient);
+        }
+        $this->assertSame("2025-11-25", $client->protocolVersion);
+    }
+
+    #[Test]
+    public function aPaginatedCatalogueIsFollowedToItsLastPage(): void
+    {
+        $transport = new RecordingMCPTransport(new ArrayClass([
+            $this->response(1, ["protocolVersion" => "2025-11-25"], new Dictionary([MCPSessionHeader => "session-pages"])),
+            new MCPClientResponse(202),
+            $this->response(2, ["tools" => [["name" => "search", "inputSchema" => ["type" => "object"]]], "nextCursor" => "page-2"]),
+            $this->response(3, ["tools" => [["name" => "render", "inputSchema" => ["type" => "object"]]], "nextCursor" => ""]),
+        ]));
+        $client = new MCPClient($transport);
+
+        $tools = $client->tools;
+
+        $this->assertSame(["search", "render"], $tools->map(fn(ToolDescriptor $tool): string => $tool->name)->array);
+        $this->assertNull($transport->messages[2]["params"]);
+        $this->assertSame("page-2", $transport->messages[3]["params"]["cursor"]);
+    }
+
+    #[Test]
+    public function aRepeatedCatalogueCursorIsAProtocolFailure(): void
+    {
+        $transport = new RecordingMCPTransport(new ArrayClass([
+            $this->response(1, ["protocolVersion" => "2025-11-25"], new Dictionary([MCPSessionHeader => "session-loop"])),
+            new MCPClientResponse(202),
+            $this->response(2, ["tools" => [], "nextCursor" => "again"]),
+            $this->response(3, ["tools" => [], "nextCursor" => "again"]),
+        ]));
+
+        $this->expectException(MCPClientException::class);
+        $this->expectExceptionMessageIsOrContains("repeated a catalogue cursor");
+        new MCPClient($transport)->tools;
+    }
+
+    #[Test]
+    public function aCatalogueBeyondThePageLimitIsAProtocolFailure(): void
+    {
+        $pages = new ArrayClass(range(2, 52))->map(fn(int $identifier): MCPClientResponse => $this->response($identifier, ["tools" => [], "nextCursor" => "page-$identifier"]));
+        $transport = new RecordingMCPTransport(new ArrayClass([
+            $this->response(1, ["protocolVersion" => "2025-11-25"], new Dictionary([MCPSessionHeader => "session-endless"])),
+            new MCPClientResponse(202),
+        ])->appendingContentsOf($pages));
+
+        try {
+            new MCPClient($transport)->tools;
+            $this->fail("An endless catalogue must fail.");
+        } catch (MCPClientException $exception) {
+            $this->assertStringContainsString("beyond 50 pages", $exception->getMessage());
+        }
+        $this->assertSame(52, $transport->messages->count);
     }
 
     #[Test]
@@ -433,6 +601,11 @@ final class MCPClientTest extends TestCase
     private function response(int $identifier, array $result, Dictionary $headers = new Dictionary()): MCPClientResponse
     {
         return new MCPClientResponse(200, $headers, json_encode(["jsonrpc" => "2.0", "id" => $identifier, "result" => $result], JSON_THROW_ON_ERROR));
+    }
+
+    private function eventStream(string $body): MCPClientResponse
+    {
+        return new MCPClientResponse(200, new Dictionary(["Content-Type" => "text/event-stream"]), $body);
     }
 }
 

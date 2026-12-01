@@ -10,6 +10,17 @@ onward.
 ### Added
 
 - `AuthenticationAuthorizationNameKey`, `AuthenticationAuthorizationTypeKey` and `AuthenticationAuthorizationScopeKey`, the keys of an `Authorization`'s `name`, `type` and `scope`, alongside the existing `AuthenticationRoleNameKey`.
+- `MCPClientResponse::$mimeType`, the media type of the response body without its parameters.
+
+### Fixed
+
+- `MCPClient` now works with remote MCP servers that follow the Streamable HTTP transport strictly. The transport accepts `text/event-stream` as well as `application/json`, so a strict server no longer answers `406`. A response sent as an event stream is read: the answer is the message carrying the request's identifier, and the server's notifications and requests ahead of it are skipped. A stream that ends without the answer fails as transient.
+- `MCPClient` no longer requires the server to issue an `Mcp-Session-Id`, which the specification leaves optional. Without a session, no session header is sent, and a `404` is reported as a permanent failure instead of an expired session.
+- `MCPClient` follows `nextCursor` in `tools/list`, so a paginated catalogue is no longer cut to its first page. A repeated cursor, or more than 50 pages, fails the catalogue.
+
+### Changed
+
+- A remote tool result containing content other than text no longer fails the whole call. `image`, `audio`, binary `resource` and unknown content types become a marker naming what was omitted (`[image content (image/png) omitted]`), a `resource_link` becomes `[Resource link: name — uri]`, and an embedded text `resource` becomes its text. Only a malformed item still fails, now with "malformed … content" instead of "unsupported tool content".
 
 ## [1.11.10] - 2026-11-21
 

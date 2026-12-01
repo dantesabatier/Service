@@ -43,7 +43,7 @@ final readonly class StreamableHTTPMCPTransport implements MCPTransport
         $request = new URLRequest($this->endpoint, timeoutInterval: $effectiveTimeout);
         $request->httpMethod = HTTPRequestMethod::post;
         $request->allHTTPHeaderFields = clone $this->additionalHeaders;
-        $request->setValueForHttpHeaderField("application/json", "Accept");
+        $request->setValueForHttpHeaderField("application/json, text/event-stream", "Accept");
         $request->setValueForHttpHeaderField("application/json", "Content-Type");
         $headers->forEach(fn(string $value, string $field) => $request->setValueForHttpHeaderField($value, $field));
         try {

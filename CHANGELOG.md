@@ -7,6 +7,8 @@ onward.
 
 ## [Unreleased]
 
+## [1.11.11] - 2026-12-01
+
 ### Added
 
 - `AuthenticationAuthorizationNameKey`, `AuthenticationAuthorizationTypeKey` and `AuthenticationAuthorizationScopeKey`, the keys of an `Authorization`'s `name`, `type` and `scope`, alongside the existing `AuthenticationRoleNameKey`.

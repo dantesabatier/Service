@@ -7,6 +7,12 @@ onward.
 
 ## [Unreleased]
 
+## [1.11.12] - 2026-12-04
+
+### Changed
+
+- Persistent space update and delete requests without an object ID now return a localized bad-request message.
+
 ## [1.11.11] - 2026-12-01
 
 ### Added

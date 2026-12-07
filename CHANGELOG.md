@@ -7,6 +7,8 @@ onward.
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-07
+
 ### Added
 
 - `TranscriptionClient`, which transcribes a recording through an OpenAI-compatible `/v1/audio/transcriptions` endpoint, including local servers such as whisper.cpp and speaches.

@@ -7,6 +7,17 @@ onward.
 
 ## [Unreleased]
 
+### Added
+
+- `TranscriptionClient`, which transcribes a recording through an OpenAI-compatible `/v1/audio/transcriptions` endpoint, including local servers such as whisper.cpp and speaches.
+- `ProviderClient`, the HTTP transport, timeouts and retries now shared by `LLMClient` and `TranscriptionClient`.
+
+### Changed
+
+- `LLMClient` extends `ProviderClient`; its public properties and constructor are unchanged.
+- A provider failure reported in FastAPI's `detail` field now reaches the `LLMProviderException` message instead of only the HTTP status.
+- Requires `sabatier/foundation` 1.3.0, whose MIME table maps the audio types `TranscriptionClient` names recordings from.
+
 ## [1.11.12] - 2026-12-04
 
 ### Changed

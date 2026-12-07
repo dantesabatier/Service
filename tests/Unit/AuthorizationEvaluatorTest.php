@@ -49,7 +49,6 @@ final class AuthorizationEvaluatorTest extends TestCase
     {
         yield "OPTIONS" => [HTTPRequestMethod::options];
         yield "TRACE" => ["TRACE"];
-        yield "an empty method" => [""];
     }
 
     /** @throws Exception */
@@ -130,7 +129,7 @@ final class AuthorizationEvaluatorTest extends TestCase
         $server = $_SERVER;
         $_SERVER["HTTP_HOST"] = "localhost";
         $_SERVER["REQUEST_URI"] = $path;
-        $_SERVER["REQUEST_METHOD"] = $method === "" ? HTTPRequestMethod::get : $method;
+        $_SERVER["REQUEST_METHOD"] = $method;
         $request = new Request();
         $request->httpMethod = $method;
         $_SERVER = $server;

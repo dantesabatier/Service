@@ -79,7 +79,7 @@ final class DomainLoopConformanceTest extends LLMAgentLoopConformanceTestCase
 
 ## Provider clients
 
-All clients normalize provider responses into `LLMTurn` and share timeout and retry controls from `LLMClient`.
+All clients normalize provider responses into `LLMTurn` and share timeout and retry controls from `ProviderClient`, the transport `LLMClient` extends.
 
 | Client              | Wire API                           | Authentication          |
 |---------------------|------------------------------------|-------------------------|
@@ -121,6 +121,21 @@ $client->extraBody["cache_control"] = ["type" => "ephemeral"];
 The automatic option may also be combined with prefix breakpoints. Applications supplying custom block markers or TTLs must respect Anthropic's breakpoint count and TTL-ordering rules. Cache eligibility, minimum prompt size and expiry are provider-specific; a marker does not guarantee a hit. See [Anthropic prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching).
 
 Anthropic input usage is normalized as `input_tokens + cache_creation_input_tokens + cache_read_input_tokens`, whether caching was enabled through this option or through `extraBody`. These tokens all count toward run budgets and trace totals. The nested `cache_creation` TTL breakdown is not added again. These totals measure tokens, not money: cached input has different billing rates, and the runtime does not calculate cost or expose separate cache-hit counters.
+
+## Transcription
+
+`TranscriptionClient` turns a recording into text through an OpenAI-compatible `/v1/audio/transcriptions` endpoint. It shares the transport, timeouts and retries of the LLM clients, so a provider failure surfaces as the same `LLMProviderException` carrying the provider's own message. Local servers that speak the same API, such as whisper.cpp or speaches, work by pointing `endpoint` at them; `key` may then be omitted.
+
+```php
+use Sabatier\Foundation\URL;
+use Sabatier\Service\LLM\TranscriptionClient;
+
+$client = new TranscriptionClient("gpt-4o-mini-transcribe", new URL("https://api.openai.com/v1/audio/transcriptions"), $key);
+$client->language = "es";
+$text = $client->transcribe($audio, "audio/webm;codecs=opus", "Entities: Order, Customer.");
+```
+
+The MIME type names the recording's format. The endpoint infers the format from the file name, so the client names the file with the first extension `URLFileTypeMappings` lists for that type that the endpoint accepts (`audio/webm;codecs=opus` is sent as `recording.webm`, not as the preferred `weba`). A format the endpoint does not accept throws `UnsupportedMediaTypeException` before anything is sent. The optional prompt steers spelling, such as domain vocabulary the model would otherwise guess.
 
 ## Building the in-process tool catalogue
 

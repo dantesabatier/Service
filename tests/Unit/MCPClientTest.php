@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace Sabatier\Service\Tests\Unit;
 
+use Exception;
 use InvalidArgumentException;
 use JsonException;
 use Override;
@@ -17,8 +18,10 @@ use ReflectionProperty;
 use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\Dictionary;
 use Sabatier\Foundation\Error;
+use Sabatier\Foundation\FileManager;
 use Sabatier\Foundation\Networking\HTTPStatusCode;
 use Sabatier\Foundation\URL;
+use Sabatier\Foundation\UUID;
 use Sabatier\Service\LLM\LLMClock;
 use Sabatier\Service\LLM\LLMAgent;
 use Sabatier\Service\LLM\LLMClient;
@@ -633,11 +636,55 @@ final class MCPClientTest extends TestCase
     #[Test]
     public function aStatelessToolNameThatIsNotPlainASCIIIsSentEncoded(): void
     {
-        $transport = new RecordingMCPTransport(new ArrayClass([$this->discovered(), $this->response(2, ["content" => [["type" => "text", "text" => "ok"]]])]));
+        $transport = new RecordingMCPTransport(new ArrayClass([$this->discovered(), $this->catalogue(2, ["name" => "café", "inputSchema" => ["type" => "object"]]), $this->response(3, ["content" => [["type" => "text", "text" => "ok"]]])]));
 
         new MCPClient($transport)->callTool("café", new Dictionary());
 
-        $this->assertSame("=?base64?Y2Fmw6k=?=", $transport->headers[1][MCPNameHeader]);
+        $this->assertSame("=?base64?Y2Fmw6k=?=", $transport->headers[2][MCPNameHeader]);
+    }
+
+    #[Test]
+    public function aToolWhoseParameterHeaderIsInvalidIsLeftOutOfTheCatalogue(): void
+    {
+        $transport = new RecordingMCPTransport(new ArrayClass([
+            $this->discovered(),
+            $this->catalogue(2, ["name" => "search", "inputSchema" => ["type" => "object", "properties" => ["region" => ["type" => "string", "x-mcp-header" => "Region"]]]], ["name" => "weigh", "inputSchema" => ["type" => "object", "properties" => ["mass" => ["type" => "number", "x-mcp-header" => "Mass"]]]]),
+        ]));
+        $client = new MCPClient($transport);
+
+        $log = $this->captureErrorLog(fn(): ArrayClass => $client->tools);
+
+        $this->assertSame(["search"], $client->tools->map(fn(ToolDescriptor $tool): string => $tool->name)->array);
+        $this->assertStringContainsString("The MCP tool weigh was excluded from the catalogue: the x-mcp-header of mass annotates a property that is not an integer, string or boolean.", $log);
+    }
+
+    #[Test]
+    public function aHandshakeServerKeepsAToolWhoseParameterHeaderIsInvalid(): void
+    {
+        $transport = new RecordingMCPTransport(new ArrayClass([
+            $this->response(1, ["protocolVersion" => MCPProtocolVersionLatestStable]),
+            new MCPClientResponse(202),
+            $this->catalogue(2, ["name" => "weigh", "inputSchema" => ["type" => "object", "properties" => ["mass" => ["type" => "number", "x-mcp-header" => "Mass"]]]]),
+        ]));
+
+        $this->assertSame("weigh", new MCPClient($transport, requestedProtocolVersion: MCPProtocolVersionLatestStable)->tools[0]->name);
+    }
+
+    #[Test]
+    public function theArgumentsAToolAnnotatesAreMirroredIntoParameterHeaders(): void
+    {
+        $schema = ["type" => "object", "properties" => [
+            "region" => ["type" => "string", "x-mcp-header" => "Region"],
+            "filter" => ["type" => "object", "properties" => ["priority" => ["type" => "integer", "x-mcp-header" => "Priority"]]],
+            "dryRun" => ["type" => "boolean", "x-mcp-header" => "Dry-Run"],
+            "note" => ["type" => "string", "x-mcp-header" => "Note"],
+        ]];
+        $transport = new RecordingMCPTransport(new ArrayClass([$this->discovered(), $this->catalogue(2, ["name" => "search", "inputSchema" => $schema]), $this->response(3, ["content" => [["type" => "text", "text" => "found"]]])]));
+
+        new MCPClient($transport)->callTool("search", Dictionary::dictionaryWithArray(["region" => "us-west", "filter" => ["priority" => 3], "dryRun" => false], false));
+
+        $this->assertSame(["MCP-Protocol-Version" => MCPProtocolVersionStateless, "Mcp-Method" => "tools/call", "Mcp-Name" => "search", "Mcp-Param-Region" => "us-west", "Mcp-Param-Priority" => "3", "Mcp-Param-Dry-Run" => "false"], $transport->headers[2]->array);
+        $this->assertSame(["MCP-Protocol-Version" => MCPProtocolVersionStateless, "Mcp-Method" => "tools/list"], $transport->headers[1]->array);
     }
 
     #[Test]
@@ -709,7 +756,8 @@ final class MCPClientTest extends TestCase
         $transport = new RecordingMCPTransport(new ArrayClass([
             new MCPClientException("The MCP server could not be reached.", true),
             $this->response(2, ["resultType" => "complete", "supportedVersions" => [MCPProtocolVersionStateless]]),
-            $this->response(3, ["content" => [["type" => "text", "text" => "found"]]]),
+            $this->catalogue(3, ["name" => "search", "inputSchema" => ["type" => "object"]]),
+            $this->response(4, ["content" => [["type" => "text", "text" => "found"]]]),
         ]));
         $client = new MCPClient($transport);
 
@@ -745,13 +793,35 @@ final class MCPClientTest extends TestCase
     /** @param array<string, mixed> $result */
     private function statelessFailureFor(array $result): MCPClientException
     {
-        $client = new MCPClient(new RecordingMCPTransport(new ArrayClass([$this->discovered(), $this->response(2, $result)])));
+        $client = new MCPClient(new RecordingMCPTransport(new ArrayClass([$this->discovered(), $this->catalogue(2, ["name" => "search", "inputSchema" => ["type" => "object"]]), $this->response(3, $result)])));
         try {
             $client->callTool("search", new Dictionary());
         } catch (MCPClientException $exception) {
             return $exception;
         }
         $this->fail("The client must refuse this result.");
+    }
+
+    /** @param array<string, mixed> ...$tools */
+    private function catalogue(int $identifier, array ...$tools): MCPClientResponse
+    {
+        return $this->response($identifier, ["tools" => $tools]);
+    }
+
+    /** @throws Exception */
+    private function captureErrorLog(callable $body): string
+    {
+        $destination = ini_get("error_log");
+        $url = FileManager::default()->temporaryDirectory->appendingPathComponent(new UUID()->uuidString);
+        ini_set("error_log", $url->path);
+        try {
+            $body();
+        } finally {
+            ini_set("error_log", $destination === false ? "" : $destination);
+        }
+        $contents = (string)FileManager::default()->contents($url->path);
+        FileManager::default()->removeItem($url);
+        return $contents;
     }
 
     private function discovered(): MCPClientResponse

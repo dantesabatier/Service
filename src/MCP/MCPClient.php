@@ -104,10 +104,46 @@ final class MCPClient
      */
     private function loadTools(): ArrayClass
     {
-        $tools = $this->loadToolPages();
+        $pages = $this->loadToolPages();
+        $tools = $this->isStateless ? $pages->filter($this->declaresValidParameterHeaders(...)) : $pages;
         $names = $tools->map(fn(ToolDescriptor $tool): string => $tool->name);
         $duplicate = $names->first(fn(string $name, int $index): bool => $names->firstIndex(fn(string $other): bool => $other === $name) !== $index);
         return $duplicate === null ? $tools : throw new MCPClientException("The MCP server listed the tool $duplicate more than once.", false);
+    }
+
+    private function declaresValidParameterHeaders(ToolDescriptor $tool): bool
+    {
+        try {
+            new MCPParameterHeaderSchema()->headers($tool->inputSchema);
+            return true;
+        } catch (InvalidArgumentException $exception) {
+            error_log("[MCPClient] The MCP tool $tool->name was excluded from the catalogue: {$exception->getMessage()}.");
+            return false;
+        }
+    }
+
+    /**
+     * @param Dictionary<mixed>|null $params
+     * @return Dictionary<string>
+     * @throws MCPClientException
+     */
+    private function parameterHeaders(?Dictionary $params): Dictionary
+    {
+        $name = $params?->valueForKey("name");
+        $arguments = $params?->valueForKey("arguments");
+        $tool = $this->tools->first(fn(ToolDescriptor $tool): bool => $tool->name === $name);
+        if ($tool === null || !$arguments instanceof Dictionary) {
+            return new Dictionary();
+        }
+        return new MCPParameterHeaderSchema()->headers($tool->inputSchema)->reduce(new Dictionary(),
+            /**
+             * @param Dictionary<string> $fields
+             * @return Dictionary<string>
+             */
+            function (Dictionary $fields, MCPParameterHeader $header) use ($arguments): Dictionary {
+                $fields[$header->field()] = $header->value($arguments);
+                return $fields;
+            });
     }
 
     /**
@@ -322,16 +358,17 @@ final class MCPClient
      */
     private function send(string $method, ?Dictionary $params, ?float $timeout): array
     {
-        $identifier = $this->nextIdentifier++;
-        /** @var Dictionary<mixed> $message */
-        $message = new Dictionary(["jsonrpc" => "2.0", "id" => $identifier, "method" => $method]);
         if ($this->isStateless) {
             $params = ($params ?? new Dictionary())->merging(["_meta" => $this->meta()]);
         }
+        $headers = $this->headers($method, $params);
+        $identifier = $this->nextIdentifier++;
+        /** @var Dictionary<mixed> $message */
+        $message = new Dictionary(["jsonrpc" => "2.0", "id" => $identifier, "method" => $method]);
         if ($params !== null && !$params->isEmpty) {
             $message["params"] = $params;
         }
-        return [$this->transport->send($message, $this->headers($method, $params), $timeout), $identifier];
+        return [$this->transport->send($message, $headers, $timeout), $identifier];
     }
 
     /**
@@ -428,6 +465,7 @@ final class MCPClient
      * @param string|null $method
      * @param Dictionary<mixed>|null $params
      * @return Dictionary<string>
+     * @throws MCPClientException
      */
     private function headers(?string $method = null, ?Dictionary $params = null): Dictionary
     {
@@ -441,6 +479,6 @@ final class MCPClient
             default => null,
         };
         /** @var Dictionary<string> */
-        return new Dictionary([MCPProtocolVersionHeader => $this->protocolVersion, MCPMethodHeader => $method, MCPNameHeader => is_string($name) ? new MCPHeaderValue($name)->encoded : null]);
+        return new Dictionary([MCPProtocolVersionHeader => $this->protocolVersion, MCPMethodHeader => $method, MCPNameHeader => is_string($name) ? new MCPHeaderValue($name)->encoded : null])->merging($method === MCPMethod::toolsCall ? $this->parameterHeaders($params) : []);
     }
 }

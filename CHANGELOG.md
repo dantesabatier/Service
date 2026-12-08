@@ -15,6 +15,7 @@ onward.
 - `MCP_CACHE_TTL`, how many seconds a client may reuse a cacheable stateless result. Defaults to 3600.
 - `MCPClient` speaks the stateless revision. It probes the server with `server/discover` and, when the server answers, every request carries `_meta` and the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers. On `-32022` it retries with a stateless version the server lists. On `-32020` or `-32021` it fails. On any other refusal it falls back to `initialize`. The era chosen is kept for the client's lifetime, and its `isStateless` property tells which one it is.
 - `MCPClient` treats a result without `resultType` as complete. It fails the call on `input_required`, since it declares no client capabilities, and on an unknown result type.
+- In the stateless revision, `MCPClient` mirrors the arguments a tool annotates with `x-mcp-header` into `Mcp-Param-{Name}` headers on `tools/call`. A tool whose annotation breaks the revision's rules is left out of `tools`, and the reason is logged. A stateless `callTool` now fetches the catalogue first, since the headers come from the tool's schema.
 
 ### Changed
 

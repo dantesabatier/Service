@@ -8,8 +8,6 @@ use Sabatier\Foundation\Dictionary;
 use Sabatier\Foundation\Networking\HTTPStatusCode;
 use Sabatier\Service\Request;
 use function Sabatier\Foundation\localized_string;
-use function Sabatier\Foundation\string_has_prefix;
-use function Sabatier\Foundation\string_has_suffix;
 use const Sabatier\Foundation\LocalizedFailureReasonErrorKey;
 use const Sabatier\Service\MCPClientCapabilitiesMetaKey;
 use const Sabatier\Service\MCPMethodHeader;
@@ -20,9 +18,6 @@ use const Sabatier\Service\MCPProtocolVersionMetaKey;
 /** @internal */
 final readonly class MCPStatelessRequestValidator
 {
-    private const string base64Prefix = "=?base64?";
-    private const string base64Suffix = "?=";
-
     public function validate(Request $request, MCPRequestContext $context): ?JSONRPCError
     {
         $parameters = $request->parameters;
@@ -39,7 +34,7 @@ final readonly class MCPStatelessRequestValidator
         $protocolVersion = $context->protocolVersion;
         /** @var Dictionary<string> $expected */
         $expected = new Dictionary([MCPProtocolVersionHeader => $protocolVersion, MCPMethodHeader => $method, MCPNameHeader => $this->name($method, $parameters["params"])]);
-        if (($header = $expected->keys->first(fn(string $header): bool => $this->decoded((string)$request->valueForHttpHeaderField($header)) !== $expected[$header])) !== null) {
+        if (($header = $expected->keys->first(fn(string $header): bool => new MCPHeaderValue((string)$request->valueForHttpHeaderField($header))->decoded !== $expected[$header])) !== null) {
             return $this->headerMismatch($header, $request->valueForHttpHeaderField($header), (string)$expected[$header]);
         }
         if (MCPProtocolVersion::tryFrom($protocolVersion)?->isStateless() !== true) {
@@ -60,18 +55,6 @@ final readonly class MCPStatelessRequestValidator
         };
         $value = $key !== null && $params instanceof Dictionary ? $params[$key] : null;
         return is_string($value) ? $value : null;
-    }
-
-    private function decoded(string $value): ?string
-    {
-        if (!string_has_prefix($value, self::base64Prefix) || !string_has_suffix($value, self::base64Suffix)) {
-            return $value;
-        }
-        $decoded = self::base64Prefix
-                |> strlen(...)
-                |> (fn(int $x): string => substr($value, $x, -strlen(self::base64Suffix)))
-                |> (fn(string $x): string|false => base64_decode($x, true));
-        return $decoded === false ? null : $decoded;
     }
 
     private function headerMismatch(string $header, ?string $value, string $expected): JSONRPCError

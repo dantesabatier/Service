@@ -38,7 +38,12 @@ use Sabatier\Service\MCP\Response\ContentItem;
 use Sabatier\Service\MCP\Response\ToolDescriptor;
 use Sabatier\Service\MCP\StreamableHTTPMCPTransport;
 use stdClass;
+use const Sabatier\Service\MCPClientCapabilitiesMetaKey;
+use const Sabatier\Service\MCPClientInfoMetaKey;
+use const Sabatier\Service\MCPNameHeader;
 use const Sabatier\Service\MCPProtocolVersionHeader;
+use const Sabatier\Service\MCPProtocolVersionMetaKey;
+use const Sabatier\Service\MCPProtocolVersionStateless;
 use const Sabatier\Service\MCPSessionHeader;
 
 final class MCPClientTest extends TestCase
@@ -592,6 +597,68 @@ final class MCPClientTest extends TestCase
     {
         $exception = $this->failureFor(new MCPClientResponse(200, new Dictionary(), "{\"jsonrpc\": \"2.0\", \"id\": 1, \"error\": {\"code\": -32601}}"));
         $this->assertStringContainsString("returned a JSON-RPC error", $exception->getMessage());
+    }
+
+    #[Test]
+    public function aStatelessClientSkipsTheHandshakeAndStatesItsVersionOnEveryRequest(): void
+    {
+        $transport = new RecordingMCPTransport(new ArrayClass([
+            $this->response(1, ["resultType" => "complete", "tools" => [["name" => "search", "inputSchema" => ["type" => "object"]]]]),
+            $this->response(2, ["resultType" => "complete", "content" => [["type" => "text", "text" => "found"]]]),
+        ]));
+        $client = new MCPClient($transport, requestedProtocolVersion: MCPProtocolVersionStateless);
+
+        $this->assertSame("search", $client->tools[0]->name);
+        $this->assertSame("found", $client->callTool("search", new Dictionary())->text);
+
+        $this->assertSame(2, $transport->messages->count);
+        $this->assertSame("tools/list", $transport->messages[0]["method"]);
+        /** @var Dictionary<mixed> $meta */
+        $meta = $transport->messages[0]["params"]["_meta"];
+        $this->assertSame(MCPProtocolVersionStateless, $meta[MCPProtocolVersionMetaKey]);
+        $this->assertSame("{}", json_encode($meta[MCPClientCapabilitiesMetaKey], JSON_THROW_ON_ERROR));
+        $this->assertSame("Sabatier Service", $meta[MCPClientInfoMetaKey]["name"]);
+        $this->assertSame(["MCP-Protocol-Version" => MCPProtocolVersionStateless, "Mcp-Method" => "tools/list"], $transport->headers[0]->array);
+        $this->assertSame(["MCP-Protocol-Version" => MCPProtocolVersionStateless, "Mcp-Method" => "tools/call", "Mcp-Name" => "search"], $transport->headers[1]->array);
+        $this->assertSame("search", $transport->messages[1]["params"]["name"]);
+    }
+
+    #[Test]
+    public function aStatelessToolNameThatIsNotPlainASCIIIsSentEncoded(): void
+    {
+        $transport = new RecordingMCPTransport(new ArrayClass([$this->response(1, ["content" => [["type" => "text", "text" => "ok"]]])]));
+        $client = new MCPClient($transport, requestedProtocolVersion: MCPProtocolVersionStateless);
+
+        $client->callTool("café", new Dictionary());
+
+        $this->assertSame("=?base64?Y2Fmw6k=?=", $transport->headers[0][MCPNameHeader]);
+    }
+
+    #[Test]
+    public function aResultThatAsksForClientInputIsAProtocolFailure(): void
+    {
+        $exception = $this->statelessFailureFor(["resultType" => "input_required", "inputRequests" => []]);
+
+        $this->assertStringContainsString("asked for client input", $exception->getMessage());
+        $this->assertFalse($exception->isTransient);
+    }
+
+    #[Test]
+    public function anUnknownResultTypeIsAProtocolFailure(): void
+    {
+        $this->assertSame("The MCP server returned the unknown result type partial.", $this->statelessFailureFor(["resultType" => "partial", "content" => []])->getMessage());
+    }
+
+    /** @param array<string, mixed> $result */
+    private function statelessFailureFor(array $result): MCPClientException
+    {
+        $client = new MCPClient(new RecordingMCPTransport(new ArrayClass([$this->response(1, $result)])), requestedProtocolVersion: MCPProtocolVersionStateless);
+        try {
+            $client->callTool("search", new Dictionary());
+        } catch (MCPClientException $exception) {
+            return $exception;
+        }
+        $this->fail("The client must refuse this result.");
     }
 
     /** The handshake is the first exchange, so a response to it is what the client validates. */

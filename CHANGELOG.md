@@ -13,6 +13,8 @@ onward.
 - `server/discover`, which answers with the stateless versions, capabilities, instructions and server info.
 - Stateless results carry `resultType` and the server info under `_meta`. `server/discover`, `tools/list`, `resources/list` and `resources/read` also carry `ttlMs` and a private `cacheScope`.
 - `MCP_CACHE_TTL`, how many seconds a client may reuse a cacheable stateless result. Defaults to 3600.
+- `MCPClient` speaks the stateless revision when constructed with `requestedProtocolVersion: "2026-07-28"`: it skips `initialize`, and every request carries `_meta` and the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers. Its `isStateless` property tells which mode it runs in.
+- `MCPClient` treats a result without `resultType` as complete. It fails the call on `input_required`, since it declares no client capabilities, and on an unknown result type.
 
 ### Changed
 

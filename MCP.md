@@ -6,11 +6,28 @@ For the transport, the JSON-RPC methods (`initialize`, `tools/list`, `tools/call
 
 ## Protocol compatibility
 
-This implementation serves the stateful, handshake-era MCP revisions `2025-03-26`, `2025-06-18` and `2025-11-25`. It negotiates through `initialize`, issues an `Mcp-Session-Id`, and defaults or falls back to `2025-11-25` when the client does not request one of those revisions.
+The server is dual-era: the same endpoint serves the stateful, handshake-era revisions `2025-03-26`, `2025-06-18` and `2025-11-25`, and the stateless `2026-07-28` revision. See the [official 2026-07-28 release notes](https://blog.modelcontextprotocol.io/posts/2026-07-28/) for the lifecycle differences.
 
-It does not yet implement the stateless `2026-07-28` lifecycle: there is no `server/discover`, per-request capability metadata, or `Mcp-Method`/`Mcp-Name` routing. A client that supports both eras must select its legacy or handshake mode, or explicitly request one of the supported revisions. See the [official 2026-07-28 release notes](https://blog.modelcontextprotocol.io/posts/2026-07-28/) for the lifecycle differences.
+**Handshake era.** A client negotiates through `initialize`, receives an `Mcp-Session-Id` and carries it on every later request. A requested revision the server does not implement falls back to `2025-11-25`. `initialize` never negotiates `2026-07-28`, which every request states for itself.
 
-`MCPClient`, the client side that consumes remote servers, speaks the same handshake-era revisions over Streamable HTTP. It accepts answers sent as JSON or as an event stream, works with or without an `Mcp-Session-Id`, and follows `tools/list` pagination. It does not resume a stream with `Last-Event-ID`, and it does not answer requests a server sends inside one: it declares no client capabilities, so a server has no reason to ask it for sampling or elicitation. A tool result's content that is not text reaches the model as a marker naming what was omitted.
+**Stateless era.** A request is served statelessly when its `params._meta` states `io.modelcontextprotocol/protocolVersion`, or when its `MCP-Protocol-Version` header names `2026-07-28`. It carries no session: none is required, issued or read, and an `Mcp-Session-Id` it sends is ignored. Instead, every request must carry:
+
+- `_meta` with `io.modelcontextprotocol/protocolVersion` and `io.modelcontextprotocol/clientCapabilities`, or it is answered with `-32602`.
+- The `MCP-Protocol-Version` and `Mcp-Method` headers, plus `Mcp-Name` on `tools/call` (the tool name) and `resources/read` (the uri), each matching the body, or it is answered with `-32020`. A value sent as `=?base64?…?=` is decoded before the comparison.
+- A version the server serves statelessly, or it is answered with `-32022`. The error's `data.supported` lists those versions and `data.requested` repeats the one asked for.
+
+Each of these errors comes with HTTP `400`. A notification is not checked, because the revision leaves its headers undefined.
+
+`server/discover` answers with the stateless versions, the capabilities, the instructions (including the caller's LLM context) and the server info. Every stateless result carries `resultType: "complete"` and the server info under `_meta["io.modelcontextprotocol/serverInfo"]`. The results of `server/discover`, `tools/list`, `resources/list` and `resources/read` also carry `ttlMs` and `cacheScope`:
+
+- The scope is always `"private"`. The instructions include the caller's own context and the catalog may follow its authorization, so an answer is never safe to share between callers.
+- The lifetime is `MCP_CACHE_TTL` seconds, one hour by default.
+
+`tools/call` includes `structuredContent` whenever the tool contributes one. There is no `ping`, and a method the server does not implement is answered with `-32601` and HTTP `404`.
+
+The server deliberately leaves out `subscriptions/listen`, requests to the client through `input_required`, `logLevel` and the tasks extension: it emits no notifications and asks nothing of the client. It does not validate `x-mcp-header` parameters either, which the revision leaves optional for a server.
+
+`MCPClient`, the client side that consumes remote servers, speaks the handshake-era revisions over Streamable HTTP. It accepts answers sent as JSON or as an event stream, works with or without an `Mcp-Session-Id`, and follows `tools/list` pagination. It does not resume a stream with `Last-Event-ID`, and it does not answer requests a server sends inside one: it declares no client capabilities, so a server has no reason to ask it for sampling or elicitation. A tool result's content that is not text reaches the model as a marker naming what was omitted.
 
 ## Conventions
 

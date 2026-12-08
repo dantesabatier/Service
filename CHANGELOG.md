@@ -7,6 +7,17 @@ onward.
 
 ## [Unreleased]
 
+### Added
+
+- The MCP server serves the stateless `2026-07-28` revision alongside the handshake-era ones, on the same endpoint. A request whose `params._meta` states its protocol version, or whose `MCP-Protocol-Version` header names `2026-07-28`, needs no session. It must carry `clientCapabilities` in `_meta` and `MCP-Protocol-Version`, `Mcp-Method` and, where it applies, `Mcp-Name` headers that match its body. A request that does not is answered with `-32602`, `-32020` or `-32022` and HTTP 400.
+- `server/discover`, which answers with the stateless versions, capabilities, instructions and server info.
+- Stateless results carry `resultType` and the server info under `_meta`. `server/discover`, `tools/list`, `resources/list` and `resources/read` also carry `ttlMs` and a private `cacheScope`.
+- `MCP_CACHE_TTL`, how many seconds a client may reuse a cacheable stateless result. Defaults to 3600.
+
+### Changed
+
+- In the stateless revision there is no `ping`, and an unknown method is answered with HTTP 404. Handshake-era requests are answered as before.
+
 ## [1.12.1] - 2026-12-08
 
 ### Fixed

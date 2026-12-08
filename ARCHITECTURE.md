@@ -404,7 +404,7 @@ The MCP (Model Context Protocol) server exposes the application's data model as 
 
 ### Protocol
 
-The server implements the stateful, handshake-era protocol revisions `2025-03-26`, `2025-06-18` and `2025-11-25`; `2025-11-25` is its default and fallback. It does not yet implement the stateless `2026-07-28` lifecycle, `server/discover`, per-request capability metadata, or the `Mcp-Method`/`Mcp-Name` routing headers. Dual-era clients must use their legacy or handshake mode, or pin one of the supported revisions. The [official 2026-07-28 release notes](https://blog.modelcontextprotocol.io/posts/2026-07-28/) describe the breaking lifecycle change.
+The server is dual-era. It implements the stateful, handshake-era protocol revisions `2025-03-26`, `2025-06-18` and `2025-11-25`, with `2025-11-25` as the default and fallback of `initialize`. On the same endpoint it serves the stateless `2026-07-28` revision, in which every request states its version and its client's capabilities in `params._meta`. `MCPRequestContext` tells the two apart for each request: a request is stateless when its `_meta` states a protocol version, or when its `MCP-Protocol-Version` header names a stateless revision. The [official 2026-07-28 release notes](https://blog.modelcontextprotocol.io/posts/2026-07-28/) describe the lifecycle change, and [MCP.md](MCP.md#protocol-compatibility) the requirements a stateless request must meet.
 
 Every request is parsed as a JSON-RPC 2.0 message. Notifications (messages without an `id` field) are silently ignored. The response is always wrapped in the standard envelope `{"jsonrpc":"2.0","id":...,"result":...,"error":...}`. Any uncaught exception inside the handler is converted to a `JSONRPCError` with code `−32603 Internal Error`; the MCP server never leaks an HTTP 500.
 
@@ -416,21 +416,26 @@ Every request is parsed as a JSON-RPC 2.0 message. Notifications (messages witho
 - **Session** — any method other than `initialize` must carry the `Mcp-Session-Id` the server issued during the handshake. Missing is `400`; unknown or expired is `404`, which tells the client to initialize again rather than to give up. The session does not authenticate — the specification forbids that — and is stored under a key that includes the token's subject, so an identifier guessed by one identity does not resolve under another. `MCPSessionStore` backs it with APCu, Redis or memory, and its idle lifetime (`MCP_SESSION_TTL`, default 3600s) is refreshed on every request that carries it.
 - **Protocol version** — an unsupported `MCP-Protocol-Version` is `400`. An absent header means the legacy version, as the specification requires for backwards compatibility.
 
+The session and protocol-version checks apply to handshake-era requests. A stateless request keeps the origin check, and `MCPStatelessRequestValidator` replaces the other two. It checks the required `_meta` fields, checks the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers against the body, and checks that the version is one served statelessly. Unlike the other guard checks, a failure there is not thrown. The request is answered with the JSON-RPC error the revision prescribes (`-32602`, `-32020` or `-32022`) and HTTP `400`, carried as the `statusCode` of the `JSONRPCError`.
+
+The responder wraps every stateless result in `StatelessResult`, which adds `resultType` and the server info under `_meta`. A result marked `CacheableResult` also gets `ttlMs` and a private `cacheScope` from `MCPCacheHint`, which reads `MCP_CACHE_TTL` (seconds, default 3600).
+
 Independently of the guard, `JSONWebTokenAudienceEvaluator` in the access chain binds a token to this endpoint when `MCP_TOKEN_AUDIENCE` is set: only a bearer token carrying that audience reaches `/mcp`, so the credential a user receives by signing in to the application does not open MCP as a side effect. Note that the framework's own `/login` and `/refresh` issue tokens without an `aud` claim, so setting this variable closes `/mcp` to them — it is for deployments that mint MCP tokens through `JSONWebTokenIssuer::issue()` with an explicit audience.
 
-Seven methods are dispatched:
+Eight methods are dispatched:
 
-| Method                      | Handler                | Purpose                                                                        |
-|-----------------------------|------------------------|--------------------------------------------------------------------------------|
-| `initialize`                | `InitializeHandler`    | Returns server name, version, protocol version, capabilities, and instructions |
-| `tools/list`                | `ToolsListHandler`     | Returns the catalogue of available tools with their input schemas              |
-| `tools/call`                | `ToolsCallHandler`     | Invokes a tool by name with supplied arguments                                 |
-| `resources/list`            | `ResourcesListHandler` | Returns the catalogue of published resources                                   |
-| `resources/read`            | `ResourcesReadHandler` | Returns the contents of the resource a uri names                               |
-| `ping`                      | —                      | No-op; acknowledged without a result                                           |
-| `notifications/initialized` | —                      | No-op                                                                          |
+| Method                      | Handler                | Purpose                                                                                        |
+|-----------------------------|------------------------|------------------------------------------------------------------------------------------------|
+| `initialize`                | `InitializeHandler`    | Returns server name, version, protocol version, capabilities, and instructions                 |
+| `server/discover`           | `DiscoverHandler`      | Returns the stateless versions, capabilities and instructions; the server info goes in `_meta` |
+| `tools/list`                | `ToolsListHandler`     | Returns the catalogue of available tools with their input schemas                              |
+| `tools/call`                | `ToolsCallHandler`     | Invokes a tool by name with supplied arguments                                                 |
+| `resources/list`            | `ResourcesListHandler` | Returns the catalogue of published resources                                                   |
+| `resources/read`            | `ResourcesReadHandler` | Returns the contents of the resource a uri names                                               |
+| `ping`                      | —                      | No-op; acknowledged without a result. Handshake era only                                       |
+| `notifications/initialized` | —                      | No-op                                                                                          |
 
-A method the server does not implement is answered with JSON-RPC `Method not found` (-32601).
+`initialize` and `server/discover` describe the server through the same `MCPServerDescription`. A method the server does not implement is answered with JSON-RPC `Method not found` (-32601), with HTTP `404` when the request is stateless.
 
 ### Resources and structured results
 
@@ -723,8 +728,9 @@ The tables below name the **PHP constants** the framework declares for each sett
 
 | Key                               | Default                       | Description                                                     |
 |-----------------------------------|-------------------------------|-----------------------------------------------------------------|
-| `MCPServerNameKey`                | `MCP Server`                  | Server name reported in `initialize`.                           |
-| `MCPServerVersionKey`             | `1.0.0`                       | Server version reported in `initialize`.                        |
+| `MCPServerNameKey`                | `MCP Server`                  | Server name reported in `initialize` and stateless results.     |
+| `MCPServerVersionKey`             | the framework's version       | Server version reported in `initialize` and stateless results.  |
+| `MCPCacheTTLKey`                  | `3600`                        | Seconds a client may reuse a cacheable stateless result.        |
 | `MCPInstructionsFilenameKey`      | `mcp_instructions.txt`        | Localised instructions file for the LLM.                        |
 | `MCPVocabularyFilenameKey`        | `mcp_vocabulary.json`         | Localised schema vocabulary file.                               |
 | `MCPPredicateExamplesFilenameKey` | `mcp_predicate_examples.json` | Localised predicate examples file, supplied by the application. |

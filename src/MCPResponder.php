@@ -9,6 +9,7 @@ use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\Networking\HTTPRequestMethod;
 use Sabatier\Foundation\Networking\HTTPStatusCode;
 use Sabatier\Service\MCP\InitializeHandler;
+use Sabatier\Service\MCP\JSONRPCError;
 use Sabatier\Service\MCP\JSONRPCRequestParser;
 use Sabatier\Service\MCP\MCPRequestHandler;
 use Sabatier\Service\MCP\MCPTransportGuard;
@@ -99,7 +100,11 @@ final class MCPResponder extends Responder
             return null;
         }
         $session = $this->guard->touchSession($request);
-        return new MCPRequestHandler(new JSONRPCRequestParser(), new MethodDispatcher($this->initializeHandler, new ToolsListHandler($this->registry), new ToolsCallHandler($this->registry, $session?->protocolVersion ?? MCPProtocolVersionLatestStable), new ResourcesListHandler($this->resourceRegistry), new ResourcesReadHandler($this->resourceRegistry)))->handle($request);
+        $result = new MCPRequestHandler(new JSONRPCRequestParser(), new MethodDispatcher($this->initializeHandler, new ToolsListHandler($this->registry), new ToolsCallHandler($this->registry, $session?->protocolVersion ?? MCPProtocolVersionLatestStable), new ResourcesListHandler($this->resourceRegistry), new ResourcesReadHandler($this->resourceRegistry)))->handle($request);
+        if ($result instanceof JSONRPCError && $result->statusCode !== null) {
+            $this->statusCode = $result->statusCode;
+        }
+        return $result;
     }
 
     /**

@@ -21,13 +21,28 @@ final class JSONRPCError extends Error
             JSONRPCErrorCodeInvalidParams => localized_string("Invalid params: Invalid method parameter(s)."),
             JSONRPCErrorCodeInternalError => localized_string("Internal error: Internal JSON-RPC error."),
             JSONRPCErrorCodeParseErrorCode => localized_string("Parse error: Invalid JSON was received by the server."),
+            JSONRPCErrorCodeHeaderMismatch => localized_string("Header mismatch: A request header does not match the request body."),
+            JSONRPCErrorCodeMissingRequiredClientCapability => localized_string("Missing required client capability: The request needs a capability the client did not declare."),
+            JSONRPCErrorCodeUnsupportedProtocolVersion => localized_string("Unsupported protocol version: The server does not implement the protocol version the request states."),
             default => null,
         };
+    }
+
+    /**
+     * @param string $domain
+     * @param int $code
+     * @param Dictionary<mixed>|null $userInfo
+     * @param Dictionary<mixed>|null $data
+     * @param int|null $statusCode
+     */
+    public function __construct(string $domain, int $code, ?Dictionary $userInfo = null, public readonly ?Dictionary $data = null, public readonly ?int $statusCode = null)
+    {
+        parent::__construct($domain, $code, $userInfo);
     }
 
     #[Override]
     public function jsonSerialize(): Dictionary
     {
-        return new Dictionary(["code" => $this->code, "message" => $this->localizedDescription]);
+        return new Dictionary(["code" => $this->code, "message" => $this->localizedDescription, "data" => $this->data]);
     }
 }

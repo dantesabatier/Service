@@ -80,7 +80,7 @@ final class MCPClient
     public function callTool(string $name, Dictionary $arguments, ?float $timeout = null): ToolCallResult
     {
         $this->initialize();
-        $result = $this->request(MCPMethod::toolsCall, new Dictionary(["name" => $name, "arguments" => $arguments]), $timeout);
+        $result = $this->toolResult(new Dictionary(["name" => $name, "arguments" => $arguments]), $timeout);
         $content = $result["content"] ?? null;
         if (!is_array($content) || !array_is_list($content)) {
             throw new MCPClientException("The MCP server returned a tool result without a content list.", false);
@@ -96,6 +96,24 @@ final class MCPClient
             throw new MCPClientException("The MCP server returned structured content that is not an object.", false);
         }
         return new ToolCallResult($items, $isError === true, $structuredContent);
+    }
+
+    /**
+     * @param Dictionary<mixed> $params
+     * @param float|null $timeout
+     * @param bool $isRetry
+     * @return array<string, mixed>
+     * @throws MCPClientException
+     */
+    private function toolResult(Dictionary $params, ?float $timeout, bool $isRetry = false): array
+    {
+        [$response, $identifier] = $this->send(MCPMethod::toolsCall, $params, $timeout);
+        if ($this->isStateless && !$isRetry && ($this->envelopeError($response, $identifier)["code"] ?? null) === JSONRPCErrorCodeHeaderMismatch) {
+            $this->cachedTools = null;
+            return $this->toolResult($params, $timeout, true);
+        }
+        $this->validateTransportResponse($response);
+        return $this->result($response, $identifier);
     }
 
     /**
@@ -283,7 +301,7 @@ final class MCPClient
         try {
             while ($tried->insert($this->protocolVersion)["inserted"]) {
                 [$response, $identifier] = $this->send(MCPMethod::serverDiscover, null, $this->catalogTimeout);
-                $error = $this->discoveryError($response, $identifier);
+                $error = $this->envelopeError($response, $identifier);
                 if ($error === [] && in_range($response->statusCode, 200, 300)) {
                     $this->result($response, $identifier);
                     return true;
@@ -313,7 +331,7 @@ final class MCPClient
     }
 
     /** @return array<array-key, mixed> */
-    private function discoveryError(MCPClientResponse $response, int $identifier): array
+    private function envelopeError(MCPClientResponse $response, int $identifier): array
     {
         try {
             $error = $this->envelope($response, $identifier)["error"] ?? null;

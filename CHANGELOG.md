@@ -7,6 +7,10 @@ onward.
 
 ## [Unreleased]
 
+### Added
+
+- In the stateless revision, a `tools/call` refused with `-32020` makes `MCPClient` fetch the catalogue again and retry the call once, so a tool whose `x-mcp-header` annotations changed is called with the headers it now declares. A second refusal fails the call.
+
 ### Changed
 
 - In the stateless revision, `MCPClient` sends no `Mcp-Param-{Name}` header for an integer argument outside ±(2^53−1), the range the revision allows; the argument still travels in the body.

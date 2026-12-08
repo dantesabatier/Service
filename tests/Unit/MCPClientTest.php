@@ -41,6 +41,7 @@ use Sabatier\Service\MCP\Response\ContentItem;
 use Sabatier\Service\MCP\Response\ToolDescriptor;
 use Sabatier\Service\MCP\StreamableHTTPMCPTransport;
 use stdClass;
+use const Sabatier\Service\MCP\JSONRPCErrorCodeHeaderMismatch;
 use const Sabatier\Service\MCP\JSONRPCErrorCodeMethodNotFound;
 use const Sabatier\Service\MCP\JSONRPCErrorCodeMissingRequiredClientCapability;
 use const Sabatier\Service\MCP\JSONRPCErrorCodeUnsupportedProtocolVersion;
@@ -688,6 +689,46 @@ final class MCPClientTest extends TestCase
     }
 
     #[Test]
+    public function aCallRefusedForItsHeadersIsRetriedOnceWithAFreshCatalogue(): void
+    {
+        $transport = new RecordingMCPTransport(new ArrayClass([
+            $this->discovered(),
+            $this->catalogue(2, ["name" => "search", "inputSchema" => ["type" => "object"]]),
+            self::errorResponse(400, JSONRPCErrorCodeHeaderMismatch, "Header mismatch: Mcp-Param-Region is missing.", identifier: 3),
+            $this->catalogue(4, ["name" => "search", "inputSchema" => ["type" => "object", "properties" => ["region" => ["type" => "string", "x-mcp-header" => "Region"]]]]),
+            $this->response(5, ["content" => [["type" => "text", "text" => "found"]]]),
+        ]));
+
+        $result = new MCPClient($transport)->callTool("search", new Dictionary(["region" => "us-west"]));
+
+        $this->assertSame("found", $result->text);
+        $this->assertSame(["server/discover", "tools/list", "tools/call", "tools/list", "tools/call"], $transport->messages->map(fn(Dictionary $message): string => (string)$message["method"])->array);
+        $this->assertNull($transport->headers[2]["Mcp-Param-Region"]);
+        $this->assertSame("us-west", $transport->headers[4]["Mcp-Param-Region"]);
+    }
+
+    #[Test]
+    public function aCallRefusedForItsHeadersTwiceFails(): void
+    {
+        $transport = new RecordingMCPTransport(new ArrayClass([
+            $this->discovered(),
+            $this->catalogue(2, ["name" => "search", "inputSchema" => ["type" => "object"]]),
+            self::errorResponse(400, JSONRPCErrorCodeHeaderMismatch, "Header mismatch.", identifier: 3),
+            $this->catalogue(4, ["name" => "search", "inputSchema" => ["type" => "object"]]),
+            self::errorResponse(400, JSONRPCErrorCodeHeaderMismatch, "Header mismatch.", identifier: 5),
+        ]));
+
+        try {
+            new MCPClient($transport)->callTool("search", new Dictionary());
+            $this->fail("A second header mismatch must fail the call.");
+        } catch (MCPClientException $exception) {
+            $this->assertStringContainsString("Header mismatch.", $exception->getMessage());
+            $this->assertFalse($exception->isTransient);
+        }
+        $this->assertSame(5, $transport->messages->count);
+    }
+
+    #[Test]
     public function aResultThatAsksForClientInputIsAProtocolFailure(): void
     {
         $exception = $this->statelessFailureFor(["resultType" => "input_required", "inputRequests" => []]);
@@ -830,10 +871,10 @@ final class MCPClientTest extends TestCase
     }
 
     /** @param array<string, mixed> $data */
-    private static function errorResponse(int $statusCode, int $code, string $message, array $data = []): MCPClientResponse
+    private static function errorResponse(int $statusCode, int $code, string $message, array $data = [], int $identifier = 1): MCPClientResponse
     {
         $error = $data === [] ? ["code" => $code, "message" => $message] : ["code" => $code, "message" => $message, "data" => $data];
-        return new MCPClientResponse($statusCode, body: json_encode(["jsonrpc" => "2.0", "id" => 1, "error" => $error], JSON_THROW_ON_ERROR));
+        return new MCPClientResponse($statusCode, body: json_encode(["jsonrpc" => "2.0", "id" => $identifier, "error" => $error], JSON_THROW_ON_ERROR));
     }
 
     /** The handshake is the first exchange, so a response to it is what the client validates. */

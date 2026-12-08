@@ -269,7 +269,7 @@ final class MCPClient
         $sessionIdentifier = $response->headers->valueForCaseInsensitiveKey(MCPSessionHeader);
         $this->protocolVersion = $version;
         $this->sessionIdentifier = is_string($sessionIdentifier) && trim($sessionIdentifier) !== "" ? $sessionIdentifier : null;
-        $message = new Dictionary(["jsonrpc" => "2.0", "method" => MCPMethod::initialized]);
+        $message = new Dictionary(["jsonrpc" => "2.0", "method" => MCPMethod::initialized->value]);
         $this->validateTransportResponse($this->transport->send($message, $this->headers(), $this->catalogTimeout));
     }
 
@@ -334,7 +334,7 @@ final class MCPClient
      * @return array<string, mixed>
      * @throws MCPClientException
      */
-    private function request(string $method, ?Dictionary $params = null, ?float $timeout = null): array
+    private function request(MCPMethod $method, ?Dictionary $params = null, ?float $timeout = null): array
     {
         [$result,] = $this->exchange($method, $params, $timeout);
         return $result;
@@ -344,7 +344,7 @@ final class MCPClient
      * @return array{array<string, mixed>, MCPClientResponse}
      * @throws MCPClientException
      */
-    private function exchange(string $method, ?Dictionary $params, ?float $timeout): array
+    private function exchange(MCPMethod $method, ?Dictionary $params, ?float $timeout): array
     {
         [$response, $identifier] = $this->send($method, $params, $timeout);
         $this->validateTransportResponse($response);
@@ -356,7 +356,7 @@ final class MCPClient
      * @return array{MCPClientResponse, int}
      * @throws MCPClientException
      */
-    private function send(string $method, ?Dictionary $params, ?float $timeout): array
+    private function send(MCPMethod $method, ?Dictionary $params, ?float $timeout): array
     {
         if ($this->isStateless) {
             $params = ($params ?? new Dictionary())->merging(["_meta" => $this->meta()]);
@@ -364,7 +364,7 @@ final class MCPClient
         $headers = $this->headers($method, $params);
         $identifier = $this->nextIdentifier++;
         /** @var Dictionary<mixed> $message */
-        $message = new Dictionary(["jsonrpc" => "2.0", "id" => $identifier, "method" => $method]);
+        $message = new Dictionary(["jsonrpc" => "2.0", "id" => $identifier, "method" => $method->value]);
         if ($params !== null && !$params->isEmpty) {
             $message["params"] = $params;
         }
@@ -462,12 +462,12 @@ final class MCPClient
     }
 
     /**
-     * @param string|null $method
+     * @param MCPMethod|null $method
      * @param Dictionary<mixed>|null $params
      * @return Dictionary<string>
      * @throws MCPClientException
      */
-    private function headers(?string $method = null, ?Dictionary $params = null): Dictionary
+    private function headers(?MCPMethod $method = null, ?Dictionary $params = null): Dictionary
     {
         if (!$this->isStateless) {
             /** @var Dictionary<string> */
@@ -479,6 +479,6 @@ final class MCPClient
             default => null,
         };
         /** @var Dictionary<string> */
-        return new Dictionary([MCPProtocolVersionHeader => $this->protocolVersion, MCPMethodHeader => $method, MCPNameHeader => is_string($name) ? new MCPHeaderValue($name)->encoded : null])->merging($method === MCPMethod::toolsCall ? $this->parameterHeaders($params) : []);
+        return new Dictionary([MCPProtocolVersionHeader => $this->protocolVersion, MCPMethodHeader => $method?->value, MCPNameHeader => is_string($name) ? new MCPHeaderValue($name)->encoded : null])->merging($method === MCPMethod::toolsCall ? $this->parameterHeaders($params) : []);
     }
 }

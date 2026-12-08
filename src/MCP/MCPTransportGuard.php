@@ -147,7 +147,7 @@ final readonly class MCPTransportGuard
     {
         $identifier = $this->sessionIdentifier($request);
         if ($identifier === null) {
-            if (MCPMethod::isAllowedWithoutSession($method)) {
+            if ($method === null || MCPMethod::tryFrom($method)?->isAllowedWithoutSession() === true) {
                 return;
             }
             throw new BadRequestException(localized_string("This request must carry the session identifier issued during initialization."));

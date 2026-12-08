@@ -9,28 +9,25 @@ namespace Sabatier\Service\MCP;
  *
  * @internal
  */
-final readonly class MCPMethod
+enum MCPMethod: string
 {
-    public const string initialize = "initialize";
-    public const string ping = "ping";
-    public const string initialized = "notifications/initialized";
-    public const string toolsList = "tools/list";
-    public const string toolsCall = "tools/call";
-    public const string resourcesList = "resources/list";
-    public const string resourcesRead = "resources/read";
-    public const string serverDiscover = "server/discover";
+    case initialize = "initialize";
+    case ping = "ping";
+    case initialized = "notifications/initialized";
+    case toolsList = "tools/list";
+    case toolsCall = "tools/call";
+    case resourcesList = "resources/list";
+    case resourcesRead = "resources/read";
+    case serverDiscover = "server/discover";
 
     /**
-     * Returns whether the given method may be invoked before a session exists.
+     * Returns whether the method may be invoked before a session exists.
      *
      * The handshake itself cannot carry a session, since the server issues it in reply.
-     * Ping is exempt because the specification allows it before initialization completes,
-     * and a body with no method at all is left to the parser to reject on its own terms.
-     *
-     * @param string|null $method The method being invoked, or null when the body carries none.
+     * Ping is exempt because the specification allows it before initialization completes.
      */
-    public static function isAllowedWithoutSession(?string $method): bool
+    public function isAllowedWithoutSession(): bool
     {
-        return in_array($method, [null, self::initialize, self::ping], true);
+        return $this === self::initialize || $this === self::ping;
     }
 }

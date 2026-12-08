@@ -17,15 +17,15 @@ final readonly class MethodDispatcher
 
     public function dispatch(RPCMessage $message): mixed
     {
-        return match ($message->method) {
-            "initialize" => $this->initialize->handle($message),
-            "server/discover" => $this->discover->handle(),
-            "tools/list" => $this->toolsList->handle($message),
-            "tools/call" => $this->toolsCall->handle($message),
-            "resources/list" => $this->resourcesList->handle($message),
-            "resources/read" => $this->resourcesRead->handle($message),
-            "ping", "notifications/initialized" => $this->isStateless ? $this->methodNotFound($message) : null,
-            default => $this->methodNotFound($message)
+        return match (MCPMethod::tryFrom($message->method)) {
+            MCPMethod::initialize => $this->initialize->handle($message),
+            MCPMethod::serverDiscover => $this->discover->handle(),
+            MCPMethod::toolsList => $this->toolsList->handle($message),
+            MCPMethod::toolsCall => $this->toolsCall->handle($message),
+            MCPMethod::resourcesList => $this->resourcesList->handle($message),
+            MCPMethod::resourcesRead => $this->resourcesRead->handle($message),
+            MCPMethod::ping, MCPMethod::initialized => $this->isStateless ? $this->methodNotFound($message) : null,
+            null => $this->methodNotFound($message)
         };
     }
 

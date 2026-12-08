@@ -48,7 +48,7 @@ final readonly class MCPStatelessRequestValidator
 
     private function name(string $method, mixed $params): ?string
     {
-        $key = match ($method) {
+        $key = match (MCPMethod::tryFrom($method)) {
             MCPMethod::toolsCall => "name",
             MCPMethod::resourcesRead => "uri",
             default => null,

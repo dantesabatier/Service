@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Sabatier\Service\MCP;
 
+use Sabatier\Foundation\ArrayClass;
+
 /** @internal */
 enum MCPProtocolVersion: string
 {
@@ -16,6 +18,12 @@ enum MCPProtocolVersion: string
     {
         $version = self::tryFrom((string)$requested);
         return $version !== null && !$version->isStateless() ? $version : self::latestStable;
+    }
+
+    /** @return ArrayClass<string> */
+    public static function statelessValues(): ArrayClass
+    {
+        return new ArrayClass(self::cases())->filter(fn(self $version): bool => $version->isStateless())->map(fn(self $version): string => $version->value);
     }
 
     public function isStateless(): bool

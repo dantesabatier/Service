@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Sabatier\Service\MCP;
 
-use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\Dictionary;
 use Sabatier\Foundation\Networking\HTTPStatusCode;
 use Sabatier\Service\Request;
@@ -32,15 +31,22 @@ final readonly class MCPStatelessRequestValidator
             return null;
         }
         if ($context->protocolVersion === null || $context->clientCapabilities === null) {
-            return $this->error(JSONRPCErrorCodeInvalidParams, sprintf(localized_string("Invalid params: A stateless request must carry %s and %s in its _meta."), MCPProtocolVersionMetaKey, MCPClientCapabilitiesMetaKey));
+            return "Invalid params: A stateless request must carry %s and %s in its _meta."
+                    |> localized_string(...)
+                    |> (fn(string $x): string => sprintf($x, MCPProtocolVersionMetaKey, MCPClientCapabilitiesMetaKey))
+                    |> (fn(string $x): JSONRPCError => $this->error(JSONRPCErrorCodeInvalidParams, $x));
         }
+        $protocolVersion = $context->protocolVersion;
         /** @var Dictionary<string> $expected */
-        $expected = new Dictionary([MCPProtocolVersionHeader => $context->protocolVersion, MCPMethodHeader => $method, MCPNameHeader => $this->name($method, $parameters["params"])]);
+        $expected = new Dictionary([MCPProtocolVersionHeader => $protocolVersion, MCPMethodHeader => $method, MCPNameHeader => $this->name($method, $parameters["params"])]);
         if (($header = $expected->keys->first(fn(string $header): bool => $this->decoded((string)$request->valueForHttpHeaderField($header)) !== $expected[$header])) !== null) {
             return $this->headerMismatch($header, $request->valueForHttpHeaderField($header), (string)$expected[$header]);
         }
-        if (MCPProtocolVersion::tryFrom($context->protocolVersion)?->isStateless() !== true) {
-            return $this->error(JSONRPCErrorCodeUnsupportedProtocolVersion, sprintf(localized_string("Unsupported protocol version: %s."), $context->protocolVersion), new Dictionary(["supported" => $this->supportedVersions(), "requested" => $context->protocolVersion]));
+        if (MCPProtocolVersion::tryFrom($protocolVersion)?->isStateless() !== true) {
+            return "Unsupported protocol version: %s."
+                    |> localized_string(...)
+                    |> (fn(string $x): string => sprintf($x, $protocolVersion))
+                    |> (fn(string $x): JSONRPCError => $this->error(JSONRPCErrorCodeUnsupportedProtocolVersion, $x, new Dictionary(["supported" => MCPProtocolVersion::statelessValues(), "requested" => $protocolVersion])));
         }
         return null;
     }
@@ -61,28 +67,32 @@ final readonly class MCPStatelessRequestValidator
         if (!string_has_prefix($value, self::base64Prefix) || !string_has_suffix($value, self::base64Suffix)) {
             return $value;
         }
-        $decoded = base64_decode(substr($value, strlen(self::base64Prefix), -strlen(self::base64Suffix)), true);
+        $decoded = self::base64Prefix
+                |> strlen(...)
+                |> (fn(int $x): string => substr($value, $x, -strlen(self::base64Suffix)))
+                |> (fn(string $x): string|false => base64_decode($x, true));
         return $decoded === false ? null : $decoded;
-    }
-
-    /** @return ArrayClass<string> */
-    private function supportedVersions(): ArrayClass
-    {
-        return new ArrayClass(MCPProtocolVersion::cases())->filter(fn(MCPProtocolVersion $version): bool => $version->isStateless())->map(fn(MCPProtocolVersion $version): string => $version->value);
     }
 
     private function headerMismatch(string $header, ?string $value, string $expected): JSONRPCError
     {
         if ($value === null) {
-            return $this->error(JSONRPCErrorCodeHeaderMismatch, sprintf(localized_string("Header mismatch: The %s header is missing."), $header));
+            return "Header mismatch: The %s header is missing."
+                    |> localized_string(...)
+                    |> (fn(string $x): string => sprintf($x, $header))
+                    |> (fn(string $x): JSONRPCError => $this->error(JSONRPCErrorCodeHeaderMismatch, $x));
         }
-        return $this->error(JSONRPCErrorCodeHeaderMismatch, sprintf(localized_string("Header mismatch: %s header value '%s' does not match body value '%s'."), $header, $value, $expected));
+        return "Header mismatch: %s header value '%s' does not match body value '%s'."
+                |> localized_string(...)
+                |> (fn(string $x): string => sprintf($x, $header, $value, $expected))
+                |> (fn(string $x): JSONRPCError => $this->error(JSONRPCErrorCodeHeaderMismatch, $x));
     }
 
     /**
      * @param int $code
      * @param string $reason
      * @param Dictionary<mixed>|null $data
+     * @return JSONRPCError
      */
     private function error(int $code, string $reason, ?Dictionary $data = null): JSONRPCError
     {

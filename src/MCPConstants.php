@@ -27,6 +27,8 @@ const MCPProtocolVersionMetaKey = "io.modelcontextprotocol/protocolVersion";
 const MCPClientCapabilitiesMetaKey = "io.modelcontextprotocol/clientCapabilities";
 /** @var string `_meta` key carrying the name and version of the client of a stateless request. */
 const MCPClientInfoMetaKey = "io.modelcontextprotocol/clientInfo";
+/** @var string `_meta` key carrying the name and version of the server in a stateless result. */
+const MCPServerInfoMetaKey = "io.modelcontextprotocol/serverInfo";
 /** @var string Name of the directory under src/ where the app's MCP tool classes are discovered. */
 const MCPToolsDirectory = "MCPTools";
 /** @var string Name of the directory under src/ where the app's MCP resource classes are discovered. */
@@ -47,6 +49,10 @@ const MCPAllowedOriginsKey = "MCP_ALLOWED_ORIGINS";
 const MCPSessionTTLKey = "MCP_SESSION_TTL";
 /** @var int Default idle lifetime of an MCP session, in seconds, when the environment variable is not set. The TTL is refreshed on every request that carries the session, so only an abandoned session expires. */
 const MCPSessionTTLDefault = 3600;
+/** @var string Environment variable key for how long, in seconds, a client may reuse a cacheable stateless result such as `server/discover` or a listing. */
+const MCPCacheTTLKey = "MCP_CACHE_TTL";
+/** @var int Default lifetime of a cacheable stateless result, in seconds, when the environment variable is not set. */
+const MCPCacheTTLDefault = 3600;
 /** @var string Environment variable key for the audience claim a token must carry to reach the MCP endpoint. Leave unset to accept any audience. */
 const MCPTokenAudienceKey = "MCP_TOKEN_AUDIENCE";
 /** @var string Environment variable key for the bundle resource filename of the domain vocabulary used to localize the model schema. */

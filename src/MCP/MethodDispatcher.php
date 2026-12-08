@@ -10,7 +10,7 @@ use const Sabatier\Foundation\LocalizedFailureReasonErrorKey;
 /** @internal */
 final readonly class MethodDispatcher
 {
-    public function __construct(private InitializeHandler $initialize, private ToolsListHandler $toolsList, private ToolsCallHandler $toolsCall, private ResourcesListHandler $resourcesList, private ResourcesReadHandler $resourcesRead)
+    public function __construct(private InitializeHandler $initialize, private ToolsListHandler $toolsList, private ToolsCallHandler $toolsCall, private ResourcesListHandler $resourcesList, private ResourcesReadHandler $resourcesRead, private DiscoverHandler $discover = new DiscoverHandler())
     {
     }
 
@@ -18,6 +18,7 @@ final readonly class MethodDispatcher
     {
         return match ($message->method) {
             "initialize" => $this->initialize->handle($message),
+            "server/discover" => $this->discover->handle(),
             "tools/list" => $this->toolsList->handle($message),
             "tools/call" => $this->toolsCall->handle($message),
             "resources/list" => $this->resourcesList->handle($message),

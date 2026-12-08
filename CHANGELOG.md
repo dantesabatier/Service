@@ -7,6 +7,10 @@ onward.
 
 ## [Unreleased]
 
+### Changed
+
+- In the stateless revision, `MCPClient` sends no `Mcp-Param-{Name}` header for an integer argument outside ±(2^53−1), the range the revision allows; the argument still travels in the body.
+
 ## [1.13.0] - 2026-12-08
 
 ### Added

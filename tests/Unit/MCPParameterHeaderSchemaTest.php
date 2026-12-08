@@ -82,6 +82,11 @@ final class MCPParameterHeaderSchemaTest extends TestCase
         yield "a string" => ["us-west", "us-west"];
         yield "an integer" => [42, "42"];
         yield "a negative integer" => [-7, "-7"];
+        yield "the largest safe integer" => [9007199254740991, "9007199254740991"];
+        yield "an integer above the safe range" => [9007199254740992, null];
+        yield "an integer below the safe range" => [-9007199254740992, null];
+        yield "a whole float" => [3.0, "3"];
+        yield "a fractional float" => [3.5, null];
         yield "true" => [true, "true"];
         yield "false" => [false, "false"];
         yield "a string a header cannot carry" => ["café", "=?base64?Y2Fmw6k=?="];

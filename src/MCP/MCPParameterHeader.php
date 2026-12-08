@@ -10,6 +10,8 @@ use Sabatier\Foundation\Dictionary;
 /** @internal */
 final readonly class MCPParameterHeader
 {
+    private const int maximumSafeInteger = 9007199254740991;
+
     /**
      * @param string $name
      * @param ArrayClass<string> $path
@@ -32,8 +34,8 @@ final readonly class MCPParameterHeader
         $text = match (true) {
             is_string($value) => $value,
             is_bool($value) => $value ? "true" : "false",
-            is_int($value) => (string)$value,
-            is_float($value) && floor($value) === $value => (string)(int)$value,
+            is_int($value) && abs($value) <= self::maximumSafeInteger => (string)$value,
+            is_float($value) && floor($value) === $value && abs($value) <= self::maximumSafeInteger => (string)(int)$value,
             default => null,
         };
         return $text === null ? null : new MCPHeaderValue($text)->encoded;

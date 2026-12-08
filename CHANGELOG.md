@@ -7,6 +7,8 @@ onward.
 
 ## [Unreleased]
 
+## [1.12.1] - 2026-12-08
+
 ### Fixed
 
 - A request with an HTTP method outside `HTTPRequestMethod`, such as `PROPFIND`, is answered again instead of failing while the request is built. Requires `sabatier/foundation` 1.3.1, which accepts any method again.

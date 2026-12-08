@@ -33,6 +33,7 @@ use Throwable;
 use const Sabatier\Service\MCPProtocolVersionLatestStable;
 use const Sabatier\Service\MCPProtocolVersionLegacy;
 use const Sabatier\Service\MCPProtocolVersionStable;
+use const Sabatier\Service\MCPProtocolVersionStateless;
 
 /**
  * Covers the payload a tool contributes for a UI to read: where it is captured, that the text the model reads is
@@ -133,7 +134,7 @@ final class StructuredContentTest extends TestCase
     #[Test]
     public function aNegotiatedRevisionThatDefinesTheFieldCarriesIt(): void
     {
-        foreach ([MCPProtocolVersionStable, MCPProtocolVersionLatestStable] as $version) {
+        foreach ([MCPProtocolVersionStable, MCPProtocolVersionLatestStable, MCPProtocolVersionStateless] as $version) {
             $this->assertSame(["rowCount" => 1, "results" => ["ok"]], $this->envelope($version)["structuredContent"] ?? null, "Expected $version to carry the payload.");
         }
     }

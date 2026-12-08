@@ -4,21 +4,25 @@ declare(strict_types=1);
 
 namespace Sabatier\Service;
 
+use JsonSerializable;
 use Override;
 use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\Networking\HTTPRequestMethod;
 use Sabatier\Foundation\Networking\HTTPStatusCode;
+use Sabatier\Service\MCP\DiscoverHandler;
 use Sabatier\Service\MCP\InitializeHandler;
 use Sabatier\Service\MCP\JSONRPCError;
 use Sabatier\Service\MCP\JSONRPCRequestParser;
 use Sabatier\Service\MCP\MCPRequestContext;
 use Sabatier\Service\MCP\MCPRequestHandler;
+use Sabatier\Service\MCP\MCPServerDescription;
 use Sabatier\Service\MCP\MCPTransportGuard;
 use Sabatier\Service\MCP\MethodDispatcher;
 use Sabatier\Service\MCP\Resources\ResourceRegistry;
 use Sabatier\Service\MCP\Resources\ResourceResolver;
 use Sabatier\Service\MCP\ResourcesListHandler;
 use Sabatier\Service\MCP\ResourcesReadHandler;
+use Sabatier\Service\MCP\Response\StatelessResult;
 use Sabatier\Service\MCP\Schema\AttributeSchemaFactory;
 use Sabatier\Service\MCP\Schema\ModelDescriptor;
 use Sabatier\Service\MCP\Schema\ModelSchemaExtractor;
@@ -65,8 +69,11 @@ final class MCPResponder extends Responder
     private MCPTransportGuard $guard {
         get => $this->guard ??= new MCPTransportGuard($this->subject);
     }
+    private MCPServerDescription $serverDescription {
+        get => $this->serverDescription ??= new MCPServerDescription();
+    }
     private InitializeHandler $initializeHandler {
-        get => $this->initializeHandler ??= new InitializeHandler();
+        get => $this->initializeHandler ??= new InitializeHandler(description: $this->serverDescription);
     }
     /**
      * Rebuilt on every read rather than memoized, since the session identifier only comes into
@@ -109,7 +116,8 @@ final class MCPResponder extends Responder
         }
         $context = MCPRequestContext::from($request);
         $protocolVersion = $context->isStateless ? $context->protocolVersion : $this->guard->touchSession($request)?->protocolVersion;
-        return new MCPRequestHandler(new JSONRPCRequestParser(), new MethodDispatcher($this->initializeHandler, new ToolsListHandler($this->registry), new ToolsCallHandler($this->registry, $protocolVersion ?? MCPProtocolVersionLatestStable), new ResourcesListHandler($this->resourceRegistry), new ResourcesReadHandler($this->resourceRegistry)))->handle($request);
+        $result = new MCPRequestHandler(new JSONRPCRequestParser(), new MethodDispatcher($this->initializeHandler, new ToolsListHandler($this->registry), new ToolsCallHandler($this->registry, $protocolVersion ?? MCPProtocolVersionLatestStable), new ResourcesListHandler($this->resourceRegistry), new ResourcesReadHandler($this->resourceRegistry), new DiscoverHandler($this->serverDescription), $context->isStateless))->handle($request);
+        return $context->isStateless && $result instanceof JsonSerializable && !$result instanceof JSONRPCError ? new StatelessResult($result, $this->serverDescription->serverInfo) : $result;
     }
 
     /**

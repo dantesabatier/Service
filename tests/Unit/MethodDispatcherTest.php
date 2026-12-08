@@ -10,6 +10,8 @@ use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use ReflectionException;
 use Sabatier\Foundation\Dictionary;
+use Sabatier\Foundation\Networking\HTTPStatusCode;
+use Sabatier\Service\MCP\DiscoverHandler;
 use Sabatier\Service\MCP\InitializeHandler;
 use Sabatier\Service\MCP\JSONRPCError;
 use Sabatier\Service\MCP\MethodDispatcher;
@@ -75,20 +77,51 @@ final class MethodDispatcherTest extends TestCase
         $this->assertInstanceOf(JSONRPCError::class, $this->dispatcher()->dispatch($this->message("ping ")));
     }
 
+    /** @throws ReflectionException */
+    #[Test]
+    public function aHandshakeEraUnknownMethodKeepsTheTransportStatus(): void
+    {
+        /** @var JSONRPCError $result */
+        $result = $this->dispatcher()->dispatch($this->message("tools/destroy"));
+        $this->assertNull($result->statusCode);
+    }
+
+    /** @throws ReflectionException */
+    #[Test]
+    public function aStatelessUnknownMethodIsNotFound(): void
+    {
+        /** @var JSONRPCError $result */
+        $result = $this->dispatcher(isStateless: true)->dispatch($this->message("tools/destroy"));
+        $this->assertSame(JSONRPCErrorCodeMethodNotFound, $result->code);
+        $this->assertSame(HTTPStatusCode::notFound, $result->statusCode);
+    }
+
+    /** @throws ReflectionException */
+    #[Test]
+    public function theStatelessRevisionHasNoPing(): void
+    {
+        /** @var JSONRPCError $result */
+        $result = $this->dispatcher(isStateless: true)->dispatch($this->message("ping"));
+        $this->assertInstanceOf(JSONRPCError::class, $result);
+        $this->assertSame(HTTPStatusCode::notFound, $result->statusCode);
+    }
+
     private function message(string $method): RPCMessage
     {
         return new RPCMessage(1, $method, new Dictionary());
     }
 
     /** @throws ReflectionException */
-    private function dispatcher(): MethodDispatcher
+    private function dispatcher(bool $isStateless = false): MethodDispatcher
     {
         return new MethodDispatcher(
             new ReflectionClass(InitializeHandler::class)->newInstanceWithoutConstructor(),
             new ReflectionClass(ToolsListHandler::class)->newInstanceWithoutConstructor(),
             new ReflectionClass(ToolsCallHandler::class)->newInstanceWithoutConstructor(),
             new ReflectionClass(ResourcesListHandler::class)->newInstanceWithoutConstructor(),
-            new ReflectionClass(ResourcesReadHandler::class)->newInstanceWithoutConstructor()
+            new ReflectionClass(ResourcesReadHandler::class)->newInstanceWithoutConstructor(),
+            new ReflectionClass(DiscoverHandler::class)->newInstanceWithoutConstructor(),
+            $isStateless
         );
     }
 }

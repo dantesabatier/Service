@@ -7,6 +7,8 @@ onward.
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-08
+
 ### Added
 
 - The MCP server serves the stateless `2026-07-28` revision alongside the handshake-era ones, on the same endpoint. A request whose `params._meta` states its protocol version, or whose `MCP-Protocol-Version` header names `2026-07-28`, needs no session. It must carry `clientCapabilities` in `_meta` and `MCP-Protocol-Version`, `Mcp-Method` and, where it applies, `Mcp-Name` headers that match its body. A request that does not is answered with `-32602`, `-32020` or `-32022` and HTTP 400.

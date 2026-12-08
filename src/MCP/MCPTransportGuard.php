@@ -43,17 +43,12 @@ use const Sabatier\Service\MCPSessionHeader;
  */
 final readonly class MCPTransportGuard
 {
-    /** @var Set<string> The protocol versions this server implements. */
-    private Set $supportedProtocolVersions;
-
     /**
      * @param string $subject The username of the authenticated identity, taken from the verified token. Sessions are scoped to it, so a session established by one identity is invisible to another.
      * @param MCPSessionKey $sessionKey Derives storage keys and issues identifiers.
-     * @param Set<string>|null $supportedProtocolVersions The versions to accept, or null for the built-in set.
      */
-    public function __construct(private string $subject = "", private MCPSessionKey $sessionKey = new MCPSessionKey(), ?Set $supportedProtocolVersions = null)
+    public function __construct(private string $subject = "", private MCPSessionKey $sessionKey = new MCPSessionKey())
     {
-        $this->supportedProtocolVersions = $supportedProtocolVersions ?? MCPProtocolVersion::supported();
     }
 
     /**
@@ -130,7 +125,7 @@ final readonly class MCPTransportGuard
         if (!($version = $request->valueForHttpHeaderField(MCPProtocolVersionHeader))) {
             return;
         }
-        if ($this->supportedProtocolVersions->containsElement($version)) {
+        if (MCPProtocolVersion::tryFrom($version)?->isStateless() === false) {
             return;
         }
         throw new BadRequestException(sprintf(localized_string("Unsupported MCP protocol version: %s."), $version));

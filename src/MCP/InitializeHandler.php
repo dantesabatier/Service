@@ -43,7 +43,7 @@ final class InitializeHandler
         if ($user instanceof LLMContextProvider) {
             $instructions .= "\n\n$user->llmContext";
         }
-        $protocolVersion = MCPProtocolVersion::negotiate($this->stringValue($message->params, "protocolVersion"));
+        $protocolVersion = MCPProtocolVersion::negotiated($this->stringValue($message->params, "protocolVersion"))->value;
         $this->sessionIdentifier = $this->establishSession($message, $user?->username ?? "", $protocolVersion);
         return new InitializeResult(new ServerCapabilities(new ToolsCapability(false)), $instructions, new ServerInfo($environment[MCPServerNameKey] ?? MCPServerNameDefault, $environment[MCPServerVersionKey] ?? MCPServerVersionDefault), $protocolVersion);
     }

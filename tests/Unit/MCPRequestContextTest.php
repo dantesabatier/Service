@@ -7,7 +7,6 @@ namespace Sabatier\Service\Tests\Unit;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Sabatier\Foundation\Dictionary;
-use Sabatier\Service\MCP\MCPProtocolVersion;
 use Sabatier\Service\MCP\MCPRequestContext;
 use stdClass;
 use const Sabatier\Service\MCPClientCapabilitiesMetaKey;
@@ -70,13 +69,6 @@ final class MCPRequestContextTest extends TestCase
 
         $this->assertFalse($context->isStateless);
         $this->assertNull($context->protocolVersion);
-    }
-
-    #[Test]
-    public function initializeNeverNegotiatesTheStatelessRevision(): void
-    {
-        $this->assertFalse(MCPProtocolVersion::supported()->containsElement(MCPProtocolVersionStateless));
-        $this->assertSame(MCPProtocolVersionLatestStable, MCPProtocolVersion::negotiate(MCPProtocolVersionStateless));
     }
 
     /** @param array<string, mixed> $meta */

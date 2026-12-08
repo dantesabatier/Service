@@ -10,40 +10,56 @@ use Sabatier\Service\MCP\MCPProtocolVersion;
 use const Sabatier\Service\MCPProtocolVersionLatestStable;
 use const Sabatier\Service\MCPProtocolVersionLegacy;
 use const Sabatier\Service\MCPProtocolVersionStable;
+use const Sabatier\Service\MCPProtocolVersionStateless;
 
-/**
- * Negotiation answers with the version the client asked for when the server implements it,
- * and with the latest one it does implement when it does not. Answering with something the
- * server does not speak would leave the client nothing to do but disconnect.
- */
 final class MCPProtocolVersionTest extends TestCase
 {
     #[Test]
-    public function everySupportedVersionIsAnsweredWithItself(): void
+    public function everyDeclaredVersionIsACase(): void
     {
-        foreach ([MCPProtocolVersionLegacy, MCPProtocolVersionStable, MCPProtocolVersionLatestStable] as $version) {
-            $this->assertSame($version, MCPProtocolVersion::negotiate($version));
+        foreach ([MCPProtocolVersionLegacy, MCPProtocolVersionStable, MCPProtocolVersionLatestStable, MCPProtocolVersionStateless] as $version) {
+            $this->assertSame($version, MCPProtocolVersion::from($version)->value);
         }
     }
 
     #[Test]
-    public function unsupportedVersionFallsBackToTheLatest(): void
+    public function anUnknownVersionIsNoCase(): void
     {
-        $this->assertSame(MCPProtocolVersionLatestStable, MCPProtocolVersion::negotiate("1999-01-01"));
+        $this->assertNull(MCPProtocolVersion::tryFrom("1999-01-01"));
     }
 
     #[Test]
-    public function absentVersionFallsBackToTheLatest(): void
+    public function everyHandshakeVersionIsNegotiatedAsItself(): void
     {
-        $this->assertSame(MCPProtocolVersionLatestStable, MCPProtocolVersion::negotiate(null));
+        foreach ([MCPProtocolVersionLegacy, MCPProtocolVersionStable, MCPProtocolVersionLatestStable] as $version) {
+            $this->assertSame($version, MCPProtocolVersion::negotiated($version)->value);
+        }
     }
 
     #[Test]
-    public function theSupportedSetHoldsEveryDeclaredVersion(): void
+    public function anUnknownVersionIsNegotiatedAsTheLatestStable(): void
     {
-        $supported = MCPProtocolVersion::supported();
-        $this->assertTrue($supported->containsElement(MCPProtocolVersionLegacy));
-        $this->assertTrue($supported->containsElement(MCPProtocolVersionStable));
-        $this->assertTrue($supported->containsElement(MCPProtocolVersionLatestStable));
+        $this->assertSame(MCPProtocolVersion::latestStable, MCPProtocolVersion::negotiated("1999-01-01"));
+    }
+
+    #[Test]
+    public function anAbsentVersionIsNegotiatedAsTheLatestStable(): void
+    {
+        $this->assertSame(MCPProtocolVersion::latestStable, MCPProtocolVersion::negotiated(null));
+    }
+
+    #[Test]
+    public function theStatelessRevisionIsNeverNegotiated(): void
+    {
+        $this->assertSame(MCPProtocolVersion::latestStable, MCPProtocolVersion::negotiated(MCPProtocolVersionStateless));
+    }
+
+    #[Test]
+    public function onlyTheStatelessRevisionIsStateless(): void
+    {
+        $this->assertTrue(MCPProtocolVersion::stateless->isStateless());
+        $this->assertFalse(MCPProtocolVersion::legacy->isStateless());
+        $this->assertFalse(MCPProtocolVersion::stable->isStateless());
+        $this->assertFalse(MCPProtocolVersion::latestStable->isStateless());
     }
 }

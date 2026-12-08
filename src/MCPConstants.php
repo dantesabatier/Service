@@ -11,14 +11,16 @@ declare(strict_types=1);
 
 namespace Sabatier\Service;
 
+use Sabatier\Service\MCP\MCPProtocolVersion;
+
 /** @var string Earliest MCP protocol version supported for backwards compatibility. */
-const MCPProtocolVersionLegacy = "2025-03-26";
+const MCPProtocolVersionLegacy = MCPProtocolVersion::legacy->value;
 /** @var string First stable MCP protocol version. */
-const MCPProtocolVersionStable = "2025-06-18";
+const MCPProtocolVersionStable = MCPProtocolVersion::stable->value;
 /** @var string Latest handshake-era MCP protocol revision implemented by this framework. */
-const MCPProtocolVersionLatestStable = "2025-11-25";
+const MCPProtocolVersionLatestStable = MCPProtocolVersion::latestStable->value;
 /** @var string The stateless MCP protocol revision, where every request carries its own version and the client's capabilities instead of negotiating them once. */
-const MCPProtocolVersionStateless = "2026-07-28";
+const MCPProtocolVersionStateless = MCPProtocolVersion::stateless->value;
 /** @var string `_meta` key carrying the protocol version of a stateless request. */
 const MCPProtocolVersionMetaKey = "io.modelcontextprotocol/protocolVersion";
 /** @var string `_meta` key carrying the capabilities the client of a stateless request declares. */

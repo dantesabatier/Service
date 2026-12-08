@@ -36,7 +36,7 @@ final readonly class MCPRequestContext
         $this->protocolVersion = is_string($protocolVersion) ? $protocolVersion : null;
         $this->clientCapabilities = $meta[MCPClientCapabilitiesMetaKey] instanceof Dictionary ? $meta[MCPClientCapabilitiesMetaKey] : null;
         $this->clientInfo = $meta[MCPClientInfoMetaKey] instanceof Dictionary ? $meta[MCPClientInfoMetaKey] : null;
-        $this->isStateless = $this->protocolVersion !== null || ($protocolVersionHeader !== null && MCPProtocolVersion::stateless()->containsElement($protocolVersionHeader));
+        $this->isStateless = $this->protocolVersion !== null || MCPProtocolVersion::tryFrom((string)$protocolVersionHeader)?->isStateless() === true;
     }
 
     public static function from(Request $request): self

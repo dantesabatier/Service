@@ -8,6 +8,7 @@ use Sabatier\Foundation\Set;
 use const Sabatier\Service\MCPProtocolVersionLatestStable;
 use const Sabatier\Service\MCPProtocolVersionLegacy;
 use const Sabatier\Service\MCPProtocolVersionStable;
+use const Sabatier\Service\MCPProtocolVersionStateless;
 
 /**
  * Negotiates the protocol version a session runs under.
@@ -23,13 +24,23 @@ use const Sabatier\Service\MCPProtocolVersionStable;
 final readonly class MCPProtocolVersion
 {
     /**
-     * Returns every protocol version this server implements.
+     * Returns every handshake-era protocol version this server implements, the ones `initialize` negotiates.
      *
      * @return Set<string>
      */
     public static function supported(): Set
     {
         return new Set([MCPProtocolVersionLegacy, MCPProtocolVersionStable, MCPProtocolVersionLatestStable]);
+    }
+
+    /**
+     * Returns the stateless protocol versions this server implements, which a request states for itself and `initialize` never negotiates.
+     *
+     * @return Set<string>
+     */
+    public static function stateless(): Set
+    {
+        return new Set([MCPProtocolVersionStateless]);
     }
 
     /**

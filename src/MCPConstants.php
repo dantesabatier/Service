@@ -17,6 +17,14 @@ const MCPProtocolVersionLegacy = "2025-03-26";
 const MCPProtocolVersionStable = "2025-06-18";
 /** @var string Latest handshake-era MCP protocol revision implemented by this framework. */
 const MCPProtocolVersionLatestStable = "2025-11-25";
+/** @var string The stateless MCP protocol revision, where every request carries its own version and the client's capabilities instead of negotiating them once. */
+const MCPProtocolVersionStateless = "2026-07-28";
+/** @var string `_meta` key carrying the protocol version of a stateless request. */
+const MCPProtocolVersionMetaKey = "io.modelcontextprotocol/protocolVersion";
+/** @var string `_meta` key carrying the capabilities the client of a stateless request declares. */
+const MCPClientCapabilitiesMetaKey = "io.modelcontextprotocol/clientCapabilities";
+/** @var string `_meta` key carrying the name and version of the client of a stateless request. */
+const MCPClientInfoMetaKey = "io.modelcontextprotocol/clientInfo";
 /** @var string Name of the directory under src/ where the app's MCP tool classes are discovered. */
 const MCPToolsDirectory = "MCPTools";
 /** @var string Name of the directory under src/ where the app's MCP resource classes are discovered. */

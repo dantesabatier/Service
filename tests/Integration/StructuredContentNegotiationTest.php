@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Sabatier\Service\Tests\Integration;
 
+use JsonException;
 use Override;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -14,13 +15,14 @@ use Sabatier\Service\Application;
 use Sabatier\Service\InMemoryMCPSessionStore;
 use Sabatier\Service\MCP\MCPSessionKey;
 use Sabatier\Service\MCP\MCPTransportGuard;
+use Sabatier\Service\MCP\Response\ContentItem;
 use Sabatier\Service\MCP\Response\ToolCallResult;
 use Sabatier\Service\MCP\RPCMessage;
+use Sabatier\Service\MCP\Tools\AbstractTool;
 use Sabatier\Service\MCP\Tools\ToolRegistry;
 use Sabatier\Service\MCP\ToolsCallHandler;
 use Sabatier\Service\MCPSession;
 use Sabatier\Service\Request;
-use Sabatier\Service\Tests\Unit\StructuredProbeTool;
 use Throwable;
 use const Sabatier\Service\MCPProtocolVersionLatestStable;
 use const Sabatier\Service\MCPProtocolVersionLegacy;
@@ -84,10 +86,35 @@ final class StructuredContentNegotiationTest extends TestCase
         $_SERVER["HTTP_" . strtoupper(str_replace("-", "_", MCPSessionHeader))] = self::identifier;
         $session = new MCPTransportGuard(self::subject)->touchSession(new Request());
         $this->assertInstanceOf(MCPSession::class, $session);
-        $registry = new ToolRegistry(new ArrayClass([new ReflectionClass(StructuredProbeTool::class)->newInstanceWithoutConstructor()]));
+        $registry = new ToolRegistry(new ArrayClass([new ReflectionClass(NegotiationProbeTool::class)->newInstanceWithoutConstructor()]));
         $message = new RPCMessage(1, "tools/call", new Dictionary(["name" => "structured_probe", "arguments" => new Dictionary()]));
         /** @var ToolCallResult $result */
         $result = new ToolsCallHandler($registry, $session->protocolVersion)->handle($message);
         return $result->jsonSerialize();
+    }
+}
+
+final class NegotiationProbeTool extends AbstractTool
+{
+    #[Override]
+    protected(set) string $name = "structured_probe";
+    #[Override]
+    protected(set) bool $isReadOnly = true;
+    #[Override]
+    protected(set) array $inputSchema = ["type" => "object", "properties" => ["structured" => ["type" => "boolean"]]];
+
+    #[Override]
+    public ?string $authorizationResource {
+        get => null;
+    }
+
+    /**
+     * @return ArrayClass<ContentItem>
+     * @throws JsonException
+     */
+    #[Override]
+    protected function executeCore(): ArrayClass
+    {
+        return $this->jsonResult(["rowCount" => 1, "results" => ["ok"]]);
     }
 }

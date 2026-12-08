@@ -38,10 +38,14 @@ use Sabatier\Service\MCP\Response\ContentItem;
 use Sabatier\Service\MCP\Response\ToolDescriptor;
 use Sabatier\Service\MCP\StreamableHTTPMCPTransport;
 use stdClass;
+use const Sabatier\Service\MCP\JSONRPCErrorCodeMethodNotFound;
+use const Sabatier\Service\MCP\JSONRPCErrorCodeMissingRequiredClientCapability;
+use const Sabatier\Service\MCP\JSONRPCErrorCodeUnsupportedProtocolVersion;
 use const Sabatier\Service\MCPClientCapabilitiesMetaKey;
 use const Sabatier\Service\MCPClientInfoMetaKey;
 use const Sabatier\Service\MCPNameHeader;
 use const Sabatier\Service\MCPProtocolVersionHeader;
+use const Sabatier\Service\MCPProtocolVersionLatestStable;
 use const Sabatier\Service\MCPProtocolVersionMetaKey;
 use const Sabatier\Service\MCPProtocolVersionStateless;
 use const Sabatier\Service\MCPSessionHeader;
@@ -56,7 +60,7 @@ final class MCPClientTest extends TestCase
             new MCPClientResponse(202),
             $this->response(2, ["tools" => [["name" => "search", "description" => "Search records.", "title" => "Search", "inputSchema" => ["type" => "object", "properties" => ["query" => ["type" => "string"]]]]]]),
         ]));
-        $client = new MCPClient($transport, catalogTimeout: 12.0);
+        $client = new MCPClient($transport, requestedProtocolVersion: MCPProtocolVersionLatestStable, catalogTimeout: 12.0);
 
         $tools = $client->tools;
         $secondRead = $client->tools;
@@ -90,7 +94,7 @@ final class MCPClientTest extends TestCase
             new MCPClientResponse(202),
             $this->response(2, ["content" => [["type" => "text", "text" => "first"], ["type" => "text", "text" => "second"]], "isError" => true]),
         ]));
-        $client = new MCPClient($transport);
+        $client = new MCPClient($transport, requestedProtocolVersion: MCPProtocolVersionLatestStable);
 
         $result = $client->callTool("search", new Dictionary(["query" => "term"]), 2.5);
 
@@ -110,7 +114,7 @@ final class MCPClientTest extends TestCase
             new MCPClientResponse(202),
             $this->response(2, ["content" => [["type" => "text", "text" => "2 rows"]], "structuredContent" => ["rowCount" => 2]]),
         ]));
-        $executor = new MCPToolExecutor(new MCPClient($transport));
+        $executor = new MCPToolExecutor(new MCPClient($transport, requestedProtocolVersion: MCPProtocolVersionLatestStable));
 
         $result = $executor->execute(new LLMToolCall("call-structured", "search", new Dictionary()));
 
@@ -126,7 +130,7 @@ final class MCPClientTest extends TestCase
             new MCPClientResponse(202),
             $this->response(2, ["content" => [["type" => "text", "text" => "2 rows"]], "structuredContent" => ["first", "second"]]),
         ]));
-        $client = new MCPClient($transport);
+        $client = new MCPClient($transport, requestedProtocolVersion: MCPProtocolVersionLatestStable);
 
         $this->expectException(MCPClientException::class);
         $this->expectExceptionMessageIsOrContains("structured content that is not an object");
@@ -141,7 +145,7 @@ final class MCPClientTest extends TestCase
             new MCPClientResponse(202),
             $this->response(2, ["content" => [["type" => "text", "text" => "query must not be empty"]], "isError" => true]),
         ]));
-        $executor = new MCPToolExecutor(new MCPClient($transport));
+        $executor = new MCPToolExecutor(new MCPClient($transport, requestedProtocolVersion: MCPProtocolVersionLatestStable));
 
         $result = $executor->execute(new LLMToolCall("call-correctable", "search", new Dictionary()));
 
@@ -157,7 +161,7 @@ final class MCPClientTest extends TestCase
             new MCPClientResponse(202),
             new MCPClientResponse(404, body: "session expired"),
         ]));
-        $client = new MCPClient($transport);
+        $client = new MCPClient($transport, requestedProtocolVersion: MCPProtocolVersionLatestStable);
 
         try {
             $client->callTool("search", new Dictionary());
@@ -187,7 +191,7 @@ final class MCPClientTest extends TestCase
                 ["type" => "hologram"],
             ]]),
         ]));
-        $client = new MCPClient($transport);
+        $client = new MCPClient($transport, requestedProtocolVersion: MCPProtocolVersionLatestStable);
 
         $result = $client->callTool("render", new Dictionary());
 
@@ -222,7 +226,7 @@ final class MCPClientTest extends TestCase
             new MCPClientResponse(202),
             $this->response(2, ["content" => [$item]]),
         ]));
-        $client = new MCPClient($transport);
+        $client = new MCPClient($transport, requestedProtocolVersion: MCPProtocolVersionLatestStable);
 
         $this->expectException(MCPClientException::class);
         $this->expectExceptionMessageIsOrContains($expected);
@@ -238,7 +242,7 @@ final class MCPClientTest extends TestCase
             new MCPClientResponse(202),
             $this->eventStream(": keep-alive\r\n\r\nevent: message\r\ndata: {\"jsonrpc\": \"2.0\", \"method\": \"notifications/progress\", \"params\": {}}\r\n\r\nid: 7\r\ndata: {\"jsonrpc\": \"2.0\", \"id\": 2, \"method\": \"ping\"}\r\n\r\ndata: $answer\r\n\r\n"),
         ]));
-        $client = new MCPClient($transport);
+        $client = new MCPClient($transport, requestedProtocolVersion: MCPProtocolVersionLatestStable);
 
         $result = $client->callTool("search", new Dictionary());
 
@@ -253,7 +257,7 @@ final class MCPClientTest extends TestCase
             new MCPClientResponse(202),
             $this->eventStream("data: {\"jsonrpc\": \"2.0\", \"id\": 2,\rdata: \"result\": {\"content\": [{\"type\": \"text\", \"text\": \"joined\"}]}}\r\r"),
         ]));
-        $client = new MCPClient($transport);
+        $client = new MCPClient($transport, requestedProtocolVersion: MCPProtocolVersionLatestStable);
 
         $this->assertSame("joined", $client->callTool("search", new Dictionary())->text);
         $this->assertSame("2025-11-25", $client->protocolVersion);
@@ -284,7 +288,7 @@ final class MCPClientTest extends TestCase
             $this->response(2, ["content" => [["type" => "text", "text" => "stateless"]]]),
             new MCPClientResponse(404, body: "no such tool endpoint"),
         ]));
-        $client = new MCPClient($transport);
+        $client = new MCPClient($transport, requestedProtocolVersion: MCPProtocolVersionLatestStable);
 
         $this->assertSame("stateless", $client->callTool("search", new Dictionary())->text);
         $this->assertNull($client->sessionIdentifier);
@@ -309,7 +313,7 @@ final class MCPClientTest extends TestCase
             $this->response(2, ["tools" => [["name" => "search", "inputSchema" => ["type" => "object"]]], "nextCursor" => "page-2"]),
             $this->response(3, ["tools" => [["name" => "render", "inputSchema" => ["type" => "object"]]], "nextCursor" => ""]),
         ]));
-        $client = new MCPClient($transport);
+        $client = new MCPClient($transport, requestedProtocolVersion: MCPProtocolVersionLatestStable);
 
         $tools = $client->tools;
 
@@ -330,7 +334,7 @@ final class MCPClientTest extends TestCase
 
         $this->expectException(MCPClientException::class);
         $this->expectExceptionMessageIsOrContains("listed the tool search more than once");
-        new MCPClient($transport)->tools;
+        new MCPClient($transport, requestedProtocolVersion: MCPProtocolVersionLatestStable)->tools;
     }
 
     #[Test]
@@ -345,7 +349,7 @@ final class MCPClientTest extends TestCase
 
         $this->expectException(MCPClientException::class);
         $this->expectExceptionMessageIsOrContains("repeated a catalogue cursor");
-        new MCPClient($transport)->tools;
+        new MCPClient($transport, requestedProtocolVersion: MCPProtocolVersionLatestStable)->tools;
     }
 
     #[Test]
@@ -358,7 +362,7 @@ final class MCPClientTest extends TestCase
         ])->appendingContentsOf($pages));
 
         try {
-            new MCPClient($transport)->tools;
+            new MCPClient($transport, requestedProtocolVersion: MCPProtocolVersionLatestStable)->tools;
             $this->fail("An endless catalogue must fail.");
         } catch (MCPClientException $exception) {
             $this->assertStringContainsString("beyond 50 pages", $exception->getMessage());
@@ -456,7 +460,7 @@ final class MCPClientTest extends TestCase
         ]));
         $clock = new MutableMCPClock();
         $deadline = new LLMExecutionDeadline($clock, 5.0);
-        $executor = new MCPToolExecutor(new MCPClient($transport));
+        $executor = new MCPToolExecutor(new MCPClient($transport, requestedProtocolVersion: MCPProtocolVersionLatestStable));
 
         $result = $executor->execute(new LLMToolCall("call-2", "search", new Dictionary()), $deadline);
 
@@ -475,7 +479,7 @@ final class MCPClientTest extends TestCase
             new MCPClientResponse(202),
             $clientFailure,
         ]));
-        $executor = new MCPToolExecutor(new MCPClient($transport));
+        $executor = new MCPToolExecutor(new MCPClient($transport, requestedProtocolVersion: MCPProtocolVersionLatestStable));
 
         try {
             $executor->execute(new LLMToolCall("call-3", "search", new Dictionary()));
@@ -543,7 +547,7 @@ final class MCPClientTest extends TestCase
             $this->response(1, ["protocolVersion" => "2025-11-25"], new Dictionary([MCPSessionHeader => "annotations-session"])),
             new MCPClientResponse(202),
             $this->response(2, ["tools" => [["name" => "search", "inputSchema" => ["type" => "object"], "annotations" => $annotations === [] ? new stdClass() : $annotations]]]),
-        ])));
+        ])), requestedProtocolVersion: MCPProtocolVersionLatestStable);
     }
 
     #[Test]
@@ -600,38 +604,40 @@ final class MCPClientTest extends TestCase
     }
 
     #[Test]
-    public function aStatelessClientSkipsTheHandshakeAndStatesItsVersionOnEveryRequest(): void
+    public function aStatelessServerIsDiscoveredAndEveryRequestStatesItsVersion(): void
     {
         $transport = new RecordingMCPTransport(new ArrayClass([
-            $this->response(1, ["resultType" => "complete", "tools" => [["name" => "search", "inputSchema" => ["type" => "object"]]]]),
-            $this->response(2, ["resultType" => "complete", "content" => [["type" => "text", "text" => "found"]]]),
+            $this->response(1, ["resultType" => "complete", "supportedVersions" => [MCPProtocolVersionStateless]]),
+            $this->response(2, ["resultType" => "complete", "tools" => [["name" => "search", "inputSchema" => ["type" => "object"]]]]),
+            $this->response(3, ["resultType" => "complete", "content" => [["type" => "text", "text" => "found"]]]),
         ]));
-        $client = new MCPClient($transport, requestedProtocolVersion: MCPProtocolVersionStateless);
+        $client = new MCPClient($transport);
 
         $this->assertSame("search", $client->tools[0]->name);
         $this->assertSame("found", $client->callTool("search", new Dictionary())->text);
 
-        $this->assertSame(2, $transport->messages->count);
-        $this->assertSame("tools/list", $transport->messages[0]["method"]);
+        $this->assertTrue($client->isStateless);
+        $this->assertSame(3, $transport->messages->count);
+        $this->assertSame("server/discover", $transport->messages[0]["method"]);
+        $this->assertSame("tools/list", $transport->messages[1]["method"]);
         /** @var Dictionary<mixed> $meta */
-        $meta = $transport->messages[0]["params"]["_meta"];
+        $meta = $transport->messages[1]["params"]["_meta"];
         $this->assertSame(MCPProtocolVersionStateless, $meta[MCPProtocolVersionMetaKey]);
         $this->assertSame("{}", json_encode($meta[MCPClientCapabilitiesMetaKey], JSON_THROW_ON_ERROR));
         $this->assertSame("Sabatier Service", $meta[MCPClientInfoMetaKey]["name"]);
-        $this->assertSame(["MCP-Protocol-Version" => MCPProtocolVersionStateless, "Mcp-Method" => "tools/list"], $transport->headers[0]->array);
-        $this->assertSame(["MCP-Protocol-Version" => MCPProtocolVersionStateless, "Mcp-Method" => "tools/call", "Mcp-Name" => "search"], $transport->headers[1]->array);
-        $this->assertSame("search", $transport->messages[1]["params"]["name"]);
+        $this->assertSame(["MCP-Protocol-Version" => MCPProtocolVersionStateless, "Mcp-Method" => "server/discover"], $transport->headers[0]->array);
+        $this->assertSame(["MCP-Protocol-Version" => MCPProtocolVersionStateless, "Mcp-Method" => "tools/call", "Mcp-Name" => "search"], $transport->headers[2]->array);
+        $this->assertSame("search", $transport->messages[2]["params"]["name"]);
     }
 
     #[Test]
     public function aStatelessToolNameThatIsNotPlainASCIIIsSentEncoded(): void
     {
-        $transport = new RecordingMCPTransport(new ArrayClass([$this->response(1, ["content" => [["type" => "text", "text" => "ok"]]])]));
-        $client = new MCPClient($transport, requestedProtocolVersion: MCPProtocolVersionStateless);
+        $transport = new RecordingMCPTransport(new ArrayClass([$this->discovered(), $this->response(2, ["content" => [["type" => "text", "text" => "ok"]]])]));
 
-        $client->callTool("café", new Dictionary());
+        new MCPClient($transport)->callTool("café", new Dictionary());
 
-        $this->assertSame("=?base64?Y2Fmw6k=?=", $transport->headers[0][MCPNameHeader]);
+        $this->assertSame("=?base64?Y2Fmw6k=?=", $transport->headers[1][MCPNameHeader]);
     }
 
     #[Test]
@@ -649,10 +655,97 @@ final class MCPClientTest extends TestCase
         $this->assertSame("The MCP server returned the unknown result type partial.", $this->statelessFailureFor(["resultType" => "partial", "content" => []])->getMessage());
     }
 
+    /** @return iterable<string, array{MCPClientResponse}> */
+    public static function handshakeServerRefusalProvider(): iterable
+    {
+        yield "a 400 without a JSON-RPC body" => [new MCPClientResponse(400, body: "This request must carry the session identifier issued during initialization.")];
+        yield "a 404" => [new MCPClientResponse(404)];
+        yield "a 200 that does not know the method" => [self::errorResponse(200, JSONRPCErrorCodeMethodNotFound, "Method not found: server/discover")];
+        yield "an unsupported version with no stateless one in common" => [self::errorResponse(400, JSONRPCErrorCodeUnsupportedProtocolVersion, "Unsupported protocol version", ["supported" => ["2099-01-01"], "requested" => MCPProtocolVersionStateless])];
+    }
+
+    #[Test]
+    #[DataProvider("handshakeServerRefusalProvider")]
+    public function aServerThatRefusesTheProbeIsReachedThroughTheHandshake(MCPClientResponse $refusal): void
+    {
+        $transport = new RecordingMCPTransport(new ArrayClass([
+            $refusal,
+            $this->response(2, ["protocolVersion" => "2025-11-25"], new Dictionary([MCPSessionHeader => "session-1"])),
+            new MCPClientResponse(202),
+            $this->response(3, ["content" => [["type" => "text", "text" => "found"]]]),
+            $this->response(4, ["content" => [["type" => "text", "text" => "again"]]]),
+        ]));
+        $client = new MCPClient($transport);
+
+        $this->assertSame("found", $client->callTool("search", new Dictionary())->text);
+        $this->assertSame("again", $client->callTool("search", new Dictionary())->text);
+
+        $this->assertFalse($client->isStateless);
+        $this->assertSame(5, $transport->messages->count);
+        $this->assertSame("initialize", $transport->messages[1]["method"]);
+        $this->assertSame(MCPProtocolVersionLatestStable, $transport->messages[1]["params"]["protocolVersion"]);
+        $this->assertNull($transport->messages[3]["params"]["_meta"]);
+        $this->assertSame(["Mcp-Session-Id" => "session-1", "MCP-Protocol-Version" => "2025-11-25"], $transport->headers[4]->array);
+    }
+
+    #[Test]
+    public function aStatelessServerThatRefusesTheRequestFailsInsteadOfFallingBack(): void
+    {
+        $transport = new RecordingMCPTransport(new ArrayClass([self::errorResponse(400, JSONRPCErrorCodeMissingRequiredClientCapability, "Missing required client capability: sampling")]));
+
+        try {
+            new MCPClient($transport)->tools;
+            $this->fail("A modern refusal must fail the call.");
+        } catch (MCPClientException $exception) {
+            $this->assertSame("Missing required client capability: sampling", $exception->getMessage());
+            $this->assertFalse($exception->isTransient);
+        }
+        $this->assertSame(1, $transport->messages->count);
+    }
+
+    #[Test]
+    public function aProbeThatFailsInTransitIsRepeatedByTheNextCall(): void
+    {
+        $transport = new RecordingMCPTransport(new ArrayClass([
+            new MCPClientException("The MCP server could not be reached.", true),
+            $this->response(2, ["resultType" => "complete", "supportedVersions" => [MCPProtocolVersionStateless]]),
+            $this->response(3, ["content" => [["type" => "text", "text" => "found"]]]),
+        ]));
+        $client = new MCPClient($transport);
+
+        try {
+            $client->callTool("search", new Dictionary());
+            $this->fail("A failed probe must fail the call.");
+        } catch (MCPClientException $exception) {
+            $this->assertTrue($exception->isTransient);
+        }
+        $this->assertFalse($client->isStateless);
+        $this->assertNull($client->protocolVersion);
+
+        $this->assertSame("found", $client->callTool("search", new Dictionary())->text);
+        $this->assertSame("server/discover", $transport->messages[1]["method"]);
+        $this->assertTrue($client->isStateless);
+    }
+
+    #[Test]
+    public function aHandshakeVersionIsRequestedWithoutProbing(): void
+    {
+        $transport = new RecordingMCPTransport(new ArrayClass([
+            $this->response(1, ["protocolVersion" => "2025-06-18"]),
+            new MCPClientResponse(202),
+            $this->response(2, ["content" => [["type" => "text", "text" => "found"]]]),
+        ]));
+
+        new MCPClient($transport, requestedProtocolVersion: "2025-06-18")->callTool("search", new Dictionary());
+
+        $this->assertSame("initialize", $transport->messages[0]["method"]);
+        $this->assertSame("2025-06-18", $transport->messages[0]["params"]["protocolVersion"]);
+    }
+
     /** @param array<string, mixed> $result */
     private function statelessFailureFor(array $result): MCPClientException
     {
-        $client = new MCPClient(new RecordingMCPTransport(new ArrayClass([$this->response(1, $result)])), requestedProtocolVersion: MCPProtocolVersionStateless);
+        $client = new MCPClient(new RecordingMCPTransport(new ArrayClass([$this->discovered(), $this->response(2, $result)])));
         try {
             $client->callTool("search", new Dictionary());
         } catch (MCPClientException $exception) {
@@ -661,10 +754,22 @@ final class MCPClientTest extends TestCase
         $this->fail("The client must refuse this result.");
     }
 
+    private function discovered(): MCPClientResponse
+    {
+        return $this->response(1, ["resultType" => "complete", "supportedVersions" => [MCPProtocolVersionStateless]]);
+    }
+
+    /** @param array<string, mixed> $data */
+    private static function errorResponse(int $statusCode, int $code, string $message, array $data = []): MCPClientResponse
+    {
+        $error = $data === [] ? ["code" => $code, "message" => $message] : ["code" => $code, "message" => $message, "data" => $data];
+        return new MCPClientResponse($statusCode, body: json_encode(["jsonrpc" => "2.0", "id" => 1, "error" => $error], JSON_THROW_ON_ERROR));
+    }
+
     /** The handshake is the first exchange, so a response to it is what the client validates. */
     private function failureFor(MCPClientResponse $response): MCPClientException
     {
-        $client = new MCPClient(new RecordingMCPTransport(new ArrayClass([$response])));
+        $client = new MCPClient(new RecordingMCPTransport(new ArrayClass([$response])), requestedProtocolVersion: MCPProtocolVersionLatestStable);
         try {
             $client->tools;
         } catch (MCPClientException $exception) {

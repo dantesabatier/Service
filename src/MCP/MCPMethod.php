@@ -18,6 +18,7 @@ final readonly class MCPMethod
     public const string toolsCall = "tools/call";
     public const string resourcesList = "resources/list";
     public const string resourcesRead = "resources/read";
+    public const string serverDiscover = "server/discover";
 
     /**
      * Returns whether the given method may be invoked before a session exists.

@@ -13,12 +13,13 @@ onward.
 - `server/discover`, which answers with the stateless versions, capabilities, instructions and server info.
 - Stateless results carry `resultType` and the server info under `_meta`. `server/discover`, `tools/list`, `resources/list` and `resources/read` also carry `ttlMs` and a private `cacheScope`.
 - `MCP_CACHE_TTL`, how many seconds a client may reuse a cacheable stateless result. Defaults to 3600.
-- `MCPClient` speaks the stateless revision when constructed with `requestedProtocolVersion: "2026-07-28"`: it skips `initialize`, and every request carries `_meta` and the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers. Its `isStateless` property tells which mode it runs in.
+- `MCPClient` speaks the stateless revision. It probes the server with `server/discover` and, when the server answers, every request carries `_meta` and the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers. On `-32022` it retries with a stateless version the server lists. On `-32020` or `-32021` it fails. On any other refusal it falls back to `initialize`. The era chosen is kept for the client's lifetime, and its `isStateless` property tells which one it is.
 - `MCPClient` treats a result without `resultType` as complete. It fails the call on `input_required`, since it declares no client capabilities, and on an unknown result type.
 
 ### Changed
 
 - In the stateless revision there is no `ping`, and an unknown method is answered with HTTP 404. Handshake-era requests are answered as before.
+- **Breaking:** `MCPClient`'s default `requestedProtocolVersion` is now `2026-07-28`, so a client built without one probes for the stateless revision before falling back to the handshake with `2025-11-25`. Against a handshake-only server this costs one extra request the first time. Passing a handshake-era revision keeps the previous behaviour.
 
 ## [1.12.1] - 2026-12-08
 

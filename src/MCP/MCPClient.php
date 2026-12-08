@@ -24,6 +24,7 @@ use const Sabatier\Service\MCPNameHeader;
 use const Sabatier\Service\MCPProtocolVersionHeader;
 use const Sabatier\Service\MCPProtocolVersionLatestStable;
 use const Sabatier\Service\MCPProtocolVersionMetaKey;
+use const Sabatier\Service\MCPProtocolVersionStateless;
 use const Sabatier\Service\MCPServerVersionDefault;
 use const Sabatier\Service\MCPSessionHeader;
 
@@ -44,10 +45,8 @@ final class MCPClient
     public ArrayClass $tools {
         get => $this->cachedTools ??= $this->loadTools();
     }
-    /** @var bool Whether every request states its own version and capabilities instead of relying on a negotiated session. */
-    public bool $isStateless {
-        get => MCPProtocolVersion::tryFrom($this->requestedProtocolVersion)?->isStateless() === true;
-    }
+    /** @var bool Whether every request states its own version and capabilities instead of relying on a negotiated session, decided by the first exchange. */
+    private(set) bool $isStateless = false;
     /** @var Dictionary<mixed> */
     private Dictionary $clientInfo {
         get => new Dictionary(["name" => $this->clientName, "version" => $this->clientVersion]);
@@ -57,10 +56,10 @@ final class MCPClient
      * @param MCPTransport $transport The mechanism that sends JSON-RPC messages.
      * @param string $clientName The client name reported to the server.
      * @param string $clientVersion The client version reported to the server.
-     * @param string $requestedProtocolVersion The MCP protocol version requested during initialization, or stated on every request when it names a stateless revision.
+     * @param string $requestedProtocolVersion The MCP protocol version to speak. A stateless revision is tried first and falls back to the handshake when the server does not serve it; a handshake revision is requested during initialization.
      * @param float $catalogTimeout Seconds available to initialize and fetch the catalogue per exchange.
      */
-    public function __construct(private readonly MCPTransport $transport, private readonly string $clientName = "Sabatier Service", private readonly string $clientVersion = MCPServerVersionDefault, private readonly string $requestedProtocolVersion = MCPProtocolVersionLatestStable, private readonly float $catalogTimeout = 30.0)
+    public function __construct(private readonly MCPTransport $transport, private readonly string $clientName = "Sabatier Service", private readonly string $clientVersion = MCPServerVersionDefault, private readonly string $requestedProtocolVersion = MCPProtocolVersionStateless, private readonly float $catalogTimeout = 30.0)
     {
         if ($catalogTimeout <= 0.0) {
             throw new InvalidArgumentException("catalogTimeout must be greater than zero.");
@@ -217,12 +216,12 @@ final class MCPClient
         if ($this->protocolVersion !== null) {
             return;
         }
-        if ($this->isStateless) {
-            $this->protocolVersion = $this->requestedProtocolVersion;
+        $requested = MCPProtocolVersion::tryFrom($this->requestedProtocolVersion);
+        if ($requested?->isStateless() === true && $this->discover()) {
             return;
         }
         $params = new Dictionary([
-            "protocolVersion" => $this->requestedProtocolVersion,
+            "protocolVersion" => $requested?->isStateless() === true ? MCPProtocolVersionLatestStable : $this->requestedProtocolVersion,
             "capabilities" => new stdClass(),
             "clientInfo" => $this->clientInfo,
         ]);
@@ -236,6 +235,63 @@ final class MCPClient
         $this->sessionIdentifier = is_string($sessionIdentifier) && trim($sessionIdentifier) !== "" ? $sessionIdentifier : null;
         $message = new Dictionary(["jsonrpc" => "2.0", "method" => MCPMethod::initialized]);
         $this->validateTransportResponse($this->transport->send($message, $this->headers(), $this->catalogTimeout));
+    }
+
+    /** @throws MCPClientException */
+    private function discover(): bool
+    {
+        $this->isStateless = true;
+        $this->protocolVersion = $this->requestedProtocolVersion;
+        /** @var Set<string> $tried */
+        $tried = new Set();
+        try {
+            while ($tried->insert($this->protocolVersion)["inserted"]) {
+                [$response, $identifier] = $this->send(MCPMethod::serverDiscover, null, $this->catalogTimeout);
+                $error = $this->discoveryError($response, $identifier);
+                if ($error === [] && in_range($response->statusCode, 200, 300)) {
+                    $this->result($response, $identifier);
+                    return true;
+                }
+                $code = $error["code"] ?? null;
+                if ($code === JSONRPCErrorCodeUnsupportedProtocolVersion && ($version = $this->supportedStatelessVersion($error["data"] ?? null, $tried)) !== null) {
+                    $this->protocolVersion = $version;
+                    continue;
+                }
+                if ($code === JSONRPCErrorCodeHeaderMismatch || $code === JSONRPCErrorCodeMissingRequiredClientCapability) {
+                    throw new MCPClientException(is_string($error["message"] ?? null) ? $error["message"] : "The MCP server refused the stateless request.", false);
+                }
+                break;
+            }
+        } catch (MCPClientException $exception) {
+            $this->forgetEra();
+            throw $exception;
+        }
+        $this->forgetEra();
+        return false;
+    }
+
+    private function forgetEra(): void
+    {
+        $this->isStateless = false;
+        $this->protocolVersion = null;
+    }
+
+    /** @return array<array-key, mixed> */
+    private function discoveryError(MCPClientResponse $response, int $identifier): array
+    {
+        try {
+            $error = $this->envelope($response, $identifier)["error"] ?? null;
+        } catch (MCPClientException) {
+            $error = null;
+        }
+        return is_array($error) ? $error : [];
+    }
+
+    /** @param Set<string> $tried */
+    private function supportedStatelessVersion(mixed $data, Set $tried): ?string
+    {
+        $supported = is_array($data) && is_array($data["supported"] ?? null) ? new ArrayClass($data["supported"]) : new ArrayClass();
+        return MCPProtocolVersion::statelessValues()->first(fn(string $version): bool => $supported->containsElement($version) && !$tried->containsElement($version));
     }
 
     /**
@@ -254,6 +310,18 @@ final class MCPClient
      */
     private function exchange(string $method, ?Dictionary $params, ?float $timeout): array
     {
+        [$response, $identifier] = $this->send($method, $params, $timeout);
+        $this->validateTransportResponse($response);
+        return [$this->result($response, $identifier), $response];
+    }
+
+    /**
+     * @param Dictionary<mixed>|null $params
+     * @return array{MCPClientResponse, int}
+     * @throws MCPClientException
+     */
+    private function send(string $method, ?Dictionary $params, ?float $timeout): array
+    {
         $identifier = $this->nextIdentifier++;
         /** @var Dictionary<mixed> $message */
         $message = new Dictionary(["jsonrpc" => "2.0", "id" => $identifier, "method" => $method]);
@@ -263,8 +331,15 @@ final class MCPClient
         if ($params !== null && !$params->isEmpty) {
             $message["params"] = $params;
         }
-        $response = $this->transport->send($message, $this->headers($method, $params), $timeout);
-        $this->validateTransportResponse($response);
+        return [$this->transport->send($message, $this->headers($method, $params), $timeout), $identifier];
+    }
+
+    /**
+     * @return array<string, mixed>
+     * @throws MCPClientException
+     */
+    private function result(MCPClientResponse $response, int $identifier): array
+    {
         $envelope = $this->envelope($response, $identifier);
         if (($envelope["jsonrpc"] ?? null) !== "2.0" || ($envelope["id"] ?? null) !== $identifier) {
             throw new MCPClientException("The MCP server returned a mismatched JSON-RPC response.", false);
@@ -283,7 +358,7 @@ final class MCPClient
         }
         $resultType = $result["resultType"] ?? self::completeResultType;
         return match ($resultType) {
-            self::completeResultType => [$result, $response],
+            self::completeResultType => $result,
             self::inputRequiredResultType => throw new MCPClientException("The MCP server asked for client input, which this client cannot provide: it declares no client capabilities.", false),
             default => throw new MCPClientException(is_string($resultType) ? "The MCP server returned the unknown result type $resultType." : "The MCP server returned a result type that is not a string.", false),
         };
@@ -292,7 +367,7 @@ final class MCPClient
     /** @return Dictionary<mixed> */
     private function meta(): Dictionary
     {
-        return new Dictionary([MCPProtocolVersionMetaKey => $this->requestedProtocolVersion, MCPClientCapabilitiesMetaKey => new stdClass(), MCPClientInfoMetaKey => $this->clientInfo]);
+        return new Dictionary([MCPProtocolVersionMetaKey => $this->protocolVersion, MCPClientCapabilitiesMetaKey => new stdClass(), MCPClientInfoMetaKey => $this->clientInfo]);
     }
 
     /**
@@ -366,6 +441,6 @@ final class MCPClient
             default => null,
         };
         /** @var Dictionary<string> */
-        return new Dictionary([MCPProtocolVersionHeader => $this->requestedProtocolVersion, MCPMethodHeader => $method, MCPNameHeader => is_string($name) ? new MCPHeaderValue($name)->encoded : null]);
+        return new Dictionary([MCPProtocolVersionHeader => $this->protocolVersion, MCPMethodHeader => $method, MCPNameHeader => is_string($name) ? new MCPHeaderValue($name)->encoded : null]);
     }
 }

@@ -27,7 +27,14 @@ Each of these errors comes with HTTP `400`. A notification is not checked, becau
 
 The server deliberately leaves out `subscriptions/listen`, requests to the client through `input_required`, `logLevel` and the tasks extension: it emits no notifications and asks nothing of the client. It does not validate `x-mcp-header` parameters either, which the revision leaves optional for a server.
 
-`MCPClient`, the client side that consumes remote servers, speaks the handshake-era revisions over Streamable HTTP. When it is constructed with `2026-07-28` as its `requestedProtocolVersion`, it skips the handshake instead. Every request then carries the `_meta` fields and the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers, and a result that asks for client input through `input_required` fails the call. It accepts answers sent as JSON or as an event stream, works with or without an `Mcp-Session-Id`, and follows `tools/list` pagination. It does not resume a stream with `Last-Event-ID`, and it does not answer requests a server sends inside one: it declares no client capabilities, so a server has no reason to ask it for sampling or elicitation. A tool result's content that is not text reaches the model as a marker naming what was omitted.
+`MCPClient`, the client side that consumes remote servers, speaks both eras over Streamable HTTP. By default it first probes the server with `server/discover` in the stateless revision:
+
+- **The server answers:** the client stays stateless. Every request carries the `_meta` fields and the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers. A result that asks for client input through `input_required` fails the call.
+- **The server answers `-32022`:** the client retries with a stateless version listed in `data.supported`, if it implements one.
+- **The server refuses with `-32020` or `-32021`:** the call fails. The server is a stateless one that will not serve this client, so the handshake would not help.
+- **Any other answer**, such as a `400` without a recognizable JSON-RPC error, a `404` or `Method not found`: the client falls back to `initialize` with `2025-11-25`.
+
+The era chosen is kept for the client's lifetime. Passing a handshake-era `requestedProtocolVersion` skips the probe and requests that revision through `initialize`. It accepts answers sent as JSON or as an event stream, works with or without an `Mcp-Session-Id`, and follows `tools/list` pagination. It does not resume a stream with `Last-Event-ID`, and it does not answer requests a server sends inside one: it declares no client capabilities, so a server has no reason to ask it for sampling or elicitation. A tool result's content that is not text reaches the model as a marker naming what was omitted.
 
 ## Conventions
 

@@ -25,7 +25,7 @@ use const Sabatier\Service\MCPSessionHeader;
  * happened*, never about who the caller is: authentication stays with the access evaluator
  * chain, which runs on every request regardless of what this guard concludes.
  *
- * Three checks, each rejecting with the status the specification prescribes:
+ * Three checks on a handshake-era request, each rejecting with the status the specification prescribes:
  *
  * - **Origin** — a request without an `Origin` header passes. MCP clients are not browsers
  *   and send none; only a page running in the user's browser does, and that is the DNS
@@ -36,6 +36,8 @@ use const Sabatier\Service\MCPSessionHeader;
  *   initialize again rather than to give up.
  * - **Protocol version** — an unsupported version is `400`. An absent header means the
  *   legacy version, as the specification requires for backwards compatibility.
+ *
+ * A stateless request keeps the origin check and replaces the other two with `MCPStatelessRequestValidator`.
  *
  * @see MCPSession
  * @see \Sabatier\Service\MCPSessionStore
@@ -56,15 +58,21 @@ final readonly class MCPTransportGuard
      *
      * @param Request $request The incoming request.
      * @param string|null $method The JSON-RPC method being invoked, or null when the body carries none.
+     * @return JSONRPCError|null The error a stateless request is answered with, or null when the request may be dispatched.
      * @throws ForbiddenException When the request declares an origin the server does not allow.
      * @throws BadRequestException When the session identifier is absent, or the protocol version is unsupported.
      * @throws NotFoundException When the session identifier is unknown or has expired.
      */
-    public function enforce(Request $request, ?string $method): void
+    public function enforce(Request $request, ?string $method): ?JSONRPCError
     {
         $this->enforceOrigin($request);
+        $context = MCPRequestContext::from($request);
+        if ($context->isStateless) {
+            return new MCPStatelessRequestValidator()->validate($request, $context);
+        }
         $this->enforceProtocolVersion($request);
         $this->enforceSession($request, $method);
+        return null;
     }
 
     /**

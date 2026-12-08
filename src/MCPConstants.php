@@ -35,8 +35,12 @@ const MCPResourcesDirectory = "MCPResources";
 const MCPAppMimeType = "text/html;profile=mcp-app";
 /** @var string Response and request header carrying the Streamable HTTP session identifier. */
 const MCPSessionHeader = "Mcp-Session-Id";
-/** @var string Request header carrying the protocol version negotiated during initialization. */
+/** @var string Request header carrying the protocol version negotiated during initialization, or the one a stateless request states. */
 const MCPProtocolVersionHeader = "MCP-Protocol-Version";
+/** @var string Request header repeating the JSON-RPC method of a stateless request. */
+const MCPMethodHeader = "Mcp-Method";
+/** @var string Request header repeating the tool name or resource uri of a stateless request. */
+const MCPNameHeader = "Mcp-Name";
 /** @var string Environment variable key for the comma-separated list of browser origins allowed to reach the MCP endpoint. Requests without an `Origin` header are unaffected; MCP clients are not browsers and do not send one. */
 const MCPAllowedOriginsKey = "MCP_ALLOWED_ORIGINS";
 /** @var string Environment variable key for the idle lifetime of an MCP session, in seconds. */

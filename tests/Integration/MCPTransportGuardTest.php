@@ -20,6 +20,7 @@ use Sabatier\Service\Request;
 use const Sabatier\Service\MCPAllowedOriginsKey;
 use const Sabatier\Service\MCPProtocolVersionLegacy;
 use const Sabatier\Service\MCPProtocolVersionStable;
+use const Sabatier\Service\MCPProtocolVersionStateless;
 
 /**
  * Covers the transport rules the Streamable HTTP specification requires before a message is
@@ -185,5 +186,29 @@ final class MCPTransportGuardTest extends TestCase
         $_SERVER["HTTP_MCP_PROTOCOL_VERSION"] = "1999-01-01";
         $this->expectException(BadRequestException::class);
         $this->guard()->enforce(new Request(), "initialize");
+    }
+
+    #[Test]
+    public function aStatelessRequestNeedsNoSession(): void
+    {
+        $_SERVER["HTTP_MCP_PROTOCOL_VERSION"] = MCPProtocolVersionStateless;
+        $this->assertNull($this->guard()->enforce(new Request(), "tools/list"));
+    }
+
+    #[Test]
+    public function aStatelessRequestIgnoresAnUnknownSession(): void
+    {
+        $_SERVER["HTTP_MCP_PROTOCOL_VERSION"] = MCPProtocolVersionStateless;
+        $_SERVER["HTTP_MCP_SESSION_ID"] = "never-issued";
+        $this->assertNull($this->guard()->enforce(new Request(), "tools/call"));
+    }
+
+    #[Test]
+    public function aStatelessRequestStillHasItsOriginChecked(): void
+    {
+        $_SERVER["HTTP_MCP_PROTOCOL_VERSION"] = MCPProtocolVersionStateless;
+        $_SERVER["HTTP_ORIGIN"] = "https://evil.example";
+        $this->expectException(ForbiddenException::class);
+        $this->guard()->enforce(new Request(), "tools/list");
     }
 }

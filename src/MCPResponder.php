@@ -11,6 +11,7 @@ use Sabatier\Foundation\Networking\HTTPStatusCode;
 use Sabatier\Service\MCP\InitializeHandler;
 use Sabatier\Service\MCP\JSONRPCError;
 use Sabatier\Service\MCP\JSONRPCRequestParser;
+use Sabatier\Service\MCP\MCPRequestContext;
 use Sabatier\Service\MCP\MCPRequestHandler;
 use Sabatier\Service\MCP\MCPTransportGuard;
 use Sabatier\Service\MCP\MethodDispatcher;
@@ -82,29 +83,33 @@ final class MCPResponder extends Responder
     }
 
     /**
-     * Dispatches the request, handing the call handler the revision this session negotiated so a structured payload
-     * is only carried to a client whose revision defines it.
+     * Dispatches the request, handing the call handler the revision it speaks so a structured payload is only carried
+     * to a client whose revision defines it: the one a stateless request states, or the one its session negotiated.
      *
-     * A request without a session falls back to the latest revision rather than the earliest: the guard admits only
-     * the handshake and a ping without one, and neither reaches a tool, so the fallback governs no real call —
-     * and were that to change, hiding the field from a modern client would be the worse answer.
+     * A handshake-era request without a session falls back to the latest revision rather than the earliest: the guard
+     * admits only the handshake and a ping without one, and neither reaches a tool, so the fallback governs no real
+     * call — and were that to change, hiding the field from a modern client would be the worse answer.
      */
     private function handle(): mixed
     {
         $request = $this->request;
-        $method = $this->method();
-        $this->guard->enforce($request, $method);
+        $result = $this->guard->enforce($request, $this->method()) ?? $this->dispatch($request);
+        if ($result instanceof JSONRPCError && $result->statusCode !== null) {
+            $this->statusCode = $result->statusCode;
+        }
+        return $result;
+    }
+
+    private function dispatch(Request $request): mixed
+    {
         if ($request->httpMethod === HTTPRequestMethod::delete) {
             $this->guard->endSession($request);
             $this->statusCode = HTTPStatusCode::noContent;
             return null;
         }
-        $session = $this->guard->touchSession($request);
-        $result = new MCPRequestHandler(new JSONRPCRequestParser(), new MethodDispatcher($this->initializeHandler, new ToolsListHandler($this->registry), new ToolsCallHandler($this->registry, $session?->protocolVersion ?? MCPProtocolVersionLatestStable), new ResourcesListHandler($this->resourceRegistry), new ResourcesReadHandler($this->resourceRegistry)))->handle($request);
-        if ($result instanceof JSONRPCError && $result->statusCode !== null) {
-            $this->statusCode = $result->statusCode;
-        }
-        return $result;
+        $context = MCPRequestContext::from($request);
+        $protocolVersion = $context->isStateless ? $context->protocolVersion : $this->guard->touchSession($request)?->protocolVersion;
+        return new MCPRequestHandler(new JSONRPCRequestParser(), new MethodDispatcher($this->initializeHandler, new ToolsListHandler($this->registry), new ToolsCallHandler($this->registry, $protocolVersion ?? MCPProtocolVersionLatestStable), new ResourcesListHandler($this->resourceRegistry), new ResourcesReadHandler($this->resourceRegistry)))->handle($request);
     }
 
     /**

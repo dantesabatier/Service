@@ -7,6 +7,8 @@ onward.
 
 ## [Unreleased]
 
+## [1.13.1] - 2026-12-09
+
 ### Added
 
 - In the stateless revision, a `tools/call` refused with `-32020` makes `MCPClient` fetch the catalogue again and retry the call once, so a tool whose `x-mcp-header` annotations changed is called with the headers it now declares. A second refusal fails the call.

@@ -78,6 +78,14 @@ final class StatelessResultTest extends TestCase
     }
 
     #[Test]
+    public function aCacheLifetimeOfZeroForbidsReuse(): void
+    {
+        ProcessInfo::processInfo()->environment[MCPCacheTTLKey] = "0";
+
+        $this->assertSame(0, $this->serialize(new ToolsListResult(new ArrayClass()))["ttlMs"]);
+    }
+
+    #[Test]
     public function theServerInfoTravelsInTheMeta(): void
     {
         $this->assertSame(["name" => "Raya", "version" => "2.0.0"], $this->serialize($this->toolCall())["_meta"][MCPServerInfoMetaKey]);

@@ -4,11 +4,7 @@ declare(strict_types=1);
 
 namespace Sabatier\Service\MCP;
 
-/**
- * The JSON-RPC method names the MCP endpoint answers.
- *
- * @internal
- */
+/** @internal */
 enum MCPMethod: string
 {
     case initialize = "initialize";
@@ -21,8 +17,6 @@ enum MCPMethod: string
     case serverDiscover = "server/discover";
 
     /**
-     * Returns whether the method may be invoked before a session exists.
-     *
      * The handshake itself cannot carry a session, since the server issues it in reply.
      * Ping is exempt because the specification allows it before initialization completes.
      */

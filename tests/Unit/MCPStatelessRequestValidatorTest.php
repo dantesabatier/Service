@@ -151,6 +151,7 @@ final class MCPStatelessRequestValidatorTest extends TestCase
     }
 
     /**
+     * @param string $method
      * @param array<string, mixed>|null $meta
      * @param array<string, mixed> $params
      * @return array<string, mixed>

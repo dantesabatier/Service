@@ -28,7 +28,7 @@ use const Sabatier\Service\MCPProtocolVersionStateless;
 use const Sabatier\Service\MCPServerVersionDefault;
 use const Sabatier\Service\MCPSessionHeader;
 
-/** Maintains one MCP session, normalizing its remote catalogue and tool results for framework callers. */
+/** Talks to one remote MCP server in the era it serves, normalizing its remote catalogue and tool results for framework callers. */
 final class MCPClient
 {
     private const int maximumCatalogPages = 50;
@@ -39,7 +39,7 @@ final class MCPClient
     private int $nextIdentifier = 1;
     /** @var string|null The session identifier issued by the remote server, or null when it issued none. */
     private(set) ?string $sessionIdentifier = null;
-    /** @var string|null The protocol version negotiated with the remote server, or null before initialization. */
+    /** @var string|null The protocol version spoken with the remote server, negotiated by the handshake or stated by every stateless request, or null before the first exchange. */
     private(set) ?string $protocolVersion = null;
     /** @var ArrayClass<ToolDescriptor> The remote catalogue, initialized and fetched once on first access. */
     public ArrayClass $tools {
@@ -49,7 +49,7 @@ final class MCPClient
     private(set) bool $isStateless = false;
     /** @var Dictionary<mixed> */
     private Dictionary $clientInfo {
-        get => new Dictionary(["name" => $this->clientName, "version" => $this->clientVersion]);
+        get => $this->clientInfo ??= new Dictionary(["name" => $this->clientName, "version" => $this->clientVersion]);
     }
 
     /**
@@ -67,7 +67,7 @@ final class MCPClient
     }
 
     /**
-     * Calls one remote tool through the initialized MCP session.
+     * Calls one remote tool, in the era the first exchange settled.
      *
      * Content the model cannot read as text — an image, audio, a binary resource — is replaced by a marker naming what was omitted.
      *
@@ -165,6 +165,7 @@ final class MCPClient
     }
 
     /**
+     * @param string|null $cursor
      * @param Set<string> $cursors
      * @return ArrayClass<ToolDescriptor>
      * @throws MCPClientException
@@ -341,7 +342,11 @@ final class MCPClient
         return is_array($error) ? $error : [];
     }
 
-    /** @param Set<string> $tried */
+    /**
+     * @param mixed $data
+     * @param Set<string> $tried
+     * @return string|null
+     */
     private function supportedStatelessVersion(mixed $data, Set $tried): ?string
     {
         $supported = is_array($data) && is_array($data["supported"] ?? null) ? new ArrayClass($data["supported"]) : new ArrayClass();
@@ -351,6 +356,7 @@ final class MCPClient
     /**
      * @return array<string, mixed>
      * @throws MCPClientException
+     * @noinspection PhpSameParameterValueInspection
      */
     private function request(MCPMethod $method, ?Dictionary $params = null, ?float $timeout = null): array
     {
@@ -370,7 +376,9 @@ final class MCPClient
     }
 
     /**
+     * @param MCPMethod $method
      * @param Dictionary<mixed>|null $params
+     * @param float|null $timeout
      * @return array{MCPClientResponse, int}
      * @throws MCPClientException
      */

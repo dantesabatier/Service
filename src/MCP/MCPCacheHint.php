@@ -15,6 +15,6 @@ final class MCPCacheHint
     public const string scope = "private";
 
     public int $timeToLive {
-        get => new Number((string)(ProcessInfo::processInfo()->environment[MCPCacheTTLKey] ?: MCPCacheTTLDefault))->intValue * 1000;
+        get => new Number(ProcessInfo::processInfo()->environment[MCPCacheTTLKey] ?? MCPCacheTTLDefault)->intValue * 1000;
     }
 }

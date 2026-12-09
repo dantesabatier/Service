@@ -9,6 +9,7 @@ use Sabatier\Service\MCP\Response\DiscoverResult;
 /** @internal */
 final readonly class DiscoverHandler
 {
+    /** @param MCPServerDescription $description */
     public function __construct(private MCPServerDescription $description = new MCPServerDescription())
     {
     }

@@ -35,10 +35,6 @@ use const Sabatier\Service\MCPProtocolVersionLegacy;
 use const Sabatier\Service\MCPProtocolVersionStable;
 use const Sabatier\Service\MCPProtocolVersionStateless;
 
-/**
- * Covers the payload a tool contributes for a UI to read: where it is captured, that the text the model reads is
- * unchanged by it, and that it never survives into the next call of the same tool.
- */
 final class StructuredContentTest extends TestCase
 {
     /** @throws Exception */
@@ -266,6 +262,8 @@ final class StructuredProbeCallClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @param LLMExecutionDeadline|null $deadline
      */
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
@@ -280,6 +278,7 @@ final class StructuredProbeCallClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
      */
     #[Override]
     protected function buildRequest(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null): URLRequest

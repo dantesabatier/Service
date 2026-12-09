@@ -65,7 +65,10 @@ final class MCPParameterHeaderSchemaTest extends TestCase
         yield "a name declared twice in different case" => [["type" => "object", "properties" => ["a" => ["type" => "string", "x-mcp-header" => "Region"], "b" => ["type" => "string", "x-mcp-header" => "region"]]], "the x-mcp-header region is declared more than once"];
     }
 
-    /** @param array<string, mixed> $schema */
+    /**
+     * @param array<string, mixed> $schema
+     * @param string $reason
+     */
     #[Test]
     #[DataProvider("invalidSchemaProvider")]
     public function anInvalidAnnotationIsRefusedWithItsReason(array $schema, string $reason): void

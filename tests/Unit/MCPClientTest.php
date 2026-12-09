@@ -426,7 +426,7 @@ final class MCPClientTest extends TestCase
     }
 
     /**
-     * @param mixed $annotations The malformed wire value to reject without coercion.
+     * @param mixed $annotations
      * @throws JsonException
      * @throws MCPClientException
      */
@@ -843,7 +843,10 @@ final class MCPClientTest extends TestCase
         $this->fail("The client must refuse this result.");
     }
 
-    /** @param array<string, mixed> ...$tools */
+    /**
+     * @param int $identifier
+     * @param array<string, mixed> ...$tools
+     */
     private function catalogue(int $identifier, array ...$tools): MCPClientResponse
     {
         return $this->response($identifier, ["tools" => $tools]);
@@ -870,14 +873,19 @@ final class MCPClientTest extends TestCase
         return $this->response(1, ["resultType" => "complete", "supportedVersions" => [MCPProtocolVersionStateless]]);
     }
 
-    /** @param array<string, mixed> $data */
+    /**
+     * @param int $statusCode
+     * @param int $code
+     * @param string $message
+     * @param array<string, mixed> $data
+     * @param int $identifier
+     */
     private static function errorResponse(int $statusCode, int $code, string $message, array $data = [], int $identifier = 1): MCPClientResponse
     {
         $error = $data === [] ? ["code" => $code, "message" => $message] : ["code" => $code, "message" => $message, "data" => $data];
         return new MCPClientResponse($statusCode, body: json_encode(["jsonrpc" => "2.0", "id" => $identifier, "error" => $error], JSON_THROW_ON_ERROR));
     }
 
-    /** The handshake is the first exchange, so a response to it is what the client validates. */
     private function failureFor(MCPClientResponse $response): MCPClientException
     {
         $client = new MCPClient(new RecordingMCPTransport(new ArrayClass([$response])), requestedProtocolVersion: MCPProtocolVersionLatestStable);

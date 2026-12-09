@@ -28,7 +28,7 @@ final class MCPSessionKey
 
     /** @var int The idle lifetime of a session, in seconds. */
     public int $timeToLive {
-        get => new Number((string)(ProcessInfo::processInfo()->environment[MCPSessionTTLKey] ?: MCPSessionTTLDefault))->intValue;
+        get => new Number(ProcessInfo::processInfo()->environment[MCPSessionTTLKey] ?: MCPSessionTTLDefault)->intValue;
     }
 
     /**

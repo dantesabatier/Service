@@ -16,8 +16,8 @@ final class InitializeHandler
     private(set) ?string $sessionIdentifier = null;
 
     /**
-     * @param MCPSessionKey $sessionKey Derives the storage key of the session this handshake establishes and issues its identifier.
-     * @param MCPServerDescription $description The capabilities, instructions and identity the server describes itself with.
+     * @param MCPSessionKey $sessionKey
+     * @param MCPServerDescription $description
      */
     public function __construct(private readonly MCPSessionKey $sessionKey = new MCPSessionKey(), private readonly MCPServerDescription $description = new MCPServerDescription())
     {
@@ -42,6 +42,8 @@ final class InitializeHandler
 
     /**
      * @param Dictionary<mixed>|null $dictionary
+     * @param string $key
+     * @return string|null
      */
     private function stringValue(?Dictionary $dictionary, string $key): ?string
     {

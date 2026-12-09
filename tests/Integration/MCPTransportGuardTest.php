@@ -22,14 +22,6 @@ use const Sabatier\Service\MCPProtocolVersionLegacy;
 use const Sabatier\Service\MCPProtocolVersionStable;
 use const Sabatier\Service\MCPProtocolVersionStateless;
 
-/**
- * Covers the transport rules the Streamable HTTP specification requires before a message is
- * dispatched: the origin a browser declares, the session the handshake issued, and the
- * negotiated protocol version.
- *
- * Every session is stored under a key that includes its owner, so the subject is passed in
- * explicitly rather than resolved against the request in flight.
- */
 final class MCPTransportGuardTest extends TestCase
 {
     private const string subject = "operator";
@@ -73,8 +65,6 @@ final class MCPTransportGuardTest extends TestCase
         return $identifier;
     }
 
-    // --- Origin ---
-
     #[Test]
     public function requestWithoutOriginIsAllowed(): void
     {
@@ -97,8 +87,6 @@ final class MCPTransportGuardTest extends TestCase
         $this->expectException(ForbiddenException::class);
         $this->guard()->enforce(new Request(), "initialize");
     }
-
-    // --- Session ---
 
     #[Test]
     public function handshakeIsAllowedWithoutSession(): void
@@ -162,8 +150,6 @@ final class MCPTransportGuardTest extends TestCase
         $guard->endSession(new Request());
         $this->assertNull($guard->touchSession(new Request()));
     }
-
-    // --- Protocol version ---
 
     #[Test]
     public function absentProtocolVersionIsAllowed(): void

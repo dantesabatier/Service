@@ -14,6 +14,11 @@ onward.
 ### Changed
 
 - In the stateless revision, `MCPClient` sends no `Mcp-Param-{Name}` header for an integer argument outside ±(2^53−1), the range the revision allows; the argument still travels in the body.
+- In the stateless revision, `initialize` is answered like `ping`: `-32601` and HTTP 404. It used to be served, establishing a session and returning an `Mcp-Session-Id` the revision does not use.
+
+### Fixed
+
+- `MCP_CACHE_TTL=0` gives a `ttlMs` of 0, so a client does not reuse the result. It used to fall back to the default of 3600 seconds.
 
 ## [1.13.0] - 2026-12-08
 

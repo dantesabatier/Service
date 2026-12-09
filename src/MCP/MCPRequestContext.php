@@ -24,9 +24,8 @@ final readonly class MCPRequestContext
     public bool $isStateless;
 
     /**
-     * The header alone also marks a request stateless, so a stateless request that lost its `_meta` is rejected as malformed instead of being served as a handshake one.
-     *
      * @param Dictionary<mixed> $parameters
+     * @param string|null $protocolVersionHeader
      */
     public function __construct(Dictionary $parameters, ?string $protocolVersionHeader = null)
     {

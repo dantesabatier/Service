@@ -23,10 +23,6 @@ use Sabatier\Service\MCP\ToolsListHandler;
 use const Sabatier\Foundation\LocalizedFailureReasonErrorKey;
 use const Sabatier\Service\MCP\JSONRPCErrorCodeMethodNotFound;
 
-/**
- * Fixes which handler each JSON-RPC method reaches, and how an unknown one is answered. The
- * handlers themselves are not exercised here: they need the shared application behind them.
- */
 final class MethodDispatcherTest extends TestCase
 {
     /** @return iterable<string, array{string}> */
@@ -96,12 +92,21 @@ final class MethodDispatcherTest extends TestCase
         $this->assertSame(HTTPStatusCode::notFound, $result->statusCode);
     }
 
+    /** @return iterable<string, array{string}> */
+    public static function handshakeLifecycleMethodProvider(): iterable
+    {
+        yield "initialize" => ["initialize"];
+        yield "ping" => ["ping"];
+        yield "the initialized notification" => ["notifications/initialized"];
+    }
+
     /** @throws ReflectionException */
     #[Test]
-    public function theStatelessRevisionHasNoPing(): void
+    #[DataProvider("handshakeLifecycleMethodProvider")]
+    public function theStatelessRevisionHasNoHandshakeLifecycle(string $method): void
     {
         /** @var JSONRPCError $result */
-        $result = $this->dispatcher(isStateless: true)->dispatch($this->message("ping"));
+        $result = $this->dispatcher(isStateless: true)->dispatch($this->message($method));
         $this->assertInstanceOf(JSONRPCError::class, $result);
         $this->assertSame(HTTPStatusCode::notFound, $result->statusCode);
     }

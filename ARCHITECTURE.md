@@ -426,14 +426,14 @@ Eight methods are dispatched:
 
 | Method                      | Handler                | Purpose                                                                                        |
 |-----------------------------|------------------------|------------------------------------------------------------------------------------------------|
-| `initialize`                | `InitializeHandler`    | Returns server name, version, protocol version, capabilities, and instructions                 |
+| `initialize`                | `InitializeHandler`    | Returns server info, protocol version, capabilities and instructions. Handshake era only       |
 | `server/discover`           | `DiscoverHandler`      | Returns the stateless versions, capabilities and instructions; the server info goes in `_meta` |
 | `tools/list`                | `ToolsListHandler`     | Returns the catalogue of available tools with their input schemas                              |
 | `tools/call`                | `ToolsCallHandler`     | Invokes a tool by name with supplied arguments                                                 |
 | `resources/list`            | `ResourcesListHandler` | Returns the catalogue of published resources                                                   |
 | `resources/read`            | `ResourcesReadHandler` | Returns the contents of the resource a uri names                                               |
 | `ping`                      | —                      | No-op; acknowledged without a result. Handshake era only                                       |
-| `notifications/initialized` | —                      | No-op                                                                                          |
+| `notifications/initialized` | —                      | No-op. Handshake era only                                                                      |
 
 `initialize` and `server/discover` describe the server through the same `MCPServerDescription`. A method the server does not implement is answered with JSON-RPC `Method not found` (-32601), with HTTP `404` when the request is stateless.
 

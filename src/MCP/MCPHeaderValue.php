@@ -29,12 +29,13 @@ final class MCPHeaderValue
         }
     }
     private bool $isSentinel {
-        get => string_has_prefix($this->value, self::base64Prefix) && string_has_suffix($this->value, self::base64Suffix);
+        get => $this->isSentinel ??= string_has_prefix($this->value, self::base64Prefix) && string_has_suffix($this->value, self::base64Suffix);
     }
     private bool $isPlain {
-        get => $this->value !== "" && ctype_print($this->value) && trim($this->value) === $this->value && !$this->isSentinel;
+        get => $this->isPlain ??= $this->value !== "" && ctype_print($this->value) && trim($this->value) === $this->value && !$this->isSentinel;
     }
 
+    /** @param string $value */
     public function __construct(private readonly string $value)
     {
     }

@@ -15,6 +15,11 @@ final readonly class StatelessResult implements JsonSerializable
 {
     private const string complete = "complete";
 
+    /**
+     * @param JsonSerializable $result
+     * @param ServerInfo $serverInfo
+     * @param MCPCacheHint $cacheHint
+     */
     public function __construct(private JsonSerializable $result, private ServerInfo $serverInfo, private MCPCacheHint $cacheHint = new MCPCacheHint())
     {
     }

@@ -21,9 +21,9 @@ Each of these errors comes with HTTP `400`. A notification is not checked, becau
 `server/discover` answers with the stateless versions, the capabilities, the instructions (including the caller's LLM context) and the server info. Every stateless result carries `resultType: "complete"` and the server info under `_meta["io.modelcontextprotocol/serverInfo"]`. The results of `server/discover`, `tools/list`, `resources/list` and `resources/read` also carry `ttlMs` and `cacheScope`:
 
 - The scope is always `"private"`. The instructions include the caller's own context and the catalog may follow its authorization, so an answer is never safe to share between callers.
-- The lifetime is `MCP_CACHE_TTL` seconds, one hour by default.
+- The lifetime is `MCP_CACHE_TTL` seconds, one hour by default. `0` tells the client not to reuse the result.
 
-`tools/call` includes `structuredContent` whenever the tool contributes one. There is no `ping`, and a method the server does not implement is answered with `-32601` and HTTP `404`.
+`tools/call` includes `structuredContent` whenever the tool contributes one. There is no `initialize`, `notifications/initialized` or `ping`, and a method the server does not implement is answered with `-32601` and HTTP `404`.
 
 The server deliberately leaves out `subscriptions/listen`, requests to the client through `input_required`, `logLevel` and the tasks extension: it emits no notifications and asks nothing of the client. It does not validate `x-mcp-header` parameters either, which the revision leaves optional for a server.
 

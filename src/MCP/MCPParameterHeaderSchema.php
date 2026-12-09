@@ -31,7 +31,9 @@ final readonly class MCPParameterHeaderSchema
     }
 
     /**
+     * @param mixed $node
      * @param ArrayClass<string> $path
+     * @param bool $isReachable
      * @return ArrayClass<MCPParameterHeader>
      */
     private function collect(mixed $node, ArrayClass $path, bool $isReachable): ArrayClass
@@ -66,6 +68,7 @@ final readonly class MCPParameterHeaderSchema
     /**
      * @param Dictionary<mixed> $properties
      * @param ArrayClass<string> $path
+     * @param bool $isReachable
      * @return ArrayClass<MCPParameterHeader>
      */
     private function properties(Dictionary $properties, ArrayClass $path, bool $isReachable): ArrayClass
@@ -78,14 +81,14 @@ final readonly class MCPParameterHeaderSchema
      * @param Dictionary<mixed> $schema
      * @param ArrayClass<string> $path
      * @param bool $isReachable
-     * @throws InvalidArgumentException
+     * @return MCPParameterHeader
      */
     private function header(mixed $name, Dictionary $schema, ArrayClass $path, bool $isReachable): MCPParameterHeader
     {
         $property = $path->join(".");
         return match (true) {
             !$isReachable || $path->isEmpty => throw new InvalidArgumentException("an x-mcp-header is not reachable through properties alone"),
-            !is_string($name) || !ctype_print($name) || !string_matches($name, self::token, CompareOptions::quoted) =>throw new InvalidArgumentException("the x-mcp-header of $property is not an HTTP header name"),
+            !is_string($name) || !ctype_print($name) || !string_matches($name, self::token, CompareOptions::quoted) => throw new InvalidArgumentException("the x-mcp-header of $property is not an HTTP header name"),
             !new ArrayClass(["integer", "string", "boolean"])->containsElement($schema["type"]) => throw new InvalidArgumentException("the x-mcp-header of $property annotates a property that is not an integer, string or boolean"),
             default => new MCPParameterHeader($name, $path),
         };

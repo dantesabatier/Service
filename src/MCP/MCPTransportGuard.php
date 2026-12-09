@@ -19,8 +19,6 @@ use const Sabatier\Service\MCPProtocolVersionHeader;
 use const Sabatier\Service\MCPSessionHeader;
 
 /**
- * Enforces the Streamable HTTP transport requirements before a message is dispatched.
- *
  * The transport rules are about *where* a request comes from and *whether the handshake
  * happened*, never about who the caller is: authentication stays with the access evaluator
  * chain, which runs on every request regardless of what this guard concludes.
@@ -37,8 +35,6 @@ use const Sabatier\Service\MCPSessionHeader;
  * - **Protocol version** — an unsupported version is `400`. An absent header means the
  *   legacy version, as the specification requires for backwards compatibility.
  *
- * A stateless request keeps the origin check and replaces the other two with `MCPStatelessRequestValidator`.
- *
  * @see MCPSession
  * @see \Sabatier\Service\MCPSessionStore
  * @internal
@@ -54,14 +50,12 @@ final readonly class MCPTransportGuard
     }
 
     /**
-     * Rejects the request unless it satisfies every transport requirement.
-     *
-     * @param Request $request The incoming request.
-     * @param string|null $method The JSON-RPC method being invoked, or null when the body carries none.
-     * @return JSONRPCError|null The error a stateless request is answered with, or null when the request may be dispatched.
-     * @throws ForbiddenException When the request declares an origin the server does not allow.
-     * @throws BadRequestException When the session identifier is absent, or the protocol version is unsupported.
-     * @throws NotFoundException When the session identifier is unknown or has expired.
+     * @param Request $request
+     * @param string|null $method
+     * @return JSONRPCError|null
+     * @throws ForbiddenException
+     * @throws BadRequestException
+     * @throws NotFoundException
      */
     public function enforce(Request $request, ?string $method): ?JSONRPCError
     {

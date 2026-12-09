@@ -6,19 +6,32 @@ namespace Sabatier\Service\MCP;
 
 use Sabatier\Foundation\Dictionary;
 use Sabatier\Foundation\Networking\HTTPStatusCode;
+use Throwable;
 use const Sabatier\Foundation\LocalizedFailureReasonErrorKey;
 
 /** @internal */
 final readonly class MethodDispatcher
 {
+    /**
+     * @param InitializeHandler $initialize
+     * @param ToolsListHandler $toolsList
+     * @param ToolsCallHandler $toolsCall
+     * @param ResourcesListHandler $resourcesList
+     * @param ResourcesReadHandler $resourcesRead
+     * @param DiscoverHandler $discover
+     * @param bool $isStateless
+     */
     public function __construct(private InitializeHandler $initialize, private ToolsListHandler $toolsList, private ToolsCallHandler $toolsCall, private ResourcesListHandler $resourcesList, private ResourcesReadHandler $resourcesRead, private DiscoverHandler $discover = new DiscoverHandler(), private bool $isStateless = false)
     {
     }
 
+    /**
+     * @throws Throwable
+     */
     public function dispatch(RPCMessage $message): mixed
     {
         return match (MCPMethod::tryFrom($message->method)) {
-            MCPMethod::initialize => $this->initialize->handle($message),
+            MCPMethod::initialize => $this->isStateless ? $this->methodNotFound($message) : $this->initialize->handle($message),
             MCPMethod::serverDiscover => $this->discover->handle(),
             MCPMethod::toolsList => $this->toolsList->handle($message),
             MCPMethod::toolsCall => $this->toolsCall->handle($message),

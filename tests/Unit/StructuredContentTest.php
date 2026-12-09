@@ -145,6 +145,7 @@ final class StructuredContentTest extends TestCase
     }
 
     /**
+     * @param string $protocolVersion
      * @return array<array-key, mixed>
      * @throws Throwable
      */
@@ -264,6 +265,7 @@ final class StructuredProbeCallClient extends LLMClient
      * @param ArrayClass<ToolDescriptor> $tools
      * @param string|null $systemPrompt
      * @param LLMExecutionDeadline|null $deadline
+     * @return LLMTurn
      */
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
@@ -279,6 +281,7 @@ final class StructuredProbeCallClient extends LLMClient
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
      * @param string|null $systemPrompt
+     * @return URLRequest
      */
     #[Override]
     protected function buildRequest(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null): URLRequest
@@ -286,7 +289,10 @@ final class StructuredProbeCallClient extends LLMClient
         throw new LogicException("Scripted client does not build requests.");
     }
 
-    /** @param Dictionary<mixed> $body */
+    /**
+     * @param Dictionary<mixed> $body
+     * @return LLMTurn
+     */
     #[Override]
     protected function parse(Dictionary $body): LLMTurn
     {

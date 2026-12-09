@@ -240,7 +240,10 @@ final class MCPClient
         return is_string($text) ? new ContentItem("text", $text) : throw new MCPClientException("The MCP server returned malformed $type content.", false);
     }
 
-    /** @param array<array-key, mixed> $link */
+    /**
+     * @param array<array-key, mixed> $link
+     * @return string|null
+     */
     private function resourceLinkText(array $link): ?string
     {
         $uri = $link["uri"] ?? null;
@@ -331,7 +334,11 @@ final class MCPClient
         $this->protocolVersion = null;
     }
 
-    /** @return array<array-key, mixed> */
+    /**
+     * @param MCPClientResponse $response
+     * @param int $identifier
+     * @return array<array-key, mixed>
+     */
     private function envelopeError(MCPClientResponse $response, int $identifier): array
     {
         try {
@@ -354,6 +361,9 @@ final class MCPClient
     }
 
     /**
+     * @param MCPMethod $method
+     * @param Dictionary<mixed>|null $params
+     * @param float|null $timeout
      * @return array<string, mixed>
      * @throws MCPClientException
      * @noinspection PhpSameParameterValueInspection
@@ -365,6 +375,9 @@ final class MCPClient
     }
 
     /**
+     * @param MCPMethod $method
+     * @param Dictionary<mixed>|null $params
+     * @param float|null $timeout
      * @return array{array<string, mixed>, MCPClientResponse}
      * @throws MCPClientException
      */
@@ -398,6 +411,8 @@ final class MCPClient
     }
 
     /**
+     * @param MCPClientResponse $response
+     * @param int $identifier
      * @return array<string, mixed>
      * @throws MCPClientException
      */
@@ -436,6 +451,8 @@ final class MCPClient
     /**
      * An event stream may carry the server's own notifications and requests before the response, so the response is the message that answers the identifier and names no method.
      *
+     * @param MCPClientResponse $response
+     * @param int $identifier
      * @return array<array-key, mixed>
      * @throws MCPClientException
      */
@@ -449,6 +466,7 @@ final class MCPClient
     }
 
     /**
+     * @param string $json
      * @return array<array-key, mixed>
      * @throws MCPClientException
      */

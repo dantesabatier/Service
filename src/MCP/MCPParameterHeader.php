@@ -25,11 +25,18 @@ final readonly class MCPParameterHeader
         return "Mcp-Param-$this->name";
     }
 
-    /** @param Dictionary<mixed> $arguments */
+    /**
+     * @param Dictionary<mixed> $arguments
+     * @return string|null
+     */
     public function value(Dictionary $arguments): ?string
     {
         $value = $this->path->reduce($arguments,
-            /** @param mixed $node */
+            /**
+             * @param mixed $node
+             * @param string $key
+             * @return mixed
+             */
             fn(mixed &$node, string $key): mixed => $node = $node instanceof Dictionary ? $node[$key] : null);
         $text = match (true) {
             is_string($value) => $value,

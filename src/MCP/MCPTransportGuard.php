@@ -77,6 +77,7 @@ final readonly class MCPTransportGuard
      * from expiring underneath its client.
      *
      * @param Request $request The incoming request.
+     * @return MCPSession|null
      */
     public function touchSession(Request $request): ?MCPSession
     {

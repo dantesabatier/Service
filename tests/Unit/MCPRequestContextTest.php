@@ -71,7 +71,10 @@ final class MCPRequestContextTest extends TestCase
         $this->assertNull($context->protocolVersion);
     }
 
-    /** @param array<string, mixed> $meta */
+    /**
+     * @param array<string, mixed> $meta
+     * @return Dictionary
+     */
     private function parameters(array $meta): Dictionary
     {
         return Dictionary::dictionaryWithArray(json_decode(json_encode(["jsonrpc" => "2.0", "id" => 1, "method" => "tools/list", "params" => ["_meta" => $meta]], JSON_THROW_ON_ERROR), false, flags: JSON_THROW_ON_ERROR));

@@ -137,6 +137,7 @@ final class MCPStatelessRequestValidatorTest extends TestCase
     /**
      * @param array<string, mixed> $body
      * @param array<string, string> $headers
+     * @return JSONRPCError|null
      */
     private function validate(array $body, array $headers): ?JSONRPCError
     {
@@ -162,7 +163,11 @@ final class MCPStatelessRequestValidatorTest extends TestCase
         return ["jsonrpc" => "2.0", "id" => 1, "method" => $method, "params" => ["_meta" => $meta] + $params];
     }
 
-    /** @return array<string, string> */
+    /**
+     * @param string $method
+     * @param string|null $name
+     * @return array<string, string>
+     */
     private function headers(string $method, ?string $name = null): array
     {
         $headers = [MCPProtocolVersionHeader => MCPProtocolVersionStateless, MCPMethodHeader => $method];

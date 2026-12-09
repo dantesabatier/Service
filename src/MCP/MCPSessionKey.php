@@ -49,6 +49,7 @@ final class MCPSessionKey
      *
      * @param string $subject The username of the identity that owns the session.
      * @param string $identifier The session identifier the client presented or the server issued.
+     * @return string
      */
     public function key(string $subject, string $identifier): string
     {

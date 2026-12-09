@@ -831,7 +831,10 @@ final class MCPClientTest extends TestCase
         $this->assertSame("2025-06-18", $transport->messages[0]["params"]["protocolVersion"]);
     }
 
-    /** @param array<string, mixed> $result */
+    /**
+     * @param array<string, mixed> $result
+     * @return MCPClientException
+     */
     private function statelessFailureFor(array $result): MCPClientException
     {
         $client = new MCPClient(new RecordingMCPTransport(new ArrayClass([$this->discovered(), $this->catalogue(2, ["name" => "search", "inputSchema" => ["type" => "object"]]), $this->response(3, $result)])));
@@ -846,6 +849,7 @@ final class MCPClientTest extends TestCase
     /**
      * @param int $identifier
      * @param array<string, mixed> ...$tools
+     * @return MCPClientResponse
      */
     private function catalogue(int $identifier, array ...$tools): MCPClientResponse
     {
@@ -879,6 +883,7 @@ final class MCPClientTest extends TestCase
      * @param string $message
      * @param array<string, mixed> $data
      * @param int $identifier
+     * @return MCPClientResponse
      */
     private static function errorResponse(int $statusCode, int $code, string $message, array $data = [], int $identifier = 1): MCPClientResponse
     {

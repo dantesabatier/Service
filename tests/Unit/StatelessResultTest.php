@@ -104,7 +104,10 @@ final class StatelessResultTest extends TestCase
         return new ToolCallResult(new ArrayClass([new ContentItem("text", "ok")]));
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param JsonSerializable $result
+     * @return array<string, mixed>
+     */
     private function serialize(JsonSerializable $result): array
     {
         return json_decode(json_encode(new StatelessResult($result, new ServerInfo("Raya", "2.0.0")), JSON_THROW_ON_ERROR), true, flags: JSON_THROW_ON_ERROR);

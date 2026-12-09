@@ -72,7 +72,7 @@ try {
             RemoveDeadInstanceOfAssertRector::class,
             RemoveDefaultValueFromAssignedPropertyRector::class,
             ExplicitNullableObjectInstanceRector::class,
-        ])->withPreparedSets(deadCode: true, codeQuality: true, earlyReturn: true);
+        ])->withPreparedSets(deadCode: true, codeQuality: true);
 } catch (InvalidConfigurationException $e) {
     error_log($e->getMessage());
 }

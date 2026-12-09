@@ -569,7 +569,7 @@ final class NotificationsResponder extends EventStreamResponder
 
 The `$events` hook runs once per response preparation, before the transformer context is assembled. Validate the request and capture required session values there; the returned closure is invoked only when the response is streamed, after the session has been committed. The base does not poll or add heartbeats: those are responsibilities of the event source. The existing internal `EventStream` remains a concrete Core Data polling source, separate from the responder base.
 
-Responses are produced by `EventStreamResponse`, which streams `ServerSentEvent` objects through an `EventStreamEmitter`. Each event carries a data payload, an optional ID and an optional event type.
+Responses are produced by `EventStreamResponse`, which streams `ServerSentEvent` objects through the `StreamEmitter`. Each event carries a data payload, an optional ID and an optional event type.
 
 The `StreamResponse` class provides a more general incremental streaming mechanism: it wraps any iterable result set and serialises records in configurable chunks, applying an optional transform function to each chunk. `PersistentSpace` uses this automatically when a fetch request specifies a `fetchBatchSize`.
 

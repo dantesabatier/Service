@@ -54,7 +54,7 @@ abstract class AbstractTool
     abstract public array $inputSchema {
         get;
     }
-    /** @var bool Whether every call only reads state; also published as MCP readOnlyHint. Defaults to `false`. A tool that reads and writes is two tools, each declaring what it is. */
+    /** @var bool Whether every call only reads state; also published as MCP readOnlyHint. Defaults to `false`. */
     protected(set) bool $isReadOnly = false;
     /** @var bool Whether a repeated call with identical arguments may be served from the run's cache instead of executed again. Reading state is necessary but not sufficient: a tool that reads something which moves on its own — the clock, a queue depth — answers differently to the same arguments, and caching it would freeze the first answer for the rest of the run. Such a tool stays read-only and overrides this to `false`. */
     public bool $isCacheable {

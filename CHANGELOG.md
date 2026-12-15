@@ -7,6 +7,10 @@ onward.
 
 ## [Unreleased]
 
+### Added
+
+- `LLMConversationTitler` asks the model for a short title for a conversation from its first question and answer, in a request with no tools. Quotes, emphasis and a final period are stripped; when the provider fails or answers nothing usable, the title is the start of the question. It returns an `LLMTurn` so the caller can count the tokens.
+
 ## [1.13.1] - 2026-12-09
 
 ### Added

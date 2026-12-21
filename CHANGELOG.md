@@ -11,6 +11,14 @@ onward.
 
 - `LLMTurn`, `LLMRun`, `LLMModelTurnFinishedEvent`, `LLMRunFinishedEvent` and `LLMRunFailedEvent` report `cacheCreationInputTokens` and `cacheReadInputTokens`: the part of `inputTokens` the provider wrote to and read from its prompt cache, summed across the run and its subagents. `inputTokens` is still the total. `AnthropicClient` reads both from the response; `StandardLLMClient` reads `prompt_tokens_details.cached_tokens` as cache reads.
 
+### Changed
+
+- **Breaking.** The MCP `create` and `update` tools no longer take a bare integer as shorthand for linking a relationship by `objectID`. A relationship takes the related object's representation, the same object a fetch returns: `"customer": {"objectID": 42}`, never `"customer": 42`. A bare integer is now refused by Core Data before anything is saved. The shorthand was rewritten for the write but not for the shape of the response, which then named the relationship as `true` instead of an object, and on a SQL store the response threw a `TypeError` after the row had already been saved. The tool descriptions and `MCP.md` teach the object form, and `WriteTool::normalizeRelationships()` is gone.
+
+### Fixed
+
+- The MCP `create` and `update` tools threw a `TypeError` on a SQL store, after the row was saved, when `values` carried an empty to-many (`"items": []`) or unlinked a to-one (`"customer": null`). The response's shape named such a relationship as `true`, which the SQL store reads as an attribute. The shape now names every relationship as an object, empty when nothing is nested under it, so the response answers the relationship as a fetch does: `[]` or `null`.
+
 ## [1.14.2] - 2026-12-21
 
 ### Added

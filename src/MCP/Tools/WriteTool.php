@@ -19,7 +19,6 @@ use Sabatier\Service\MCP\Schema\RelationshipSchema;
 use Sabatier\Service\ModifyPersistentSpaceOperation;
 use function Sabatier\Foundation\fatal_error;
 use const Sabatier\CoreData\ManagedObjectEntityNameKey;
-use const Sabatier\CoreData\ManagedObjectObjectIDKey;
 
 /**
  * @internal
@@ -76,17 +75,6 @@ abstract class WriteTool extends AbstractTool
     }
 
     /**
-     * @param string $entityName
-     * @param Dictionary<mixed> $values
-     * @return Dictionary<mixed>
-     */
-    protected function normalizeRelationships(string $entityName, Dictionary $values): Dictionary
-    {
-        $schema = $this->entitySchema($entityName);
-        return $values->mapValues(fn(mixed $value, int|string $key): mixed => $schema->relationships[$key] && is_numeric($value) ? new Dictionary([ManagedObjectObjectIDKey => $value]) : $value);
-    }
-
-    /**
      * The response echoes back the graph that was written without an extra fetch: its shape is the structure of what was created, already known at write time.
      *
      * @param string $entityName
@@ -110,7 +98,7 @@ abstract class WriteTool extends AbstractTool
                     $subShape->merge($this->shapeFromValues($relationship->target, $child));
                 }
             });
-            return $subShape->isEmpty ? true : $subShape;
+            return $subShape;
         });
     }
 

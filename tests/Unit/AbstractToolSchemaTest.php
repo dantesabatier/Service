@@ -14,6 +14,7 @@ use Sabatier\CoreData\ManagedObjectContext;
 use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\Dictionary;
 use Sabatier\Foundation\InternalInconsistencyException;
+use Sabatier\Foundation\Nil;
 use Sabatier\Service\MCP\Schema\AttributeSchema;
 use Sabatier\Service\MCP\Schema\EntitySchema;
 use Sabatier\Service\MCP\Schema\EnumSchema;
@@ -49,12 +50,6 @@ final class KeyPathProbeTool extends WriteTool
     }
 
     /** @param Dictionary<mixed> $values */
-    public function exposedNormalizeRelationships(string $entityName, Dictionary $values): Dictionary
-    {
-        return $this->normalizeRelationships($entityName, $values);
-    }
-
-    /** @param Dictionary<mixed> $values */
     public function exposedShapeFromValues(string $entityName, Dictionary $values): Dictionary
     {
         return $this->shapeFromValues($entityName, $values);
@@ -80,43 +75,43 @@ final class AbstractToolSchemaTest extends TestCase
 
     /** @throws ReflectionException */
     #[Test]
-    public function aNumericRelationshipValueBecomesAnObjectIDReference(): void
-    {
-        $normalized = $this->tool()->exposedNormalizeRelationships("Order", new Dictionary(["customer" => 42, "total" => 10]));
-        $this->assertInstanceOf(Dictionary::class, $normalized["customer"]);
-        $this->assertSame(42, $normalized["customer"][ManagedObjectObjectIDKey]);
-        $this->assertSame(10, $normalized["total"]);
-    }
-
-    /** @throws ReflectionException */
-    #[Test]
-    public function aNonNumericRelationshipValueIsLeftAlone(): void
-    {
-        $values = new Dictionary(["customer" => new Dictionary(["name" => "Ada"])]);
-        $this->assertSame($values["customer"], $this->tool()->exposedNormalizeRelationships("Order", $values)["customer"]);
-    }
-
-    /** @throws ReflectionException */
-    #[Test]
-    public function normalizingDoesNotMutateTheValuesItWasGiven(): void
-    {
-        $values = new Dictionary(["customer" => 42]);
-        $this->tool()->exposedNormalizeRelationships("Order", $values);
-        $this->assertSame(42, $values["customer"]);
-    }
-
-    /** @throws ReflectionException */
-    #[Test]
     public function anAttributeBecomesALeafOfTheShape(): void
     {
         $this->assertSame(["total" => true], $this->tool()->exposedShapeFromValues("Order", new Dictionary(["total" => 10]))->array);
     }
 
+    /**
+     * A relationship is shaped as an object even when nothing is nested under it, because the SQL store reads a non-object as an attribute and throws a TypeError walking it, after the row has been saved. An empty object asks for the related rows' objectID and entityName, which is what a fetch answers for them.
+     *
+     * @throws ReflectionException
+     */
+    #[Test]
+    public function anEmptyToManyIsShapedAsAnObject(): void
+    {
+        $shape = $this->tool()->exposedShapeFromValues("Order", new Dictionary(["lines" => new ArrayClass()]));
+        $this->assertInstanceOf(Dictionary::class, $shape["lines"]);
+        $this->assertTrue($shape["lines"]->isEmpty);
+    }
+
+    /**
+     * A JSON null arrives as Nil, so the key of an unlinked to-one survives into the values and must be shaped as an object too.
+     *
+     * @throws ReflectionException
+     */
+    #[Test]
+    public function anUnlinkedToOneIsShapedAsAnObject(): void
+    {
+        $shape = $this->tool()->exposedShapeFromValues("Order", new Dictionary(["customer" => Nil::nil()]));
+        $this->assertInstanceOf(Dictionary::class, $shape["customer"]);
+        $this->assertTrue($shape["customer"]->isEmpty);
+    }
+
     /** @throws ReflectionException */
     #[Test]
-    public function aRelationshipWithNoNestedValuesIsALeafToo(): void
+    public function aReferenceToAnExistingRowShapesTheRelationshipAsAnObject(): void
     {
-        $this->assertSame(["customer" => true], $this->tool()->exposedShapeFromValues("Order", new Dictionary(["customer" => 42]))->array);
+        $shape = $this->tool()->exposedShapeFromValues("Order", new Dictionary(["customer" => new Dictionary([ManagedObjectObjectIDKey => 42])]));
+        $this->assertSame([ManagedObjectObjectIDKey => true], $shape["customer"]->array);
     }
 
     /** @throws ReflectionException */

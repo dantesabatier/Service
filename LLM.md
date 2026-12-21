@@ -77,6 +77,28 @@ final class DomainLoopConformanceTest extends LLMAgentLoopConformanceTestCase
 }
 ```
 
+## Discovering tools on demand
+
+By default every tool in the catalogue is advertised, with its full schema, on every turn. A large catalogue makes even a trivial question expensive. `LLMToolDiscovery` advertises only a core the application names, plus a synthetic `load_tools` tool whose description indexes every other tool by name and the first sentence of its description:
+
+```php
+use Sabatier\Service\LLM\LLMToolDiscovery;
+
+$agent = new LLMAgent(
+    $client,
+    $registry,
+    toolDiscovery: new LLMToolDiscovery(new ArrayClass(["describe_model", "fetch"])),
+);
+```
+
+The model calls `load_tools` with the names it needs, and from the next turn on those tools are advertised with their full schemas. A call naming only unknown tools is returned as a correctable failure.
+
+What is loaded is derived from the history, not kept as state. A tool counts as loaded once a `load_tools` call in the history requested it and was not answered with a failure, or once the model called it. A conversation stored and replayed on the next request therefore keeps its tools without loading them again, and the same history always advertises the same list. A subagent starts with what its parent loaded.
+
+Discovery changes what the model sees, never what it may run. A tool called without being loaded still executes, and every call keeps the executor's RBAC, write approval and shared budgets. `load_tools` consumes the tool budget like any other call, and `PlanExecuteLLMAgentLoop` requires a plan before it, as before any other tool. A catalogue tool named `load_tools` is refused. Without a `toolDiscovery`, the whole catalogue is advertised as before, and the MCP `tools/list` is unaffected either way.
+
+Loading a tool changes the tool list, which sits at the start of the prompt, so a provider's prompt cache is rebuilt once after each load.
+
 ## Provider clients
 
 All clients normalize provider responses into `LLMTurn` and share timeout and retry controls from `ProviderClient`, the transport `LLMClient` extends.

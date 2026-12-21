@@ -36,6 +36,9 @@ final class LLMAgentRuntime implements LLMAgentSession
     private Dictionary $toolCallCache;
     /** @var Dictionary<bool> */
     private Dictionary $advertisedSyntheticTools;
+    /** @var ArrayClass<ToolDescriptor> */
+    private ArrayClass $advertisedTools;
+    private bool $advertisesToolLoader = false;
     /** @var Dictionary<LLMToolCall> */
     private Dictionary $pendingToolCalls;
     private int $iterations = 0;
@@ -87,6 +90,7 @@ final class LLMAgentRuntime implements LLMAgentSession
         $this->generatedMessages = new ArrayClass();
         $this->toolCallCache = new Dictionary();
         $this->advertisedSyntheticTools = new Dictionary();
+        $this->advertisedTools = new ArrayClass();
         $this->pendingToolCalls = new Dictionary();
     }
 
@@ -201,6 +205,13 @@ final class LLMAgentRuntime implements LLMAgentSession
     #[Override]
     public function executeTool(LLMToolCall $call): LLMToolExecutionResult
     {
+        $discovery = $this->environment->toolDiscovery;
+        if ($discovery !== null && $this->advertisesToolLoader && $call->name === LLMToolDiscovery::toolName) {
+            return $this->performToolCall($call, false, false, function () use ($discovery, $call): LLMAgentToolResult {
+                $result = $discovery->load($call, $this->tools, $this->advertisedTools);
+                return new LLMAgentToolResult($result->text, $result->isError);
+            });
+        }
         return $this->performToolCall($call, false, true, function () use ($call): LLMAgentToolResult {
             $result = $this->environment->toolExecutor->execute($call, $this->deadline);
             return new LLMAgentToolResult($result->text, $result->isError, structuredContent: $result->structuredContent);
@@ -248,11 +259,20 @@ final class LLMAgentRuntime implements LLMAgentSession
      */
     private function toolList(?ArrayClass $syntheticTools): ArrayClass
     {
-        $tools = $this->tools;
+        $catalogue = $this->tools;
+        $discovery = $this->environment->toolDiscovery;
+        $this->advertisedTools = $discovery?->visibleTools($catalogue, $this->loadedToolNames($discovery)) ?? $catalogue;
+        $loader = $discovery?->loader($catalogue, $this->advertisedTools);
+        $this->advertisesToolLoader = $loader !== null;
+        $reserved = $loader === null ? $catalogue : $catalogue->appending($loader);
+        $tools = $loader === null ? $this->advertisedTools : $this->advertisedTools->appending($loader);
+        if ($loader !== null && $catalogue->contains(fn(ToolDescriptor $candidate): bool => $candidate->name === $loader->name)) {
+            throw new LogicException("Tool names must be unique within an agent turn: $loader->name.");
+        }
         /** @var Dictionary<bool> $syntheticNames */
         $syntheticNames = new Dictionary();
         foreach ($syntheticTools ?? new ArrayClass() as $tool) {
-            if ($tools->contains(fn(ToolDescriptor $candidate): bool => $candidate->name === $tool->name) || $syntheticNames[$tool->name] === true) {
+            if ($reserved->contains(fn(ToolDescriptor $candidate): bool => $candidate->name === $tool->name) || $syntheticNames[$tool->name] === true) {
                 throw new LogicException("Tool names must be unique within an agent turn: $tool->name.");
             }
             $syntheticNames[$tool->name] = true;
@@ -260,6 +280,16 @@ final class LLMAgentRuntime implements LLMAgentSession
         }
         $this->advertisedSyntheticTools = $syntheticNames;
         return $tools;
+    }
+
+    /**
+     * @param LLMToolDiscovery $discovery
+     * @return ArrayClass<string>
+     */
+    private function loadedToolNames(LLMToolDiscovery $discovery): ArrayClass
+    {
+        $loaded = $discovery->loadedToolNames($this->history);
+        return $this->parent === null ? $loaded : $loaded->appendingContentsOf($this->parent->loadedToolNames($discovery));
     }
 
     /**

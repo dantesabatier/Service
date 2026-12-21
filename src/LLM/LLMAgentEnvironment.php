@@ -18,25 +18,15 @@ final readonly class LLMAgentEnvironment
      * @param LLMRunObserver|null $observer The trace sink, or `null` when observation is disabled.
      * @param LLMRunObserverFailurePolicy $observerFailurePolicy Whether trace delivery failures abort the run.
      * @param LLMClock $clock The source of trace timestamps, durations and deadlines.
+     * @param LLMToolDiscovery|null $toolDiscovery Advertises a core of the catalogue and lets the model load the rest, or `null` to advertise every tool.
      */
-    public function __construct(public LLMClient $client, public LLMToolExecutor $toolExecutor, public int $maxIterations, public bool $canSpawnSubagents, public ?float $timeLimit, public LLMExecutionPolicy $executionPolicy, public LLMContextAssembler $contextAssembler, public ?LLMRunObserver $observer, public LLMRunObserverFailurePolicy $observerFailurePolicy, public LLMClock $clock)
+    public function __construct(public LLMClient $client, public LLMToolExecutor $toolExecutor, public int $maxIterations, public bool $canSpawnSubagents, public ?float $timeLimit, public LLMExecutionPolicy $executionPolicy, public LLMContextAssembler $contextAssembler, public ?LLMRunObserver $observer, public LLMRunObserverFailurePolicy $observerFailurePolicy, public LLMClock $clock, public ?LLMToolDiscovery $toolDiscovery = null)
     {
     }
 
     /** Derives the structurally non-recursive environment inherited by a child run. */
     public function child(): self
     {
-        return new self(
-            client: $this->client,
-            toolExecutor: $this->toolExecutor,
-            maxIterations: $this->executionPolicy->maxSubagentIterations,
-            canSpawnSubagents: false,
-            timeLimit: null,
-            executionPolicy: $this->executionPolicy,
-            contextAssembler: $this->contextAssembler,
-            observer: $this->observer,
-            observerFailurePolicy: $this->observerFailurePolicy,
-            clock: $this->clock
-        );
+        return new self($this->client, $this->toolExecutor, $this->executionPolicy->maxSubagentIterations, false, null, $this->executionPolicy, $this->contextAssembler, $this->observer, $this->observerFailurePolicy, $this->clock, $this->toolDiscovery);
     }
 }

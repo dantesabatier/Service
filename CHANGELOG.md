@@ -7,6 +7,10 @@ onward.
 
 ## [Unreleased]
 
+### Added
+
+- `LLMToolDiscovery` lets an agent advertise only a core of its catalogue. Pass it to `LLMAgent` as `toolDiscovery` with the names of the tools to advertise on every turn; every other tool is listed by name and first sentence in the description of a synthetic `load_tools` tool, and joins the tool list with its full schema once the model loads or calls it. What is loaded is derived from the history, so a replayed conversation keeps its tools. Without it, the whole catalogue is advertised as before.
+
 ## [1.14.1] - 2026-12-21
 
 ### Added

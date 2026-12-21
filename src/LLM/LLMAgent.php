@@ -26,11 +26,12 @@ final readonly class LLMAgent
      * @param LLMRunObserverFailurePolicy $observerFailurePolicy Whether an observer failure is logged and ignored or aborts the run.
      * @param LLMClock|null $clock Supplies event timestamps, durations and deadlines. Null uses the system clock.
      * @param LLMAgentLoop|null $loop The orchestration strategy, or `null` for the built-in ReAct loop.
+     * @param LLMToolDiscovery|null $toolDiscovery Advertises a core of the catalogue and lets the model load the rest by name, or `null` to advertise every tool on every turn.
      */
-    public function __construct(LLMClient $client, ToolRegistry|LLMToolExecutor $toolRegistry, int $maxIterations = 25, bool $canSpawnSubagents = true, ?float $timeLimit = null, ?LLMExecutionPolicy $executionPolicy = null, ?LLMContextAssembler $contextAssembler = null, ?LLMRunObserver $observer = null, LLMRunObserverFailurePolicy $observerFailurePolicy = LLMRunObserverFailurePolicy::bestEffort, ?LLMClock $clock = null, ?LLMAgentLoop $loop = null)
+    public function __construct(LLMClient $client, ToolRegistry|LLMToolExecutor $toolRegistry, int $maxIterations = 25, bool $canSpawnSubagents = true, ?float $timeLimit = null, ?LLMExecutionPolicy $executionPolicy = null, ?LLMContextAssembler $contextAssembler = null, ?LLMRunObserver $observer = null, LLMRunObserverFailurePolicy $observerFailurePolicy = LLMRunObserverFailurePolicy::bestEffort, ?LLMClock $clock = null, ?LLMAgentLoop $loop = null, ?LLMToolDiscovery $toolDiscovery = null)
     {
         $toolExecutor = $toolRegistry instanceof ToolRegistry ? new InProcessLLMToolExecutor($toolRegistry) : $toolRegistry;
-        $this->environment = new LLMAgentEnvironment($client, $toolExecutor, $maxIterations, $canSpawnSubagents, $timeLimit, $executionPolicy ?? new LLMExecutionPolicy(), $contextAssembler ?? new WindowedLLMContextAssembler(), $observer, $observerFailurePolicy, $clock ?? new SystemLLMClock());
+        $this->environment = new LLMAgentEnvironment($client, $toolExecutor, $maxIterations, $canSpawnSubagents, $timeLimit, $executionPolicy ?? new LLMExecutionPolicy(), $contextAssembler ?? new WindowedLLMContextAssembler(), $observer, $observerFailurePolicy, $clock ?? new SystemLLMClock(), $toolDiscovery);
         $this->loop = $loop ?? new ReActLLMAgentLoop();
     }
 

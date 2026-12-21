@@ -65,6 +65,21 @@ final class PredicateGuideFactoryTest extends TestCase
         $this->assertNotNull($examples->first(fn(string $example): bool => str_contains($example, "IN list")));
     }
 
+    #[Test]
+    public function carriesTheRulesEveryPredicateMustFollow(): void
+    {
+        $rules = new ArrayClass(new PredicateGuideFactory()->make()->rules);
+        $this->assertNotNull($rules->first(fn(string $rule): bool => str_contains($rule, "one element per placeholder")));
+        $this->assertNotNull($rules->first(fn(string $rule): bool => str_contains($rule, "transient")));
+        $this->assertNotNull($rules->first(fn(string $rule): bool => str_contains($rule, "\$WEEK_START")));
+    }
+
+    #[Test]
+    public function serializesTheRulesFirst(): void
+    {
+        $this->assertSame(["rules", "placeholders", "operators", "examples"], array_keys(new PredicateGuideFactory()->make()->jsonSerialize()));
+    }
+
     /** @throws Exception */
     #[Test]
     public function appendsTheExamplesFoundInTheBundleResource(): void

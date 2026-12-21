@@ -11,6 +11,15 @@ onward.
 
 - `LLMToolDiscovery` lets an agent advertise only a core of its catalogue. Pass it to `LLMAgent` as `toolDiscovery` with the names of the tools to advertise on every turn; every other tool is listed by name and first sentence in the description of a synthetic `load_tools` tool, and joins the tool list with its full schema once the model loads or calls it. What is loaded is derived from the history, so a replayed conversation keeps its tools. Without it, the whole catalogue is advertised as before.
 
+### Changed
+
+- The rules for writing a predicate (argument count, placeholder per type, enum values, dates, transient attributes, sort descriptors and temporal variables) moved from the server instructions to the `rules` that now open `describe_model`'s `predicate_syntax`. The instructions, which an agent sends on every turn, shrink by about 700 tokens; a model reads the rules with the schema it consults before any query. `PredicateGuide` takes them as an optional fourth argument.
+- `describe_model` with no argument no longer returns `predicate_syntax`; only the detail of named entities carries it. The guide used to arrive with both answers, and each copy stayed in the history and was sent again on every later turn.
+
+### Fixed
+
+- The temporal-variable example the instructions gave for `BETWEEN` passed three arguments for two placeholders. The rule now shows the two dates as one array: `["creationDate", ["$WEEK_START", "$WEEK_END"]]`.
+
 ## [1.14.1] - 2026-12-21
 
 ### Added

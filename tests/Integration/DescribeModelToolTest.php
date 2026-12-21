@@ -89,7 +89,7 @@ final class DescribeModelToolTest extends TestCase
         $this->assertSame(1, $order["relationships"]);
         $this->assertArrayNotHasKey("abstract", $order);
         $this->assertTrue($result["entities"]["Property"]["abstract"]);
-        $this->assertArrayHasKey("predicate_syntax", $result);
+        $this->assertArrayNotHasKey("predicate_syntax", $result);
         $this->assertArrayHasKey("usage", $result);
     }
 

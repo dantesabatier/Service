@@ -12,19 +12,7 @@ use Sabatier\Service\MCP\Response\ContentItem;
 use Sabatier\Service\MCP\Schema\EntitySchema;
 use function Sabatier\Foundation\fatal_error;
 
-/**
- * Describes the data model to the LLM client. Called first, before any other tool.
- *
- * The full schema of a large model runs to tens of thousands of tokens — more than a
- * single tool result can carry — so a call with no argument returns a lightweight index
- * instead: every entity keyed by name, with its class, label, aliases and the counts of
- * its attributes and relationships; abstract entities are marked so the client knows
- * they cannot be instantiated. The index also includes the predicate syntax guide. The
- * client then requests the full detail for entities it needs by passing `entity`, one
- * name or a list of them.
- *
- * @internal
- */
+/** @internal */
 final class DescribeModelTool extends AbstractTool
 {
     #[Override]
@@ -63,8 +51,7 @@ final class DescribeModelTool extends AbstractTool
             });
             return $this->index = [
                 "entities" => $entities,
-                "predicate_syntax" => $schema->predicateGuide,
-                "usage" => "Call describe_model with {\"entity\": [\"Order\"]} — or {\"entity\": [\"Order\", \"Customer\"]} for several — for the full attributes, relationships and enum cases of those entities. \"entity\" is always a JSON array of strings, never a bare string.",
+                "usage" => "Call describe_model with {\"entity\": [\"Order\"]} — or {\"entity\": [\"Order\", \"Customer\"]} for several — for the full attributes, relationships and enum cases of those entities, and the predicate syntax every query must follow. \"entity\" is always a JSON array of strings, never a bare string.",
             ];
         }
     }

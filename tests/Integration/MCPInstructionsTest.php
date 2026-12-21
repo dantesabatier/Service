@@ -39,21 +39,30 @@ final class MCPInstructionsTest extends TestCase
     public function theFrameworkRulesStandAloneWithoutDomainInstructions(): void
     {
         $built = new BaseInstructionsBuilder()->build(null);
-        $this->assertStringContainsString("CRITICAL", $built);
+        $this->assertStringContainsString("Rules:", $built);
         $this->assertStringContainsString("describe_model", $built);
+    }
+
+    #[Test]
+    public function theFrameworkRulesLeaveThePredicateRulesToDescribeModel(): void
+    {
+        $built = new BaseInstructionsBuilder()->build(null);
+        $this->assertStringContainsString("predicate_syntax", $built);
+        $this->assertStringNotContainsString("%K", $built);
+        $this->assertStringNotContainsString("\$WEEK_START", $built);
     }
 
     #[Test]
     public function anEmptyStringIsTreatedAsNoDomainInstructions(): void
     {
         // Joining an empty string would still prepend the blank line that separates the two parts.
-        $this->assertStringStartsWith("CRITICAL", new BaseInstructionsBuilder()->build(""));
+        $this->assertStringStartsWith("Rules:", new BaseInstructionsBuilder()->build(""));
     }
 
     #[Test]
     public function whitespaceAloneIsTreatedAsNoDomainInstructions(): void
     {
-        $this->assertStringStartsWith("CRITICAL", new BaseInstructionsBuilder()->build("   \n  "));
+        $this->assertStringStartsWith("Rules:", new BaseInstructionsBuilder()->build("   \n  "));
     }
 
     #[Test]
@@ -61,7 +70,7 @@ final class MCPInstructionsTest extends TestCase
     {
         $built = new BaseInstructionsBuilder()->build("Talk to the warehouse in Spanish.");
         $this->assertStringStartsWith("Talk to the warehouse in Spanish.", $built);
-        $this->assertStringContainsString("CRITICAL", $built);
+        $this->assertStringContainsString("Rules:", $built);
     }
 
     #[Test]
@@ -73,13 +82,13 @@ final class MCPInstructionsTest extends TestCase
     #[Test]
     public function theFrameworkRulesAreSeparatedFromTheDomainOnesByABlankLine(): void
     {
-        $this->assertStringContainsString("Domain rule.\n\nCRITICAL", new BaseInstructionsBuilder()->build("Domain rule."));
+        $this->assertStringContainsString("Domain rule.\n\nRules:", new BaseInstructionsBuilder()->build("Domain rule."));
     }
 
     #[Test]
     public function aProviderWithoutAResourceStillAnswersWithTheFrameworkRules(): void
     {
-        $this->assertStringContainsString("CRITICAL", new MCPInstructionsProvider("probe_absent_instructions.md")->build());
+        $this->assertStringContainsString("Rules:", new MCPInstructionsProvider("probe_absent_instructions.md")->build());
     }
 
     /** @throws Exception */
@@ -89,7 +98,7 @@ final class MCPInstructionsTest extends TestCase
         $this->writeInstructions("probe_instructions.md", "Ship only from the Monterrey warehouse.");
         $built = new MCPInstructionsProvider("probe_instructions.md")->build();
         $this->assertStringStartsWith("Ship only from the Monterrey warehouse.", $built);
-        $this->assertStringContainsString("CRITICAL", $built);
+        $this->assertStringContainsString("Rules:", $built);
     }
 
     /** @throws Exception */

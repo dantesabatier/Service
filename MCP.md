@@ -60,9 +60,11 @@ Schema introspection. Should be called first, before any other tool.
 |-----------|-----------------|----------|------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `entity`  | array of string | no       | Omit for a lightweight index of every entity. Pass an array of entity names for the full attributes, relationships and enum cases of those entities. |
 
-**With no argument** it returns the index — every entity keyed by name under `entities`, each reduced to its class, label (`es`), aliases and the *counts* of its attributes and relationships — plus the `predicate_syntax` guide and a `usage` line naming how to ask for detail. This always fits in a single tool result, however large the model.
+**With no argument** it returns the index — every entity keyed by name under `entities`, each reduced to its class, label (`es`), aliases and the *counts* of its attributes and relationships — plus a `usage` line naming how to ask for detail. This always fits in a single tool result, however large the model.
 
 **With `entity`** (one name or a list) it returns the full schema of just those entities: every attribute (type, nullability, enum cases), every relationship (target, cardinality, optionality, delete rule), plus the `predicate_syntax` guide. An unknown name errors with a hint to call `describe_model` with no argument for the entity list.
+
+The `predicate_syntax` guide opens with `rules`: the argument count, the placeholder for each attribute type, enum values, dates, transient attributes, sort descriptors and the temporal variables. The server instructions do not repeat them. They are the part of the instructions only a query needs, so they arrive with the schema the model reads before writing one, instead of on every turn of every conversation. The index omits the guide: a query needs the detail of its entities anyway, and a guide in every answer would stay in the history and be sent again on every later turn.
 
 Pass `entity` as a real JSON array of strings — `["Order"]` for one, `["Order", "Customer"]` for several. Never send a *string that looks like* an array (`"[\"Order\"]"`): it is read as one entity name, and no entity is called that. A bare string (`"Order"`) is tolerated and treated as a one-element list, but the schema declares an array, so a strictly validating client will reject it — prefer the array form.
 

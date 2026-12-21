@@ -7,6 +7,8 @@ onward.
 
 ## [Unreleased]
 
+## [1.14.1] - 2026-12-21
+
 ### Added
 
 - `JWT_SIGNATURE_ALGORITHM` accepts `ML-DSA-44`, `ML-DSA-65` and `ML-DSA-87`, post-quantum signatures (FIPS 204) that need PHP linked against OpenSSL 3.5 or later. `JWT_PRIVATE_KEY` is then the PEM private key, generated with `openssl genpkey -algorithm ML-DSA-65`. The token weighs 3.5 to 6.5 KB: it fits in an `Authorization` header, not in a cookie.

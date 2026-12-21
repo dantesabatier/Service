@@ -7,6 +7,8 @@ onward.
 
 ## [Unreleased]
 
+## [1.15.1] - 2026-12-21
+
 ### Changed
 
 - The description of `LLMToolDiscovery`'s `load_tools` tells the model when to use it, not only how: the indexed tools compute what fetched rows do not answer on their own, so before answering from rows the model checks whether one of them answers the request and loads it. Asked when an order would be finished, an agent read the order and answered from its rows without ever loading the tool that estimates it.

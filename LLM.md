@@ -79,7 +79,7 @@ final class DomainLoopConformanceTest extends LLMAgentLoopConformanceTestCase
 
 ## Discovering tools on demand
 
-By default every tool in the catalogue is advertised, with its full schema, on every turn. A large catalogue makes even a trivial question expensive. `LLMToolDiscovery` advertises only a core the application names, plus a synthetic `load_tools` tool whose description indexes every other tool by name and the first sentence of its description:
+By default every tool in the catalogue is advertised, with its full schema, on every turn. A large catalogue makes even a trivial question expensive. `LLMToolDiscovery` advertises only a core the application names, plus a synthetic `load_tools` tool whose description indexes every other tool by name and the first sentence of its description, and tells the model to load one of them rather than work an answer out from fetched rows:
 
 ```php
 use Sabatier\Service\LLM\LLMToolDiscovery;

@@ -69,6 +69,7 @@ final class LLMToolDiscoveryTest extends TestCase
         $this->assertStringContainsString("- count: Counts the rows of an entity.\n- fetch: Fetches rows.\n- get_server_time: Returns the server time.", $loader->description);
         $this->assertStringNotContainsString("describe_model", $loader->description);
         $this->assertStringNotContainsString("Pass a predicate", $loader->description);
+        $this->assertStringContainsString("before answering from rows, check whether one of them answers the request", $loader->description);
         $this->assertSame(["tools"], $loader->inputSchema["required"]);
     }
 

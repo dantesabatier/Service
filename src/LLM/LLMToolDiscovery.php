@@ -68,7 +68,7 @@ final readonly class LLMToolDiscovery
         $index = $hidden->map(fn(ToolDescriptor $tool): string => "- $tool->name: {$this->summary($tool)}")->join("\n");
         return new ToolDescriptor(
             self::toolName,
-            "Loads tools from the index below. A loaded tool is callable with its full schema from the next turn on; load every tool the task needs in one call.\n\n$index",
+            "Loads tools from the index below. They compute what fetched rows do not answer on their own: before answering from rows, check whether one of them answers the request, and load it instead of working the answer out from the data. Load every tool the task needs in one call; a loaded tool is callable with its full schema from the next turn on.\n\n$index",
             [
                 "type" => "object",
                 "properties" => [

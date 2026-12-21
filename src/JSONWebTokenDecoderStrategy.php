@@ -39,14 +39,18 @@ abstract class JSONWebTokenDecoderStrategy extends JSONWebTokenCoderStrategy
         $unsigned = "$header.$payload";
         $this->verify($unsigned, $signature, $header, $payload);
         /** @var JSONWebTokenHeaderRawValue $headerRawValue */
-        $headerRawValue = json_decode(base64_decode($header), true);
+        $headerRawValue = json_decode($this->base64URLDecoded($header), true);
         /** @var JSONWebTokenPayloadRawValue $payloadRawValue */
-        $payloadRawValue = json_decode(base64_decode($payload), true);
+        $payloadRawValue = json_decode($this->base64URLDecoded($payload), true);
         $token = new JSONWebToken(JSONWebTokenHeader::header($headerRawValue), JSONWebTokenPayload::payload($payloadRawValue), new JSONWebTokenSignature($signature));
         $validator = new JSONWebTokenValidator($this->issuer, $this->algorithm->value);
         $validator->validate($token);
         return $token;
+    }
 
+    protected function base64URLDecoded(string $string): string
+    {
+        return base64_decode(strtr($string, "-_", "+/"));
     }
 
     /**

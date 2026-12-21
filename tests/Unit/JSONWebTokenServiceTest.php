@@ -125,6 +125,15 @@ final class JSONWebTokenServiceTest extends TestCase
 
     /** @throws Exception */
     #[Test]
+    public function claimsWhoseEncodingUsesTheURLAlphabetSurviveDecoding(): void
+    {
+        $svc = $this->hs256();
+        $decoded = $svc->decode($svc->encode([JWTSubjectKey => "josé?>~ñ"]));
+        $this->assertSame("josé?>~ñ", $decoded->payload->subject);
+    }
+
+    /** @throws Exception */
+    #[Test]
     public function tamperedSignatureThrowsException(): void
     {
         $parts = new ArrayClass(string_split_trimmed($this->hs256()->encode([JWTSubjectKey => "u"]), "."));

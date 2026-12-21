@@ -12,6 +12,12 @@ use Sabatier\Service\JSONWebTokenCoderStrategyFactory;
 use Sabatier\Service\JSONWebTokenCoderStrategyRegistrar;
 use Sabatier\Service\JSONWebTokenHS256DecoderStrategy;
 use Sabatier\Service\JSONWebTokenHS256EncoderStrategy;
+use Sabatier\Service\JSONWebTokenMLDSA44DecoderStrategy;
+use Sabatier\Service\JSONWebTokenMLDSA44EncoderStrategy;
+use Sabatier\Service\JSONWebTokenMLDSA65DecoderStrategy;
+use Sabatier\Service\JSONWebTokenMLDSA65EncoderStrategy;
+use Sabatier\Service\JSONWebTokenMLDSA87DecoderStrategy;
+use Sabatier\Service\JSONWebTokenMLDSA87EncoderStrategy;
 use Sabatier\Service\JSONWebTokenRS256DecoderStrategy;
 use Sabatier\Service\JSONWebTokenRS256EncoderStrategy;
 use Sabatier\Service\JSONWebTokenSigningAlgorithm;
@@ -121,6 +127,12 @@ final class JSONWebTokenCoderStrategyFactoryTest extends TestCase
         $this->assertTrue($factory->encoderStrategies->containsElement(JSONWebTokenRS256EncoderStrategy::class));
         $this->assertTrue($factory->decoderStrategies->containsElement(JSONWebTokenHS256DecoderStrategy::class));
         $this->assertTrue($factory->decoderStrategies->containsElement(JSONWebTokenRS256DecoderStrategy::class));
+        $this->assertTrue($factory->encoderStrategies->containsElement(JSONWebTokenMLDSA44EncoderStrategy::class));
+        $this->assertTrue($factory->encoderStrategies->containsElement(JSONWebTokenMLDSA65EncoderStrategy::class));
+        $this->assertTrue($factory->encoderStrategies->containsElement(JSONWebTokenMLDSA87EncoderStrategy::class));
+        $this->assertTrue($factory->decoderStrategies->containsElement(JSONWebTokenMLDSA44DecoderStrategy::class));
+        $this->assertTrue($factory->decoderStrategies->containsElement(JSONWebTokenMLDSA65DecoderStrategy::class));
+        $this->assertTrue($factory->decoderStrategies->containsElement(JSONWebTokenMLDSA87DecoderStrategy::class));
     }
 
     #[Test]

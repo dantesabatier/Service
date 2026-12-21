@@ -276,7 +276,7 @@ Custom authentication strategies can be registered with `AuthenticationResolver:
 
 ### 9.2 JWT
 
-The JWT subsystem is a full implementation of the standard: header, payload, and signature are each typed objects. The signing algorithm is selected at runtime from the `JWTSignatureAlgorithmKey` environment variable (default: HS256).
+The JWT subsystem is a full implementation of the standard: header, payload, and signature are each typed objects. The signing algorithm is selected at runtime from the `JWTSignatureAlgorithmKey` environment variable (default: HS256). The ML-DSA levels are post-quantum signatures (FIPS 204) and need PHP linked against OpenSSL 3.5 or later; their tokens weigh 3.5 to 6.5 KB, too much for a cookie.
 
 A token issued at login contains:
 
@@ -689,8 +689,8 @@ The tables below name the **PHP constants** the framework declares for each sett
 
 | Key                          | Default | Description                                                                                                                                  |
 |------------------------------|---------|----------------------------------------------------------------------------------------------------------------------------------------------|
-| `JWTPrivateKey`              | —       | Enables JWT mode when set. Value is the signing key (HMAC secret or RSA private key PEM).                                                    |
-| `JWTSignatureAlgorithmKey`   | `HS256` | Signing algorithm. Values: `HS256`, `RS256` — the two coder strategies the framework registers.                                              |
+| `JWTPrivateKey`              | —       | Enables JWT mode when set. Value is the signing key (HMAC secret, or RSA or ML-DSA private key PEM).                                         |
+| `JWTSignatureAlgorithmKey`   | `HS256` | Signing algorithm. Values: `HS256`, `RS256`, `ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87` — the coder strategies the framework registers.         |
 | `JWTValidityTimeIntervalKey` | 1800    | Token lifetime in seconds.                                                                                                                   |
 | `JWTIssuerEnvironmentKey`    | —       | Canonical `iss` claim, used for both issuance and validation. When unset, issuer validation is skipped. Never derived from the request host. |
 

@@ -139,7 +139,7 @@ The framework auto-selects its auth mode from the environment:
 - **Session fallback** — default for stateful/browser apps.
 
 Authentication strategies: `BasicAuthentication`, `BearerAuthentication`, `DigestAuthentication`.
-JWT codec strategies: `JSONWebTokenHS256EncoderStrategy`, `JSONWebTokenRS256DecoderStrategy` (and HS256/RS256 variants).
+JWT codec strategies: `JSONWebTokenHS256EncoderStrategy`, `JSONWebTokenRS256DecoderStrategy`, `JSONWebTokenMLDSA65EncoderStrategy` (and the HS256, RS256 and ML-DSA-44/65/87 variants).
 
 Access control flows through `AccessEvaluatorChain` → `AccessPolicy` → `AuthorizationService` → `AuthorizationCache`.
 

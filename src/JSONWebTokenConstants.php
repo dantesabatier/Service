@@ -8,7 +8,7 @@ namespace Sabatier\Service;
 const JWTPrivateKey = "JWT_PRIVATE_KEY";
 /** @var string Environment key defining the default validity duration (in seconds) for issued JWTs */
 const JWTValidityTimeIntervalKey = "JWT_VALIDITY_TIME_INTERVAL";
-/** @var string Environment key specifying the algorithm used to sign JWTs (e.g., RS256, HS512) */
+/** @var string Environment key specifying the algorithm used to sign JWTs (e.g., HS256, RS256, ML-DSA-65) */
 const JWTSignatureAlgorithmKey = "JWT_SIGNATURE_ALGORITHM";
 /** @var string Environment key defining the canonical issuer ("iss") for JWTs issued and validated by this service */
 const JWTIssuerEnvironmentKey = "JWT_ISSUER";
@@ -46,3 +46,5 @@ const JWTComponentDelimiter = ".";
 const JWTComponentCount = 3;
 /** @var int Default validity duration (in seconds) used when no explicit value is provided */
 const JWTValidityDefaultTimeInterval = 1800;
+/** @var int OpenSSL digest argument that signs the message itself, the only form ML-DSA accepts */
+const JWTOpenSSLDigestlessAlgorithm = 0;

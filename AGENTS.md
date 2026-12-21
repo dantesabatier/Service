@@ -104,7 +104,7 @@ Auto-selected from environment:
 - **Session fallback** — default for stateful/browser apps.
 
 Authentication strategies: `BasicAuthentication`, `BearerAuthentication`, `DigestAuthentication`.
-JWT codecs: `JSONWebTokenHS256EncoderStrategy`, `JSONWebTokenRS256DecoderStrategy` (and variants).
+JWT codecs: `JSONWebTokenHS256EncoderStrategy`, `JSONWebTokenRS256DecoderStrategy`, `JSONWebTokenMLDSA65EncoderStrategy` (and variants).
 
 Default evaluator chain (AND short-circuit):
 `SessionAuthenticationEvaluator` → `AuthenticationEvaluator` → `JSONWebTokenScopeEvaluator(access)` → `JSONWebTokenAccessTimeEvaluator` → `JSONWebTokenEnabledEvaluator` → `JSONWebTokenVersionEvaluator` → `JSONWebTokenAudienceEvaluator` → `AuthorizationEvaluator`

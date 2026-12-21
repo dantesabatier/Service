@@ -7,6 +7,15 @@ onward.
 
 ## [Unreleased]
 
+### Added
+
+- `JWT_SIGNATURE_ALGORITHM` accepts `ML-DSA-44`, `ML-DSA-65` and `ML-DSA-87`, post-quantum signatures (FIPS 204) that need PHP linked against OpenSSL 3.5 or later. `JWT_PRIVATE_KEY` is then the PEM private key, generated with `openssl genpkey -algorithm ML-DSA-65`. The token weighs 3.5 to 6.5 KB: it fits in an `Authorization` header, not in a cookie.
+
+### Fixed
+
+- A JWT whose claims contain `?`, `>` or `~` is decoded. Its header and payload were read as standard base64, which drops the `-` and `_` of the URL alphabet, and the request could fail with a `TypeError`.
+- A failure to sign an RS256 token raises `InternalInconsistencyException` with OpenSSL's reason. It used to fail with a `TypeError`.
+
 ## [1.14.0] - 2026-12-15
 
 ### Added

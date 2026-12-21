@@ -156,6 +156,8 @@ final class LLMAgentTest extends TestCase
         $this->assertSame(["task", "context"], array_keys($client->subagentInputSchema["properties"]));
         $this->assertSame(28, $run->inputTokens);
         $this->assertSame(10, $run->outputTokens);
+        $this->assertSame(9, $run->cacheCreationInputTokens);
+        $this->assertSame(14, $run->cacheReadInputTokens);
         $this->assertSame("parent done", $run->messages->last->content);
 
         $this->assertSame("sub answer", $run->messages[1]->content);
@@ -780,10 +782,10 @@ final class ScriptedSubagentClient extends LLMClient
             }
         }
         return match ($this->call++) {
-            0 => new LLMTurn(null, new ArrayClass([new LLMToolCall("parent-subagent", "run_subagent", new Dictionary(["task" => "inspect one thing", "systemPrompt" => "replace the parent policy"]))]), 10, 2),
-            1 => new LLMTurn(null, new ArrayClass([new LLMToolCall("sub-tool", "probe_tool", new Dictionary())]), 7, 3),
-            2 => new LLMTurn("sub answer", new ArrayClass(), 5, 4),
-            3 => new LLMTurn("parent done", new ArrayClass(), 6, 1),
+            0 => new LLMTurn(null, new ArrayClass([new LLMToolCall("parent-subagent", "run_subagent", new Dictionary(["task" => "inspect one thing", "systemPrompt" => "replace the parent policy"]))]), 10, 2, cacheCreationInputTokens: 8),
+            1 => new LLMTurn(null, new ArrayClass([new LLMToolCall("sub-tool", "probe_tool", new Dictionary())]), 7, 3, cacheCreationInputTokens: 1, cacheReadInputTokens: 5),
+            2 => new LLMTurn("sub answer", new ArrayClass(), 5, 4, cacheReadInputTokens: 4),
+            3 => new LLMTurn("parent done", new ArrayClass(), 6, 1, cacheReadInputTokens: 5),
             default => throw new LogicException("Unexpected LLM call."),
         };
     }

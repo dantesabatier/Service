@@ -46,8 +46,10 @@ final class LLMRun
      * @param LLMRunStopReason $stopReason Why the loop stopped. Defaults to `done`, leaving `$isComplete` to the messages alone.
      * @param bool|null $isRetryable Whether running the same thing again is worth attempting, or `null` when the question does not apply — a run the model concluded has nothing to retry. A caller can tell that from a definite `false`, which says the ending will repeat itself.
      * @param string|null $failureReason What the failing provider reported, in its own words, when the run stopped on `providerFailure` or `toolProviderFailure`; `null` for every other ending.
+     * @param int<0, max> $cacheCreationInputTokens The part of `$inputTokens` the provider wrote to its prompt cache.
+     * @param int<0, max> $cacheReadInputTokens The part of `$inputTokens` the provider read from its prompt cache.
      */
-    public function __construct(public readonly ArrayClass $messages, public readonly int $inputTokens = 0, public readonly int $outputTokens = 0, public readonly LLMRunStopReason $stopReason = LLMRunStopReason::done, public readonly ?bool $isRetryable = null, public readonly ?string $failureReason = null)
+    public function __construct(public readonly ArrayClass $messages, public readonly int $inputTokens = 0, public readonly int $outputTokens = 0, public readonly LLMRunStopReason $stopReason = LLMRunStopReason::done, public readonly ?bool $isRetryable = null, public readonly ?string $failureReason = null, public readonly int $cacheCreationInputTokens = 0, public readonly int $cacheReadInputTokens = 0)
     {
         $last = $this->messages->last;
         $this->isComplete = $this->stopReason === LLMRunStopReason::done && $last !== null && $last->role === LLMMessageRole::assistant && $last->toolCalls?->isEmpty !== false;

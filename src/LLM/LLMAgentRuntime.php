@@ -46,6 +46,10 @@ final class LLMAgentRuntime implements LLMAgentSession
     private int $inputTokens = 0;
     /** @var int<0, max> */
     private int $outputTokens = 0;
+    /** @var int<0, max> */
+    private int $cacheCreationInputTokens = 0;
+    /** @var int<0, max> */
+    private int $cacheReadInputTokens = 0;
     private bool $wasExecuted = false;
     private ?LLMAgentLoopOutcome $terminalOutcome = null;
     private ?string $failureReason = null;
@@ -128,7 +132,7 @@ final class LLMAgentRuntime implements LLMAgentSession
             $this->emitFinished($run, $startedAt);
             return $run;
         } catch (Throwable $exception) {
-            $this->emit(new LLMRunFailedEvent($this->runContext, $this->environment->clock->timestamp, $exception::class, $exception->getMessage(), $this->inputTokens, $this->outputTokens, $this->environment->clock->monotonicTime - $startedAt), false);
+            $this->emit(new LLMRunFailedEvent($this->runContext, $this->environment->clock->timestamp, $exception::class, $exception->getMessage(), $this->inputTokens, $this->outputTokens, $this->environment->clock->monotonicTime - $startedAt, $this->cacheCreationInputTokens, $this->cacheReadInputTokens), false);
             throw $exception;
         }
     }
@@ -177,7 +181,7 @@ final class LLMAgentRuntime implements LLMAgentSession
             $this->emit(new LLMModelTurnFailedEvent($this->runContext, $this->environment->clock->timestamp, $iteration, $exception::class, $exception->getMessage(), $this->environment->clock->monotonicTime - $turnStartedAt));
             throw $exception;
         }
-        $this->recordTokens($turn->inputTokens, $turn->outputTokens);
+        $this->recordTokens($turn);
         $this->append(new LLMMessage(LLMMessageRole::assistant, $turn->text, $turn->toolCalls, outputTokens: $turn->outputTokens, thinkingBlocks: $turn->thinkingBlocks, reasoningContent: $turn->reasoningContent));
         foreach ($turn->toolCalls as $toolCall) {
             if ($this->pendingToolCalls[$toolCall->id] !== null) {
@@ -187,7 +191,7 @@ final class LLMAgentRuntime implements LLMAgentSession
             }
             $this->pendingToolCalls[$toolCall->id] = $toolCall;
         }
-        $this->emit(new LLMModelTurnFinishedEvent($this->runContext, $this->environment->clock->timestamp, $iteration, $turn->inputTokens, $turn->outputTokens, $turn->stopReason, $turn->toolCalls->count, $this->environment->clock->monotonicTime - $turnStartedAt));
+        $this->emit(new LLMModelTurnFinishedEvent($this->runContext, $this->environment->clock->timestamp, $iteration, $turn->inputTokens, $turn->outputTokens, $turn->stopReason, $turn->toolCalls->count, $this->environment->clock->monotonicTime - $turnStartedAt, $turn->cacheCreationInputTokens, $turn->cacheReadInputTokens));
         if (($stopReason = $this->executionState->tokenStopReason($this->environment->executionPolicy, false)) !== null) {
             $this->interrupt($stopReason, true);
         }
@@ -432,24 +436,22 @@ final class LLMAgentRuntime implements LLMAgentSession
         }
     }
 
-    /**
-     * @param int<0, max> $inputTokens
-     * @param int<0, max> $outputTokens
-     */
-    private function recordTokens(int $inputTokens, int $outputTokens): void
+    private function recordTokens(LLMTurn $turn): void
     {
-        $this->executionState->recordTokens($inputTokens, $outputTokens);
+        $this->executionState->recordTokens($turn->inputTokens, $turn->outputTokens);
         $runtime = $this;
         while ($runtime !== null) {
-            $runtime->inputTokens += $inputTokens;
-            $runtime->outputTokens += $outputTokens;
+            $runtime->inputTokens += $turn->inputTokens;
+            $runtime->outputTokens += $turn->outputTokens;
+            $runtime->cacheCreationInputTokens += $turn->cacheCreationInputTokens;
+            $runtime->cacheReadInputTokens += $turn->cacheReadInputTokens;
             $runtime = $runtime->parent;
         }
     }
 
     private function runForOutcome(LLMAgentLoopOutcome $outcome): LLMRun
     {
-        $run = new LLMRun(clone $this->generatedMessages, $this->inputTokens, $this->outputTokens, $outcome->stopReason, $outcome->isRetryable, $this->failureReason);
+        $run = new LLMRun(clone $this->generatedMessages, $this->inputTokens, $this->outputTokens, $outcome->stopReason, $outcome->isRetryable, $this->failureReason, $this->cacheCreationInputTokens, $this->cacheReadInputTokens);
         if ($outcome->stopReason === LLMRunStopReason::done && !$run->isComplete) {
             throw new LogicException("An agent loop cannot complete without a conclusive assistant turn recorded by its session.");
         }
@@ -459,7 +461,7 @@ final class LLMAgentRuntime implements LLMAgentSession
     /** @throws Throwable */
     private function emitFinished(LLMRun $run, float $startedAt): void
     {
-        $this->emit(new LLMRunFinishedEvent($this->runContext, $this->environment->clock->timestamp, $run->stopReason, $run->isComplete, $run->isRetryable, $run->messages->count, $run->inputTokens, $run->outputTokens, $this->environment->clock->monotonicTime - $startedAt));
+        $this->emit(new LLMRunFinishedEvent($this->runContext, $this->environment->clock->timestamp, $run->stopReason, $run->isComplete, $run->isRetryable, $run->messages->count, $run->inputTokens, $run->outputTokens, $this->environment->clock->monotonicTime - $startedAt, $run->cacheCreationInputTokens, $run->cacheReadInputTokens));
     }
 
     /** @throws Throwable */

@@ -176,13 +176,17 @@ final class AnthropicClient extends LLMClient
         }
         /** @var Dictionary<mixed> $usage */
         $usage = $body["usage"] ?? new Dictionary();
+        /** @var int<0, max> $cacheCreationInputTokens */
+        $cacheCreationInputTokens = (int)$usage["cache_creation_input_tokens"];
+        /** @var int<0, max> $cacheReadInputTokens */
+        $cacheReadInputTokens = (int)$usage["cache_read_input_tokens"];
         // Anthropic excludes cache writes and reads from input_tokens; they still consume the run's token budget.
         /** @var int<0, max> $inputTokens */
-        $inputTokens = (int)$usage["input_tokens"] + (int)$usage["cache_creation_input_tokens"] + (int)$usage["cache_read_input_tokens"];
+        $inputTokens = (int)$usage["input_tokens"] + $cacheCreationInputTokens + $cacheReadInputTokens;
         /** @var int<0, max> $outputTokens */
         $outputTokens = (int)($usage["output_tokens"] ?? 0);
         $finishReason = is_string($body["stop_reason"]) ? $body["stop_reason"] : null;
-        return new LLMTurn($text, $toolCalls, $inputTokens, $outputTokens, $thinkingBlocks->isEmpty ? null : $thinkingBlocks, stopReason: $this->stopReason($finishReason, $text, $toolCalls));
+        return new LLMTurn($text, $toolCalls, $inputTokens, $outputTokens, $thinkingBlocks->isEmpty ? null : $thinkingBlocks, stopReason: $this->stopReason($finishReason, $text, $toolCalls), cacheCreationInputTokens: $cacheCreationInputTokens, cacheReadInputTokens: $cacheReadInputTokens);
     }
 
     /**

@@ -25,13 +25,14 @@ final class LLMConversationTitlerTest extends TestCase
     #[Test]
     public function sendsTheExchangeAsOneUserMessageWithoutTools(): void
     {
-        $client = new LLMConversationTitlerClient(new LLMTurn("Órdenes pendientes", new ArrayClass(), 40, 4));
+        $client = new LLMConversationTitlerClient(new LLMTurn("Órdenes pendientes", new ArrayClass(), 40, 4, cacheCreationInputTokens: 30, cacheReadInputTokens: 5));
 
         $turn = new LLMConversationTitler($client)->title("¿Cuántas órdenes hay pendientes?", "Hay 12 órdenes pendientes.");
 
         $this->assertSame("Órdenes pendientes", $turn->text);
         $this->assertSame(40, $turn->inputTokens);
         $this->assertSame(4, $turn->outputTokens);
+        $this->assertSame([30, 5], [$turn->cacheCreationInputTokens, $turn->cacheReadInputTokens]);
         $this->assertSame(1, $client->messages?->count);
         $this->assertSame(LLMMessageRole::user, $client->messages?->first?->role);
         $this->assertSame("User: ¿Cuántas órdenes hay pendientes?\n\nAssistant: Hay 12 órdenes pendientes.", $client->messages?->first?->content);

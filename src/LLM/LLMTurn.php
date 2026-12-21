@@ -21,8 +21,10 @@ final readonly class LLMTurn
      * @param ArrayClass<Dictionary<string>>|null $thinkingBlocks Raw Anthropic thinking blocks that must be echoed back on the next turn.
      * @param string|null $reasoningContent OpenAI-compatible reasoning string that must be echoed back on the next turn.
      * @param LLMTurnStopReason|null $stopReason Why the provider ended the turn. Tool calls always imply `toolUse`; a turn without calls defaults to `completed` for custom clients that do not expose a provider reason.
+     * @param int<0, max> $cacheCreationInputTokens The part of `$inputTokens` the provider wrote to its prompt cache.
+     * @param int<0, max> $cacheReadInputTokens The part of `$inputTokens` the provider read from its prompt cache.
      */
-    public function __construct(public ?string $text, public ArrayClass $toolCalls, public int $inputTokens = 0, public int $outputTokens = 0, public ?ArrayClass $thinkingBlocks = null, public ?string $reasoningContent = null, ?LLMTurnStopReason $stopReason = null)
+    public function __construct(public ?string $text, public ArrayClass $toolCalls, public int $inputTokens = 0, public int $outputTokens = 0, public ?ArrayClass $thinkingBlocks = null, public ?string $reasoningContent = null, ?LLMTurnStopReason $stopReason = null, public int $cacheCreationInputTokens = 0, public int $cacheReadInputTokens = 0)
     {
         $this->stopReason = $this->toolCalls->isEmpty ? ($stopReason ?? LLMTurnStopReason::completed) : LLMTurnStopReason::toolUse;
         $this->isDone = $this->stopReason === LLMTurnStopReason::completed;

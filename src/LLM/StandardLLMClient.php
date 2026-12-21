@@ -191,13 +191,16 @@ final class StandardLLMClient extends LLMClient
             }
             break;
         }
-        /** @var Dictionary<int<0, max>> $usage */
+        /** @var Dictionary<mixed> $usage */
         $usage = $body["usage"] ?? new Dictionary();
+        $promptTokensDetails = $usage["prompt_tokens_details"];
+        /** @var int<0, max> $cacheReadInputTokens */
+        $cacheReadInputTokens = $promptTokensDetails instanceof Dictionary ? (int)$promptTokensDetails["cached_tokens"] : 0;
         /** @var int<0, max> $inputTokens */
         $inputTokens = (int)($usage["prompt_tokens"] ?? $usage["input_tokens"] ?? 0);
         /** @var int<0, max> $outputTokens */
         $outputTokens = (int)($usage["completion_tokens"] ?? $usage["output_tokens"] ?? 0);
-        return new LLMTurn($text, $toolCalls, $inputTokens, $outputTokens, reasoningContent: $reasoningContent, stopReason: $this->stopReason($finishReason, $refusal, $text, $toolCalls));
+        return new LLMTurn($text, $toolCalls, $inputTokens, $outputTokens, reasoningContent: $reasoningContent, stopReason: $this->stopReason($finishReason, $refusal, $text, $toolCalls), cacheReadInputTokens: $cacheReadInputTokens);
     }
 
     /** @param ArrayClass<LLMToolCall> $toolCalls */

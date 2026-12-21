@@ -7,6 +7,10 @@ onward.
 
 ## [Unreleased]
 
+### Added
+
+- `LLMTurn`, `LLMRun`, `LLMModelTurnFinishedEvent`, `LLMRunFinishedEvent` and `LLMRunFailedEvent` report `cacheCreationInputTokens` and `cacheReadInputTokens`: the part of `inputTokens` the provider wrote to and read from its prompt cache, summed across the run and its subagents. `inputTokens` is still the total. `AnthropicClient` reads both from the response; `StandardLLMClient` reads `prompt_tokens_details.cached_tokens` as cache reads.
+
 ## [1.14.2] - 2026-12-21
 
 ### Added

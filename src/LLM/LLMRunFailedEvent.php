@@ -15,8 +15,10 @@ final readonly class LLMRunFailedEvent implements LLMRunEvent
      * @param int $inputTokens Provider-reported input tokens accumulated before failure.
      * @param int $outputTokens Provider-reported output tokens accumulated before failure.
      * @param float $duration Seconds elapsed before failure.
+     * @param int $cacheCreationInputTokens The part of `$inputTokens` the provider wrote to its prompt cache.
+     * @param int $cacheReadInputTokens The part of `$inputTokens` the provider read from its prompt cache.
      */
-    public function __construct(public LLMRunContext $context, public float $timestamp, public string $errorType, public string $errorMessage, public int $inputTokens, public int $outputTokens, public float $duration)
+    public function __construct(public LLMRunContext $context, public float $timestamp, public string $errorType, public string $errorMessage, public int $inputTokens, public int $outputTokens, public float $duration, public int $cacheCreationInputTokens = 0, public int $cacheReadInputTokens = 0)
     {
     }
 }

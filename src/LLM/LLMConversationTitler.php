@@ -35,7 +35,7 @@ final readonly class LLMConversationTitler
             return new LLMTurn($this->truncated($question), new ArrayClass());
         }
         $title = $this->cleaned($turn->text ?? "");
-        return new LLMTurn($title === "" ? $this->truncated($question) : $title, new ArrayClass(), $turn->inputTokens, $turn->outputTokens);
+        return new LLMTurn($title === "" ? $this->truncated($question) : $title, new ArrayClass(), $turn->inputTokens, $turn->outputTokens, cacheCreationInputTokens: $turn->cacheCreationInputTokens, cacheReadInputTokens: $turn->cacheReadInputTokens);
     }
 
     /** The first non-empty line, without the quotes, emphasis or heading marks a model may wrap a short answer in, nor a final period. A pattern and not `trim()`, whose character list is bytes and would strip the lead byte of an accented letter or of `¿`. */

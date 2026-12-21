@@ -178,6 +178,22 @@ final class AnthropicPromptCachingTest extends TestCase
         $this->assertSame("done", $turn->text);
     }
 
+    /**
+     * @param array<string, mixed> $usage
+     * @param list<int> $expectedCacheTokens
+     * @throws ReflectionException
+     */
+    #[Test]
+    #[TestWith([["input_tokens" => 9, "output_tokens" => 3], [0, 0]])]
+    #[TestWith([["input_tokens" => 9, "cache_creation_input_tokens" => 1000, "output_tokens" => 3], [1000, 0]])]
+    #[TestWith([["input_tokens" => 9, "cache_creation_input_tokens" => 1000, "cache_read_input_tokens" => 2000, "output_tokens" => 3], [1000, 2000]])]
+    public function cacheWritesAndReadsAreReportedApart(array $usage, array $expectedCacheTokens): void
+    {
+        $turn = $this->parseUsage($usage);
+
+        $this->assertSame($expectedCacheTokens, [$turn->cacheCreationInputTokens, $turn->cacheReadInputTokens]);
+    }
+
     #[Test]
     public function absentTokenCountersStillDefaultToZero(): void
     {
@@ -185,6 +201,8 @@ final class AnthropicPromptCachingTest extends TestCase
 
         $this->assertSame(0, $turn->inputTokens);
         $this->assertSame(0, $turn->outputTokens);
+        $this->assertSame(0, $turn->cacheCreationInputTokens);
+        $this->assertSame(0, $turn->cacheReadInputTokens);
     }
 
     #[Test]
@@ -259,6 +277,9 @@ final class AnthropicPromptCachingTest extends TestCase
         $this->assertInstanceOf(LLMRunFinishedEvent::class, $runFinished);
         $this->assertSame(1000, $modelFinished->inputTokens);
         $this->assertSame(1000, $runFinished->inputTokens);
+        $this->assertSame([90, 900], [$run->cacheCreationInputTokens, $run->cacheReadInputTokens]);
+        $this->assertSame([90, 900], [$modelFinished->cacheCreationInputTokens, $modelFinished->cacheReadInputTokens]);
+        $this->assertSame([90, 900], [$runFinished->cacheCreationInputTokens, $runFinished->cacheReadInputTokens]);
     }
 
     /** @return ArrayClass<ToolDescriptor> */

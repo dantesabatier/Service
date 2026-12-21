@@ -37,6 +37,17 @@ final class LLMClientParseTest extends TestCase
 
     /** @throws ReflectionException */
     #[Test]
+    public function chatCompletionsCachedTokensAreReportedAsCacheReads(): void
+    {
+        $turn = $this->parse(new StandardLLMClient(), "{\"choices\":[{\"message\":{\"content\":\"hi\"}}],\"usage\":{\"prompt_tokens\":137,\"completion_tokens\":42,\"prompt_tokens_details\":{\"cached_tokens\":100}}}");
+
+        $this->assertSame(137, $turn->inputTokens);
+        $this->assertSame(100, $turn->cacheReadInputTokens);
+        $this->assertSame(0, $turn->cacheCreationInputTokens);
+    }
+
+    /** @throws ReflectionException */
+    #[Test]
     public function responsesApiUsageIsStillCounted(): void
     {
         $turn = $this->parse(new StandardLLMClient(), "{\"choices\":[{\"message\":{\"content\":\"hi\"}}],\"usage\":{\"input_tokens\":11,\"output_tokens\":5}}");

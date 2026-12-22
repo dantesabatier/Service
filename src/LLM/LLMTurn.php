@@ -20,13 +20,17 @@ final readonly class LLMTurn
      * @param int<0, max> $outputTokens
      * @param ArrayClass<Dictionary<string>>|null $thinkingBlocks Raw Anthropic thinking blocks that must be echoed back on the next turn.
      * @param string|null $reasoningContent OpenAI-compatible reasoning string that must be echoed back on the next turn.
-     * @param LLMTurnStopReason|null $stopReason Why the provider ended the turn. Tool calls always imply `toolUse`; a turn without calls defaults to `completed` for custom clients that do not expose a provider reason.
+     * @param LLMTurnStopReason|null $stopReason Why the provider ended the turn. Tool calls imply `toolUse` unless the provider cut the turn short: under `outputLimit` or `refusal` their arguments may be incomplete, so they are kept for the record but must not run. A turn without calls defaults to `completed` for custom clients that do not expose a provider reason.
      * @param int<0, max> $cacheCreationInputTokens The part of `$inputTokens` the provider wrote to its prompt cache.
      * @param int<0, max> $cacheReadInputTokens The part of `$inputTokens` the provider read from its prompt cache.
      */
     public function __construct(public ?string $text, public ArrayClass $toolCalls, public int $inputTokens = 0, public int $outputTokens = 0, public ?ArrayClass $thinkingBlocks = null, public ?string $reasoningContent = null, ?LLMTurnStopReason $stopReason = null, public int $cacheCreationInputTokens = 0, public int $cacheReadInputTokens = 0)
     {
-        $this->stopReason = $this->toolCalls->isEmpty ? ($stopReason ?? LLMTurnStopReason::completed) : LLMTurnStopReason::toolUse;
+        $this->stopReason = match (true) {
+            $stopReason === LLMTurnStopReason::outputLimit, $stopReason === LLMTurnStopReason::refusal => $stopReason,
+            $this->toolCalls->isEmpty => $stopReason ?? LLMTurnStopReason::completed,
+            default => LLMTurnStopReason::toolUse
+        };
         $this->isDone = $this->stopReason === LLMTurnStopReason::completed;
     }
 }

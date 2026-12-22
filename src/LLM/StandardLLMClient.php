@@ -22,6 +22,8 @@ use function Sabatier\Foundation\fatal_error;
  * to satisfy OpenAI's requirement that array-typed properties declare an `items` field.
  * Auth is passed via the `Authorization: Bearer` header.
  *
+ * Images are sent as `image_url` content parts holding a base64 data URI, ahead of the message's text.
+ *
  * A tool call's `extra_content` is kept on the call and sent back with it. Gemini puts the thought signature of each call there and rejects a following request whose calls arrive without it.
  *
  * Token usage is read under both spellings the OpenAI-compatible surface uses: Chat Completions reports `prompt_tokens`/`completion_tokens`, the Responses API `input_tokens`/`output_tokens`. The Chat Completions pair is preferred, matching the request format this client builds.
@@ -106,7 +108,7 @@ final class StandardLLMClient extends LLMClient
             } else {
                 $entry = [
                     "role" => $message->role,
-                    "content" => $message->content ?? "",
+                    "content" => $this->messageContent($message),
                 ];
                 if ($message->reasoningContent !== null && $message->role === LLMMessageRole::assistant) {
                     $entry["reasoning_content"] = $message->reasoningContent;
@@ -115,6 +117,25 @@ final class StandardLLMClient extends LLMClient
             $result[] = $entry;
         }
         return $result;
+    }
+
+    /**
+     * A message without images keeps its content as a plain string, which every compatible server accepts, including those that do not implement content parts.
+     *
+     * @return string|list<array<string, mixed>>
+     */
+    private function messageContent(LLMMessage $message): string|array
+    {
+        $text = $message->content ?? "";
+        if ($message->images === null || $message->images->isEmpty) {
+            return $text;
+        }
+        /** @var list<array<string, mixed>> $content */
+        $content = $message->images->map(fn(Dictionary $image): array => ["type" => "image_url", "image_url" => ["url" => "data:{$image["mimeType"]};base64,{$image["data"]}"]])->array;
+        if ($text !== "") {
+            $content[] = ["type" => "text", "text" => $text];
+        }
+        return $content;
     }
 
     /**
@@ -183,11 +204,12 @@ final class StandardLLMClient extends LLMClient
             /** @var ArrayClass<Dictionary<mixed>> $calls */
             $calls = $message["tool_calls"] ?? new ArrayClass();
             foreach ($calls as $tc) {
-                /** @var Dictionary<mixed> $fn */
-                $fn = $tc["function"] ?? new Dictionary();
-                $call = $this->toolCallParser->parseEncoded($tc["id"], $fn["name"], $fn["arguments"]);
-                $extraContent = $tc["extra_content"];
-                $toolCalls->append($extraContent instanceof Dictionary ? new LLMToolCall($call->id, $call->name, $call->arguments, $extraContent) : $call);
+                try {
+                    $toolCalls->append($this->toolCall($tc));
+                } catch (LLMProviderException $exception) {
+                    // The output limit cuts the arguments of the call being written, which is the limit's doing and not a malformed response.
+                    $this->isOutputLimit($finishReason) ?: throw $exception;
+                }
             }
             break;
         }
@@ -203,19 +225,45 @@ final class StandardLLMClient extends LLMClient
         return new LLMTurn($text, $toolCalls, $inputTokens, $outputTokens, reasoningContent: $reasoningContent, stopReason: $this->stopReason($finishReason, $refusal, $text, $toolCalls), cacheReadInputTokens: $cacheReadInputTokens);
     }
 
+    /**
+     * @param Dictionary<mixed> $envelope
+     * @throws LLMProviderException
+     */
+    private function toolCall(Dictionary $envelope): LLMToolCall
+    {
+        /** @var Dictionary<mixed> $function */
+        $function = $envelope["function"] ?? new Dictionary();
+        $call = $this->toolCallParser->parseEncoded($envelope["id"], $function["name"], $function["arguments"]);
+        $extraContent = $envelope["extra_content"];
+        return $extraContent instanceof Dictionary ? new LLMToolCall($call->id, $call->name, $call->arguments, $extraContent) : $call;
+    }
+
+    private function isOutputLimit(?string $finishReason): bool
+    {
+        return match ($finishReason) {
+            "length", "max_tokens" => true,
+            default => false
+        };
+    }
+
     /** @param ArrayClass<LLMToolCall> $toolCalls */
     private function stopReason(?string $finishReason, mixed $refusal, ?string $text, ArrayClass $toolCalls): LLMTurnStopReason
     {
-        if (!$toolCalls->isEmpty) {
-            return LLMTurnStopReason::toolUse;
-        }
-        if ((is_string($refusal) && trim($refusal) !== "") || in_array($finishReason, ["content_filter", "refusal"], true)) {
+        if ($refusal) {
             return LLMTurnStopReason::refusal;
         }
-        if (in_array($finishReason, ["length", "max_tokens"], true)) {
-            return LLMTurnStopReason::outputLimit;
+        $interruption = match ($finishReason) {
+            "content_filter", "refusal" => LLMTurnStopReason::refusal,
+            default => $this->isOutputLimit($finishReason) ? LLMTurnStopReason::outputLimit : null
+        };
+        if ($interruption !== null || !$toolCalls->isEmpty) {
+            return $interruption ?? LLMTurnStopReason::toolUse;
         }
-        if ($text !== null && ($finishReason === null || in_array($finishReason, ["stop", "end_turn", "stop_sequence"], true))) {
+        $isFinished = match ($finishReason) {
+            null, "stop", "end_turn", "stop_sequence" => true,
+            default => false
+        };
+        if ($text !== null && $isFinished) {
             return LLMTurnStopReason::completed;
         }
         if ($finishReason !== null) {

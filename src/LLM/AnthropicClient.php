@@ -20,6 +20,8 @@ use function Sabatier\Foundation\fatal_error;
  * sent as base64-encoded `image` blocks. The system prompt is a top-level body field rather
  * than a message. API version and auth are passed via `anthropic-version` and `x-api-key` headers.
  *
+ * An assistant message that says nothing — the turn spent its output limit thinking, or was refused — is left out of the request: the API rejects an empty one anywhere but at the end, and a stored history carrying it could never be continued.
+ *
  * A response may carry several `text` blocks — interleaved with `thinking` or `tool_use` ones — and all of them are the model's answer, so they are concatenated rather than overwritten. The turn's text stays `null` when no `text` block arrives at all, which is different from an empty one.
  */
 final class AnthropicClient extends LLMClient
@@ -122,7 +124,7 @@ final class AnthropicClient extends LLMClient
                     $content[] = ["type" => "text", "text" => $message->content];
                 }
                 $result[] = ["role" => "assistant", "content" => $content];
-            } else {
+            } elseif ($message->role !== LLMMessageRole::assistant || trim($message->content ?? "") !== "") {
                 $result[] = ["role" => $message->role, "content" => $message->content ?? ""];
             }
         }
@@ -197,15 +199,18 @@ final class AnthropicClient extends LLMClient
      */
     private function stopReason(?string $finishReason, ?string $text, ArrayClass $toolCalls): LLMTurnStopReason
     {
-        if (!$toolCalls->isEmpty) {
-            return LLMTurnStopReason::toolUse;
+        $interruption = match ($finishReason) {
+            "max_tokens", "model_context_window_exceeded", "pause_turn" => LLMTurnStopReason::outputLimit,
+            "refusal" => LLMTurnStopReason::refusal,
+            default => null
+        };
+        if ($interruption !== null || !$toolCalls->isEmpty) {
+            return $interruption ?? LLMTurnStopReason::toolUse;
         }
         return match ($finishReason) {
-            "max_tokens", "pause_turn" => LLMTurnStopReason::outputLimit,
-            "refusal" => LLMTurnStopReason::refusal,
             "end_turn", "stop_sequence" => $text !== null ? LLMTurnStopReason::completed : throw new LLMProviderException("The LLM provider ended the turn without a message.", true),
             null => $text !== null ? LLMTurnStopReason::completed : throw new LLMProviderException("The LLM provider returned a successful response without content.", true),
-            default => throw new LLMProviderException("The LLM provider returned an unsupported stop reason: $finishReason"),
+            default => throw new LLMProviderException("The LLM provider returned an unsupported stop reason: $finishReason")
         };
     }
 }

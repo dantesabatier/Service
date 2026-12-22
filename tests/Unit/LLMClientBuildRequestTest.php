@@ -159,6 +159,42 @@ final class LLMClientBuildRequestTest extends TestCase
         $this->assertObjectNotHasProperty("extra_content", $standard->messages[0]->tool_calls[1]);
     }
 
+    /** @throws ReflectionException */
+    #[Test]
+    public function everyClientSendsTheImagesOfAMessage(): void
+    {
+        $images = new ArrayClass([new Dictionary(["mimeType" => "image/png", "data" => "QUJD"])]);
+        $messages = new ArrayClass([new LLMMessage(LLMMessageRole::user, "look", images: $images)]);
+
+        $anthropic = $this->buildRequestBody(new AnthropicClient(endpoint: new URL("https://example.test/v1/messages")), $messages);
+        $standard = $this->buildRequestBody(new StandardLLMClient(endpoint: new URL("https://example.test/v1/chat/completions")), $messages);
+        $ollama = $this->buildRequestBody(new OllamaClient(endpoint: new URL("http://localhost:11434/api/chat")), $messages);
+
+        $this->assertSame("QUJD", $anthropic["messages"][0]["content"][0]["source"]["data"]);
+        $this->assertSame([["type" => "image_url", "image_url" => ["url" => "data:image/png;base64,QUJD"]], ["type" => "text", "text" => "look"]], $standard["messages"][0]["content"]);
+        $this->assertSame(["QUJD"], $ollama["messages"][0]["images"]);
+    }
+
+    /**
+     * Anthropic rejects the whole request when an assistant message before the last one has no content, which is what a turn that spent its output limit thinking leaves in a stored history.
+     *
+     * @throws ReflectionException
+     */
+    #[Test]
+    public function anthropicLeavesOutAnAssistantMessageThatSaysNothing(): void
+    {
+        $messages = new ArrayClass([
+            new LLMMessage(LLMMessageRole::user, "first"),
+            new LLMMessage(LLMMessageRole::assistant, null, new ArrayClass()),
+            new LLMMessage(LLMMessageRole::assistant, " \n"),
+            new LLMMessage(LLMMessageRole::user, "second"),
+        ]);
+
+        $body = $this->buildRequestBody(new AnthropicClient(endpoint: new URL("https://example.test/v1/messages")), $messages);
+
+        $this->assertSame([["role" => "user", "content" => "first"], ["role" => "user", "content" => "second"]], $body["messages"]);
+    }
+
     /**
      * The transport times out at the lesser of the request's interval and the session's, so a request left at `URLRequest`'s 60-second default cut every model off there, whatever the client was configured to wait.
      *

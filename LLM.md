@@ -226,7 +226,7 @@ Treat `isComplete` as the success check and `stopReason` as the recovery instruc
 | `deadline`                                            | Retry only if the caller can grant a larger execution window.                                |
 | `providerFailure`                                     | Report `failureReason`; inspect `isRetryable`; do not retry invalid credentials or requests. |
 | `toolProviderFailure`                                 | Report `failureReason`; restore the remote tool service; inspect `isRetryable`.              |
-| `outputLimit` or `refusal`                            | Do not present the partial response as completion.                                           |
+| `outputLimit` or `refusal`                            | Do not present the partial response as completion. Its tool calls were not executed.         |
 | `toolCallLimit`, `subagentCallLimit` or a token limit | Ask for a narrower task or grant an explicit larger budget.                                  |
 | `writeApprovalRequired`                               | Obtain user approval for that concrete call, then start a new run with a matching policy.    |
 | `contextLimit`                                        | Increase the context limit or use compaction/retrieval.                                      |

@@ -10,9 +10,11 @@ use ReflectionException;
 use ReflectionMethod;
 use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\Dictionary;
+use Sabatier\Foundation\Set;
 use Sabatier\Service\LLM\LLMProviderException;
 use Sabatier\Service\LLM\AnthropicClient;
 use Sabatier\Service\LLM\LLMClient;
+use Sabatier\Service\LLM\LLMToolCall;
 use Sabatier\Service\LLM\LLMTurn;
 use Sabatier\Service\LLM\LLMTurnStopReason;
 use Sabatier\Service\LLM\OllamaClient;
@@ -216,6 +218,48 @@ final class LLMClientParseTest extends TestCase
         $this->assertSame(LLMTurnStopReason::refusal, $refused->stopReason);
     }
 
+    /**
+     * Anthropic closes the JSON of a call cut off by the limit, so its input parses as a valid object that lacks what the model had not written yet.
+     *
+     * @throws ReflectionException
+     */
+    #[Test]
+    public function aToolCallInATurnTheProviderCutShortIsNotAToolUse(): void
+    {
+        $call = "{\"type\":\"tool_use\",\"id\":\"tu_1\",\"name\":\"probe_tool\",\"input\":{\"n\":1}}";
+        $standardCall = "{\"tool_calls\":[{\"id\":\"call_1\",\"function\":{\"name\":\"probe_tool\",\"arguments\":\"{}\"}}]}";
+        $anthropicLimited = $this->parse(new AnthropicClient(), "{\"stop_reason\":\"max_tokens\",\"content\":[$call]}");
+        $anthropicOverflowed = $this->parse(new AnthropicClient(), "{\"stop_reason\":\"model_context_window_exceeded\",\"content\":[$call]}");
+        $anthropicRefused = $this->parse(new AnthropicClient(), "{\"stop_reason\":\"refusal\",\"content\":[$call]}");
+        $anthropicUse = $this->parse(new AnthropicClient(), "{\"stop_reason\":\"tool_use\",\"content\":[$call]}");
+        $standardLimited = $this->parse(new StandardLLMClient(), "{\"choices\":[{\"finish_reason\":\"length\",\"message\":$standardCall}]}");
+        $standardFiltered = $this->parse(new StandardLLMClient(), "{\"choices\":[{\"finish_reason\":\"content_filter\",\"message\":$standardCall}]}");
+        $standardUse = $this->parse(new StandardLLMClient(), "{\"choices\":[{\"finish_reason\":\"tool_calls\",\"message\":$standardCall}]}");
+        $ollamaLimited = $this->parse(new OllamaClient(), "{\"done\":true,\"done_reason\":\"length\",\"message\":{\"tool_calls\":[{\"function\":{\"name\":\"probe_tool\"}}]}}");
+        $ollamaUse = $this->parse(new OllamaClient(), "{\"done\":true,\"done_reason\":\"stop\",\"message\":{\"tool_calls\":[{\"function\":{\"name\":\"probe_tool\"}}]}}");
+
+        $this->assertSame(LLMTurnStopReason::outputLimit, $anthropicLimited->stopReason);
+        $this->assertSame(LLMTurnStopReason::outputLimit, $anthropicOverflowed->stopReason);
+        $this->assertSame(LLMTurnStopReason::refusal, $anthropicRefused->stopReason);
+        $this->assertSame(LLMTurnStopReason::toolUse, $anthropicUse->stopReason);
+        $this->assertSame(LLMTurnStopReason::outputLimit, $standardLimited->stopReason);
+        $this->assertSame(LLMTurnStopReason::refusal, $standardFiltered->stopReason);
+        $this->assertSame(LLMTurnStopReason::toolUse, $standardUse->stopReason);
+        $this->assertSame(LLMTurnStopReason::outputLimit, $ollamaLimited->stopReason);
+        $this->assertSame(LLMTurnStopReason::toolUse, $ollamaUse->stopReason);
+    }
+
+    /** @throws ReflectionException */
+    #[Test]
+    public function standardClientLeavesOutACallWhoseArgumentsTheLimitCutShort(): void
+    {
+        $turn = $this->parse(new StandardLLMClient(), "{\"choices\":[{\"finish_reason\":\"length\",\"message\":{\"tool_calls\":[{\"id\":\"call_1\",\"function\":{\"name\":\"probe_tool\",\"arguments\":\"{}\"}},{\"id\":\"call_2\",\"function\":{\"name\":\"probe_tool\",\"arguments\":\"{\\\"n\\\":\"}}]}}]}");
+
+        $this->assertSame(LLMTurnStopReason::outputLimit, $turn->stopReason);
+        $this->assertSame(1, $turn->toolCalls->count);
+        $this->assertSame("call_1", $turn->toolCalls->first->id);
+    }
+
     /** @throws ReflectionException */
     #[Test]
     public function ollamaUsageIsCountedUnderItsOwnKeys(): void
@@ -234,8 +278,18 @@ final class LLMClientParseTest extends TestCase
         $turn = $this->parse(new OllamaClient(), "{\"message\":{\"content\":null,\"tool_calls\":[{\"function\":{\"name\":\"probe_tool\"}}]}}");
 
         $this->assertSame(1, $turn->toolCalls->count);
-        $this->assertSame("call_0", $turn->toolCalls[0]->id);
         $this->assertTrue($turn->toolCalls[0]->arguments->isEmpty);
+    }
+
+    /** @throws ReflectionException */
+    #[Test]
+    public function ollamaCallsAreToldApartWithinATurnAndAcrossTurns(): void
+    {
+        $client = new OllamaClient();
+        $response = "{\"message\":{\"tool_calls\":[{\"function\":{\"name\":\"probe_tool\"}},{\"function\":{\"name\":\"probe_tool\"}}]}}";
+        $calls = $this->parse($client, $response)->toolCalls->appendingContentsOf($this->parse($client, $response)->toolCalls);
+
+        $this->assertSame(4, new Set($calls->map(fn(LLMToolCall $call): string => $call->id))->count);
     }
 
     /** @throws ReflectionException */

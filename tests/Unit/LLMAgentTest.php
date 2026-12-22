@@ -408,6 +408,24 @@ final class LLMAgentTest extends TestCase
         $this->assertTrue($run->isRetryable);
     }
 
+    /** The input of a call the provider cut short still parses, so running it would write whatever the model had finished writing. */
+    #[Test]
+    public function aToolCallInATurnTheProviderCutShortIsNotExecuted(): void
+    {
+        foreach ([LLMRunStopReason::outputLimit->value => LLMTurnStopReason::outputLimit, LLMRunStopReason::refusal->value => LLMTurnStopReason::refusal] as $expected => $turnStopReason) {
+            LLMAgentWritingTool::$calls = 0;
+            $toolCalls = new ArrayClass([new LLMToolCall("c1", "writing_tool", new Dictionary(["value" => 1]))]);
+            $agent = new LLMAgent(new ScriptedTerminalTurnClient($turnStopReason, $toolCalls), new ToolRegistry(new ArrayClass([$this->writingTool()])), canSpawnSubagents: false, executionPolicy: new LLMExecutionPolicy(writeApproval: fn(LLMToolCall $call): bool => true));
+
+            $run = $agent->run(new ArrayClass([new LLMMessage(LLMMessageRole::user, "write it")]));
+
+            $this->assertSame(0, LLMAgentWritingTool::$calls);
+            $this->assertSame($expected, $run->stopReason->value);
+            $this->assertFalse($run->isComplete);
+            $this->assertNull($run->toolCallResults->first->content);
+        }
+    }
+
     #[Test]
     public function refusedTurnIsNotReportedAsACompletedRun(): void
     {
@@ -715,7 +733,8 @@ final class ScriptedTerminalTurnClient extends LLMClient
         get => 1024;
     }
 
-    public function __construct(private readonly LLMTurnStopReason $turnStopReason)
+    /** @param ArrayClass<LLMToolCall> $toolCalls */
+    public function __construct(private readonly LLMTurnStopReason $turnStopReason, private readonly ArrayClass $toolCalls = new ArrayClass())
     {
         parent::__construct();
     }
@@ -727,7 +746,7 @@ final class ScriptedTerminalTurnClient extends LLMClient
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
     {
-        return new LLMTurn("partial", new ArrayClass(), 3, 4, stopReason: $this->turnStopReason);
+        return new LLMTurn("partial", $this->toolCalls, 3, 4, stopReason: $this->turnStopReason);
     }
 
     /**

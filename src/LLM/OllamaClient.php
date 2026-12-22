@@ -10,6 +10,7 @@ use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\Dictionary;
 use Sabatier\Foundation\Networking\HTTPRequestMethod;
 use Sabatier\Foundation\Networking\URLRequest;
+use Sabatier\Foundation\UUID;
 use Sabatier\Service\MCP\Response\ToolDescriptor;
 use function Sabatier\Foundation\fatal_error;
 
@@ -149,14 +150,13 @@ final class OllamaClient extends LLMClient
         $toolCalls = new ArrayClass();
         /** @var ArrayClass<Dictionary<mixed>> $calls */
         $calls = $message["tool_calls"] ?? new ArrayClass();
-        $index = 0;
         foreach ($calls as $tc) {
             /** @var Dictionary<mixed> $fn */
             $fn = $tc["function"] ?? new Dictionary();
             /** @var string $name */
             $name = $fn["name"] ?? "";
-            // Ollama does not number the calls; the synthetic id only lets the agent loop pair this result with its call. `arguments` already arrives as an object, not a string, so the response decoding hands it over as a Dictionary, and only its absence needs a default.
-            $id = "call_" . $index++;
+            // Ollama does not identify the calls; the synthetic id only lets this side pair a result with its call. It must be unique across the turns of a conversation, not only within this one, because a run and a stored history pair them long after the turn ended. `arguments` already arrives as an object, not a string, so the response decoding hands it over as a Dictionary, and only its absence needs a default.
+            $id = "call_" . new UUID()->uuidString;
             $arguments = $fn->offsetExists("arguments") ? $fn["arguments"] : new Dictionary();
             $toolCalls->append($this->toolCallParser->parseObject($id, $name, $arguments));
         }
@@ -172,11 +172,12 @@ final class OllamaClient extends LLMClient
     /** @param ArrayClass<LLMToolCall> $toolCalls */
     private function stopReason(?string $finishReason, mixed $done, ?string $text, ArrayClass $toolCalls): LLMTurnStopReason
     {
-        if (!$toolCalls->isEmpty) {
-            return LLMTurnStopReason::toolUse;
-        }
-        if (in_array($finishReason, ["length", "max_tokens"], true)) {
-            return LLMTurnStopReason::outputLimit;
+        $interruption = match ($finishReason) {
+            "length", "max_tokens" => LLMTurnStopReason::outputLimit,
+            default => null
+        };
+        if ($interruption !== null || !$toolCalls->isEmpty) {
+            return $interruption ?? LLMTurnStopReason::toolUse;
         }
         if ($done === false) {
             throw new LLMProviderException("The LLM provider returned an incomplete non-streaming response.", true);

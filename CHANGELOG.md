@@ -7,6 +7,15 @@ onward.
 
 ## [Unreleased]
 
+### Fixed
+
+- A tool call in a turn the provider cut short — by its output limit, its context window or a refusal — was executed with whatever arguments had been written by then. An `update` cut off that way could replace a relationship with part of its rows. `LLMTurn` now keeps `outputLimit` and `refusal` when the turn carries tool calls, so the run ends with that stop reason and the calls stay unanswered in `toolCallResults`. A custom `LLMClient` that passes one of those reasons together with tool calls is no longer reported as `toolUse`.
+- `StandardLLMClient` reported tool arguments cut off by the output limit as a malformed response from the provider. The run now ends with `outputLimit`, without the call that could not be read.
+- `StandardLLMClient` dropped the images of a message without saying so. They are sent as `image_url` content parts.
+- `OllamaClient` numbered its tool calls from `call_0` on every turn, so a run of several turns paired every call with the result of the last one. The identifiers are now unique.
+- `AnthropicClient` sent an assistant message with no text and no tool calls, which the API rejects, so a stored conversation holding one could not be continued. Such a message is left out of the request.
+- `AnthropicClient` rejected `model_context_window_exceeded` as an unsupported stop reason. It is now an `outputLimit`.
+
 ## [1.16.0] - 2026-12-21
 
 ### Added

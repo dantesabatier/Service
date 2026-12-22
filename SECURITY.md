@@ -5,10 +5,11 @@
 Security fixes land on `master` and ship in the next release of the current
 minor line. Only that line is supported.
 
-| Version   | Supported |
-|-----------|-----------|
-| `1.8.x`   | yes       |
-| `< 1.8`   | no        |
+| Version                | Supported |
+|------------------------|-----------|
+| Latest `1.x` minor     | yes       |
+| Earlier `1.x` minors   | no        |
+| Before 1.0             | no        |
 
 Earlier minor lines receive no backports: upgrading within `1.x` is the
 supported path, since the project treats a breaking change as a note in a

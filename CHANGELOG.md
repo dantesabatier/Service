@@ -7,6 +7,8 @@ onward.
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-12-22
+
 ### Added
 
 - `LLMMessage::$isCorrection` marks a user message that sends a rejected answer back to the model. Context assembly keeps it in the turn it corrects: `WindowedLLMContextAssembler` never drops the question while keeping the correction, and `RetrievalAugmentedLLMContextAssembler` still retrieves for the question. It defaults to `false`.

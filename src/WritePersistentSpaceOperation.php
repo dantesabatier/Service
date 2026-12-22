@@ -10,6 +10,7 @@ use Sabatier\CoreData\EntityDescription;
 use Sabatier\CoreData\ManagedObject;
 use Sabatier\CoreData\ManagedObjectContext;
 use Sabatier\Foundation\Dictionary;
+use Throwable;
 
 /**
  * The order is the guarantee, which is why {@see self::performCore()} is final: a subclass says which row it writes, which action that row is authorized for and what the change is, never when the rules run against it.
@@ -49,23 +50,35 @@ abstract class WritePersistentSpaceOperation extends PersistentSpaceOperation
     }
 
     /**
+     * A failure discards what was left unsaved, or the next write on the same context would save it; changes already pending cannot be told apart from it, and then nothing is discarded.
+     *
      * @return TResult
      * @throws Exception
      */
     #[Override]
     final protected function performCore(): mixed
     {
-        $object = $this->subject;
-        $this->fieldSecurityPolicy->enforceOwnership($object, $this->authorizationType);
-        $this->fieldSecurityPolicy->enforceResourceAccess($object);
-        $this->mutate($object);
-        if ($this->context->hasChanges) {
-            $this->context->save();
+        $hadChanges = $this->context->hasChanges;
+        try {
+            $object = $this->subject;
+            $this->fieldSecurityPolicy->enforceOwnership($object, $this->authorizationType);
+            $this->fieldSecurityPolicy->enforceResourceAccess($object);
+            $this->mutate($object);
+            if ($this->context->hasChanges) {
+                $this->context->save();
+            }
+        } catch (Throwable $throwable) {
+            if (!$hadChanges && $this->context->hasChanges) {
+                $this->context->processPendingChanges();
+                $this->context->rollback();
+            }
+            throw $throwable;
         }
         return $this->answer;
     }
 
     /**
+     * @param ManagedObject $object
      * @throws Exception
      */
     abstract protected function mutate(ManagedObject $object): void;

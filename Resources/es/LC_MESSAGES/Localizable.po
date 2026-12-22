@@ -62,6 +62,14 @@ msgstr "No tienes permiso para modificar este recurso \"%s\"."
 msgid "You don't have permission to modify this \"%s\" row: it belongs to another user."
 msgstr "No tienes permiso para modificar esta fila \"%s\": pertenece a otro usuario."
 
+#, php-format
+msgid "No \"%s\" with objectID \"%s\" is available to you."
+msgstr "No hay ningún \"%s\" con objectID \"%s\" a tu alcance."
+
+#, php-format
+msgid "A \"%s\" with objectID \"%s\" already exists. Leave objectID out to create another one."
+msgstr "Ya existe un \"%s\" con objectID \"%s\". Omite objectID para crear otro."
+
 msgid "The requested URL was not found on this server"
 msgstr "La URL solicitada no se encontró en este servidor"
 

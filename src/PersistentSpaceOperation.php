@@ -13,6 +13,7 @@ use Sabatier\CoreData\ManagedObjectID;
 use Sabatier\Foundation\Dictionary;
 use Sabatier\Foundation\Predicates\ComparisonPredicate;
 use Sabatier\Foundation\Predicates\Expression;
+use function Sabatier\Foundation\localized_string;
 use const Sabatier\CoreData\ManagedObjectObjectIDKey;
 
 /**
@@ -25,6 +26,10 @@ use const Sabatier\CoreData\ManagedObjectObjectIDKey;
  */
 abstract class PersistentSpaceOperation
 {
+    /**
+     * @param ManagedObjectContext $context
+     * @param FieldSecurityPolicy $fieldSecurityPolicy
+     */
     public function __construct(protected readonly ManagedObjectContext $context, protected readonly FieldSecurityPolicy $fieldSecurityPolicy)
     {
     }
@@ -64,6 +69,8 @@ abstract class PersistentSpaceOperation
     }
 
     /**
+     * @param EntityDescription $entity
+     * @param ManagedObjectID|int|string $objectID
      * @param Dictionary<mixed>|null $serialization
      * @return FetchRequest<ManagedObject>
      */
@@ -83,7 +90,10 @@ abstract class PersistentSpaceOperation
     }
 
     /**
+     * @param EntityDescription $entity
+     * @param ManagedObjectID|int|string $objectID
      * @param Dictionary<mixed>|null $serialization
+     * @return ManagedObject
      * @throws NotFoundException
      * @throws Exception
      */
@@ -92,10 +102,11 @@ abstract class PersistentSpaceOperation
         $fetchRequest = $this->fetchRequestForObjectID($entity, $objectID, $serialization);
         $this->fieldSecurityPolicy->applyReadScope($fetchRequest);
         /** @var ManagedObject */
-        return $this->context->fetch($fetchRequest)->first ?? throw new NotFoundException();
+        return $this->context->fetch($fetchRequest)->first ?? throw new NotFoundException(sprintf(localized_string("No \"%s\" with objectID \"%s\" is available to you."), $entity->name, (string)($objectID instanceof ManagedObjectID ? $objectID->referenceObject : $objectID)));
     }
 
     /**
+     * @param ManagedObject $object
      * @param Dictionary<mixed>|null $serialization
      * @return Dictionary<mixed>
      * @throws Exception

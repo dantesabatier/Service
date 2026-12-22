@@ -8,7 +8,6 @@ declare(strict_types=1);
 namespace Sabatier\Service\Tests\Unit;
 
 use Exception;
-use InvalidArgumentException;
 use JsonException;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -19,6 +18,7 @@ use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\Dictionary;
 use Sabatier\Foundation\Error;
 use Sabatier\Foundation\FileManager;
+use Sabatier\Foundation\InternalInconsistencyException;
 use Sabatier\Foundation\Networking\HTTPStatusCode;
 use Sabatier\Foundation\URL;
 use Sabatier\Foundation\UUID;
@@ -377,7 +377,7 @@ final class MCPClientTest extends TestCase
     #[Test]
     public function catalogueTimeoutMustBePositive(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InternalInconsistencyException::class);
         new MCPClient(new RecordingMCPTransport(new ArrayClass()), catalogTimeout: 0.0);
     }
 
@@ -525,7 +525,7 @@ final class MCPClientTest extends TestCase
     #[DataProvider("nonPositiveTimeoutProvider")]
     public function theHttpTransportRefusesATimeoutThatCannotElapse(float $timeout): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InternalInconsistencyException::class);
         new StreamableHTTPMCPTransport(new URL("https://example.test/mcp"), timeoutInterval: $timeout);
     }
 
@@ -856,7 +856,11 @@ final class MCPClientTest extends TestCase
         return $this->response($identifier, ["tools" => $tools]);
     }
 
-    /** @throws Exception */
+    /**
+     * @param callable $body
+     * @return string
+     * @throws Exception
+     */
     private function captureErrorLog(callable $body): string
     {
         $destination = ini_get("error_log");

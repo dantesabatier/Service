@@ -19,10 +19,12 @@ use Sabatier\CoreData\PersistentStoreCoordinator;
 use Sabatier\CoreData\PersistentStoreType;
 use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\FileManager;
+use Sabatier\Foundation\InternalInconsistencyException;
 use Sabatier\Foundation\URL;
 use Sabatier\Foundation\UUID;
 use Sabatier\Service\Jobs\Job;
 use Sabatier\Service\Jobs\JobOperation;
+use function Sabatier\Foundation\fatal_error;
 
 /** @property string $title */
 final class JobRowFixture extends ManagedObject
@@ -31,11 +33,28 @@ final class JobRowFixture extends ManagedObject
 
 final class InsertingJobFixture extends Job
 {
-    /** @throws Exception */
+    /**
+     * @param ManagedObjectContext $context
+     * @throws Exception
+     */
     #[Override]
     public function run(ManagedObjectContext $context): void
     {
         EntityDescription::insertNewObject("JobRow", $context)->setValueForKey("made by a job", "title");
+    }
+}
+
+final class FailingJobFixture extends Job
+{
+    /**
+     * @param ManagedObjectContext $context
+     * @throws Exception
+     */
+    #[Override]
+    public function run(ManagedObjectContext $context): void
+    {
+        EntityDescription::insertNewObject("JobRow", $context)->setValueForKey("left by a failed job", "title");
+        fatal_error("the job failed");
     }
 }
 
@@ -95,6 +114,21 @@ final class JobOperationTest extends TestCase
     {
         new JobOperation($this->context(), new IdleJobFixture(), "system")->perform();
         $this->assertSame(0, $this->context()->count($this->request()));
+    }
+
+    /** @throws Exception */
+    #[Test]
+    public function theNextWriteSavesNothingOfAJobThatFailed(): void
+    {
+        $context = $this->context();
+        try {
+            new JobOperation($context, new FailingJobFixture(), "system")->perform();
+            $this->fail("The failure of the job was swallowed.");
+        } catch (InternalInconsistencyException $exception) {
+            $this->assertSame("the job failed", $exception->getMessage());
+        }
+        new JobOperation($context, new InsertingJobFixture(), "system")->perform();
+        $this->assertSame(1, $this->context()->count($this->request()));
     }
 
     private function context(): ManagedObjectContext

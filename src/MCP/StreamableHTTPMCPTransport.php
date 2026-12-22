@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Sabatier\Service\MCP;
 
-use InvalidArgumentException;
 use JsonException;
 use Override;
 use Sabatier\Foundation\Dictionary;
@@ -16,6 +15,7 @@ use Sabatier\Foundation\Networking\URLResponse;
 use Sabatier\Foundation\Networking\URLSession;
 use Sabatier\Foundation\Networking\URLSessionConfiguration;
 use Sabatier\Foundation\URL;
+use function Sabatier\Foundation\fatal_error;
 
 /** Sends MCP messages through the Streamable HTTP transport without retrying state-changing calls. */
 final readonly class StreamableHTTPMCPTransport implements MCPTransport
@@ -31,7 +31,7 @@ final readonly class StreamableHTTPMCPTransport implements MCPTransport
     public function __construct(private URL $endpoint, Dictionary $additionalHeaders = new Dictionary(), private float $timeoutInterval = 30.0)
     {
         if ($timeoutInterval <= 0.0) {
-            throw new InvalidArgumentException("timeoutInterval must be greater than zero.");
+            fatal_error("timeoutInterval must be greater than zero.");
         }
         $this->additionalHeaders = clone $additionalHeaders;
     }

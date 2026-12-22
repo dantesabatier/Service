@@ -24,7 +24,10 @@ use Throwable;
  */
 final class WebSearchToolTest extends TestCase
 {
-    /** @throws ReflectionException */
+    /**
+     * @return ToolRegistry
+     * @throws ReflectionException
+     */
     private function makeRegistry(): ToolRegistry
     {
         $context = new ReflectionClass(ManagedObjectContext::class)->newInstanceWithoutConstructor();

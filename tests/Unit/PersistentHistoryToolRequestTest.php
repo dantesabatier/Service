@@ -125,6 +125,7 @@ final class PersistentHistoryToolRequestTest extends TestCase
     public function anUnknownResultTypeIsRefused(): void
     {
         $this->expectException(InternalInconsistencyException::class);
+        $this->expectExceptionMessageIsOrContains("5 (transactionsAndChanges)");
         $this->changeRequest(["afterTransaction" => 1, "resultType" => 99]);
     }
 
@@ -161,6 +162,7 @@ final class PersistentHistoryToolRequestTest extends TestCase
 
     /**
      * @param array<string, mixed> $arguments
+     * @return PersistentHistoryChangeRequest
      */
     private function changeRequest(array $arguments): PersistentHistoryChangeRequest
     {
@@ -168,6 +170,8 @@ final class PersistentHistoryToolRequestTest extends TestCase
     }
 
     /**
+     * @param PersistentHistoryResult $result
+     * @return mixed
      * @throws ReflectionException
      */
     private function shape(PersistentHistoryResult $result): mixed
@@ -176,7 +180,12 @@ final class PersistentHistoryToolRequestTest extends TestCase
         return new ReflectionMethod(FetchHistoryTool::class, "shape")->invoke($tool, $result);
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param PersistentHistoryResultType $resultType
+     * @param ArrayClass<mixed>|Number $result
+     * @return PersistentHistoryResult
+     * @throws ReflectionException
+     */
     private function historyResult(PersistentHistoryResultType $resultType, ArrayClass|Number $result): PersistentHistoryResult
     {
         $instance = new ReflectionClass(PersistentHistoryResult::class)->newInstanceWithoutConstructor();

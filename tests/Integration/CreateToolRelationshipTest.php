@@ -32,6 +32,7 @@ use Sabatier\Foundation\UUID;
 use Sabatier\Service\AccessPolicy;
 use Sabatier\Service\Application;
 use Sabatier\Service\AuthorizationContext;
+use Sabatier\Service\DefaultAccessPolicy;
 use Sabatier\Service\FieldLevelSecurityPolicy;
 use Sabatier\Service\MCP\Schema\AttributeSchema;
 use Sabatier\Service\MCP\Schema\EntitySchema;
@@ -41,7 +42,10 @@ use Sabatier\Service\MCP\Schema\PredicateGuide;
 use Sabatier\Service\MCP\Schema\RelationshipSchema;
 use Sabatier\Service\MCP\Tools\AbstractTool;
 use Sabatier\Service\MCP\Tools\CreateTool;
+use Sabatier\Service\MCP\Tools\ToolRegistry;
+use Sabatier\Service\MCP\Tools\UpdateTool;
 use Sabatier\Service\PublicAccessPolicy;
+use Throwable;
 use const Sabatier\CoreData\ManagedObjectObjectIDKey;
 
 /**
@@ -145,7 +149,70 @@ final class CreateToolRelationshipTest extends TestCase
         $this->assertSame(0, $context->count($this->request($context, self::orderEntityName)));
     }
 
-    /** @throws Exception */
+    /** @throws Throwable */
+    #[Test]
+    public function aMisspelledAttributeIsNamedToTheModel(): void
+    {
+        $result = new ToolRegistry(new ArrayClass([$this->tool()]))->call("create", new Dictionary(["entityName" => self::orderEntityName, "values" => new Dictionary(["numero" => "A-1"])]));
+        $this->assertTrue($result->isError);
+        $this->assertStringContainsString("\"numero\"", $result->text);
+        $this->assertStringContainsString("call again", $result->text);
+    }
+
+    /** @throws Throwable */
+    #[Test]
+    public function aCorrectedCallSavesNothingOfTheRefusedOne(): void
+    {
+        $registry = new ToolRegistry(new ArrayClass([$this->tool()]));
+        $customer = new Dictionary([ManagedObjectObjectIDKey => $this->seedCustomer("Ada")]);
+        $this->assertTrue($registry->call("create", new Dictionary(["entityName" => self::orderEntityName, "values" => new Dictionary(["number" => "refused", "customer" => $customer, "numero" => "A-1"])]))->isError);
+        $this->assertFalse($registry->call("create", new Dictionary(["entityName" => self::orderEntityName, "values" => new Dictionary(["number" => "corrected", "customer" => $customer])]))->isError);
+        $context = $this->context();
+        $this->assertSame("corrected", $context->fetch($this->request($context, self::orderEntityName))->map(fn(ManagedObject $order): string => (string)$order->valueForKey("number"))->join(", "));
+    }
+
+    /** @throws Throwable */
+    #[Test]
+    public function aRefusedUpdateLeavesTheRowAsItWas(): void
+    {
+        $customerID = $this->seedCustomer("Ada");
+        $context = $this->context();
+        $registry = new ToolRegistry(new ArrayClass([$this->tool($context), $this->tool($context, UpdateTool::class)]));
+        $this->assertTrue($registry->call("update", new Dictionary(["entityName" => self::customerEntityName, ManagedObjectObjectIDKey => $customerID, "values" => new Dictionary(["name" => "refused", "nombre" => "x"])]))->isError);
+        $this->assertFalse($registry->call("create", new Dictionary(["entityName" => self::orderEntityName, "values" => new Dictionary(["number" => "A-1"])]))->isError);
+        $stored = $this->context();
+        $this->assertSame("Ada", $stored->fetch($this->request($stored, self::customerEntityName))->first?->valueForKey("name"));
+    }
+
+    /** @throws Throwable */
+    #[Test]
+    public function anUnknownEntityIsNotReportedAsADenial(): void
+    {
+        Application::shared()->accessPolicy = new DefaultAccessPolicy();
+        $result = new ToolRegistry(new ArrayClass([$this->tool()]))->call("create", new Dictionary(["entityName" => "Nope", "values" => new Dictionary(["number" => "A-1"])]));
+        $this->assertTrue($result->isError);
+        $this->assertStringContainsString("Unknown entity: \"Nope\"", $result->text);
+        $this->assertStringNotContainsString("Do not retry", $result->text);
+    }
+
+    /**
+     * @param ManagedObjectContext|null $context
+     * @param class-string<AbstractTool> $toolClass
+     * @return AbstractTool
+     * @throws Exception
+     * @throws ReflectionException
+     */
+    private function tool(?ManagedObjectContext $context = null, string $toolClass = CreateTool::class): AbstractTool
+    {
+        $tool = new $toolClass($context ?? $this->context(), $this->descriptor());
+        new ReflectionClass(AbstractTool::class)->getProperty("fieldSecurityPolicy")->setValue($tool, new FieldLevelSecurityPolicy(new AuthorizationContext(null, new ArrayClass(), false)));
+        return $tool;
+    }
+
+    /**
+     * @return ManagedObjectContext
+     * @throws Exception
+     */
     private function context(): ManagedObjectContext
     {
         $coordinator = new PersistentStoreCoordinator(self::model());
@@ -155,7 +222,11 @@ final class CreateToolRelationshipTest extends TestCase
         return $context;
     }
 
-    /** @throws Exception */
+    /**
+     * @param string $name
+     * @return int
+     * @throws Exception
+     */
     private function seedCustomer(string $name): int
     {
         $context = $this->context();
@@ -175,15 +246,17 @@ final class CreateToolRelationshipTest extends TestCase
      */
     private function create(Dictionary $values): array
     {
-        $tool = new CreateTool($this->context(), $this->descriptor());
-        new ReflectionClass(AbstractTool::class)->getProperty("fieldSecurityPolicy")->setValue($tool, new FieldLevelSecurityPolicy(new AuthorizationContext(null, new ArrayClass(), false)));
-        $content = $tool->call(new Dictionary(["entityName" => self::orderEntityName, "values" => $values]))->first;
+        $content = $this->tool()->call(new Dictionary(["entityName" => self::orderEntityName, "values" => $values]))->first;
         $this->assertNotNull($content);
         /** @var array<string, mixed> */
         return json_decode($content->text, true, flags: JSON_THROW_ON_ERROR);
     }
 
-    /** @return FetchRequest<ManagedObject> */
+    /**
+     * @param ManagedObjectContext $context
+     * @param string $entityName
+     * @return FetchRequest<ManagedObject>
+     */
     private function request(ManagedObjectContext $context, string $entityName): FetchRequest
     {
         /** @var FetchRequest<ManagedObject> $request */
@@ -223,7 +296,10 @@ final class CreateToolRelationshipTest extends TestCase
         return $model;
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @return ModelDescriptor
+     * @throws ReflectionException
+     */
     private function descriptor(): ModelDescriptor
     {
         $customer = new EntitySchema(self::customerEntityName, CreateToolCustomerFixture::class, self::customerEntityName, [], new Dictionary(["name" => new AttributeSchema("name", "string", false)]), new Dictionary(["orders" => new RelationshipSchema("orders", self::orderEntityName, true, false)]));

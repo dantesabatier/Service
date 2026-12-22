@@ -7,6 +7,7 @@ namespace Sabatier\Service\MCP\Tools;
 use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\Dictionary;
 use Sabatier\Foundation\InternalInconsistencyException;
+use Sabatier\Foundation\UnknownKeyException;
 use Sabatier\Service\ForbiddenException;
 use Sabatier\Service\MCP\Response\ToolDescriptor;
 use Throwable;
@@ -53,6 +54,7 @@ final class ToolRegistry
      * An unknown name answers `false`: the registry cannot vouch for a tool it does not hold, and treating it as cacheable would suppress a call it never inspected.
      *
      * @param string $name The name of the tool to test.
+     * @return bool
      */
     public function isCacheable(string $name): bool
     {
@@ -63,6 +65,7 @@ final class ToolRegistry
      * Whether the registry contains a tool with the supplied name.
      *
      * @param string $name The name to look up.
+     * @return bool
      */
     public function isRegistered(string $name): bool
     {
@@ -73,6 +76,7 @@ final class ToolRegistry
      * Whether every call to the named tool only reads state; an unknown name answers `false`.
      *
      * @param string $name The registered tool name.
+     * @return bool
      */
     public function isReadOnly(string $name): bool
     {
@@ -91,8 +95,9 @@ final class ToolRegistry
      * `ToolResult` so the caller can feed it back for correction, and logged once here so the
      * programmer also learns the LLM is misbehaving. Authorization denials (`ForbiddenException`)
      * get a retry-stopper appended here — the guidance is for the model, so it belongs to this
-     * funnel, not to the security layer that raised the denial. Any other `Throwable` is a real
-     * program fault, not something the model can fix, and propagates to the caller.
+     * funnel, not to the security layer that raised the denial. A key the object does not have
+     * (`UnknownKeyException`) is a name the model misspelled, so it is captured too. Any other
+     * `Throwable` is a real program fault, not something the model can fix, and propagates to the caller.
      *
      * The reason is read off the attached `Error` rather than `getMessage()`. Core Data reports a
      * validation failure by throwing `new InternalInconsistencyException(error: $error)` with no
@@ -103,7 +108,7 @@ final class ToolRegistry
      * @param string $name The name of the tool to invoke.
      * @param Dictionary<mixed> $arguments The arguments supplied by the model for the call.
      * @return ToolResult The tool's content on success, or a correctable failure carrying the message for the model.
-     * @throws Throwable A fatal program fault (anything other than an `InternalInconsistencyException`) raised by the tool.
+     * @throws Throwable A fatal program fault (anything other than an `InternalInconsistencyException` or an `UnknownKeyException`) raised by the tool.
      */
     public function call(string $name, Dictionary $arguments): ToolResult
     {
@@ -121,6 +126,9 @@ final class ToolRegistry
             error_log((string)$exception);
             $reason = $this->reason($exception);
             return ToolResult::failure($exception instanceof ForbiddenException ? trim($reason . " " . "Do not retry this call.") : $reason);
+        } catch (UnknownKeyException $exception) {
+            error_log((string)$exception);
+            return ToolResult::failure("{$exception->getMessage()}. Check the name against the entity's schema and call again.");
         }
     }
 
@@ -131,6 +139,7 @@ final class ToolRegistry
      *
      * @param AbstractTool $tool The tool the call is bound for.
      * @param Dictionary<mixed> $arguments The arguments supplied by the model.
+     * @return string|null
      */
     private function schemaComplaint(AbstractTool $tool, Dictionary $arguments): ?string
     {

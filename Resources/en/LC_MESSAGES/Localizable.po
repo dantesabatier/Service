@@ -59,6 +59,14 @@ msgstr ""
 msgid "You don't have permission to modify this \"%s\" row: it belongs to another user."
 msgstr ""
 
+#, php-format
+msgid "No \"%s\" with objectID \"%s\" is available to you."
+msgstr ""
+
+#, php-format
+msgid "A \"%s\" with objectID \"%s\" already exists. Leave objectID out to create another one."
+msgstr ""
+
 msgid "The requested URL was not found on this server"
 msgstr ""
 

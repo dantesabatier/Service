@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Sabatier\Service\Jobs;
 
-use RuntimeException;
 use Sabatier\Foundation\Date;
 use Sabatier\Foundation\ObjectClass;
 use Sabatier\Foundation\ProcessInfo;
 use Sabatier\Service\Application;
 use Throwable;
+use function Sabatier\Foundation\fatal_error;
 use function Sabatier\Foundation\human_readable_time;
 use function Sabatier\Foundation\human_readable_value;
 
@@ -40,10 +40,7 @@ final class JobRunner
         get => $this->registry ??= new JobRegistry(new JobResolver()->resolve());
     }
 
-    /**
-     * The transaction author stamped on every write the job performs, so
-     * persistent history records who ran it. Defaults to `"system"`.
-     */
+    /** @param string $transactionAuthor The author stamped on every write of the job, which persistent history records. */
     public function __construct(private readonly string $transactionAuthor = "system")
     {
     }
@@ -69,7 +66,7 @@ final class JobRunner
 
         $time = ProcessInfo::processInfo()->systemUptime;
         $application = Application::shared();
-        $delegate = $application->delegate ?? throw new RuntimeException("The application has no delegate.");
+        $delegate = $application->delegate ?? fatal_error("The application has no delegate.");
         // The delegate is an ObjectClass (the generated delegate extends it); its class-level `initialize()` is declared there, not on the delegate interface — the same cast Application makes when it boots the delegate over HTTP.
         /** @var class-string<ObjectClass> $delegateClass */
         $delegateClass = $delegate::class;
@@ -91,11 +88,6 @@ final class JobRunner
         exit($status);
     }
 
-    /**
-     * Writes a structural line through `error_log` — the channel a cron
-     * redirection (`>> …log 2>&1`) captures — with the same `[date] [name]`
-     * prefix `Job::log` uses for a job's own progress.
-     */
     private function log(string $name, string $message): void
     {
         error_log(sprintf("[%s] [%s] %s", new Date()->description, $name, $message));

@@ -83,6 +83,7 @@ final readonly class RecordingFieldSecurityPolicy extends FieldSecurityPolicy
     /** @var ArrayClass<ManagedObject> */
     public ArrayClass $reads;
 
+    /** @param AuthorizationContext $authorizationContext */
     public function __construct(AuthorizationContext $authorizationContext)
     {
         parent::__construct($authorizationContext);
@@ -269,6 +270,7 @@ final class PersistentSpaceOperationTest extends TestCase
     public function aCreateNamingAnExistingObjectIDConflicts(): void
     {
         $this->expectException(ConflictException::class);
+        $this->expectExceptionMessageIsOrContains((string)$this->open->objectID->referenceObject);
         new CreatePersistentSpaceOperation($this->context, $this->policy(true), $this->entity(self::entityName), new Dictionary([ManagedObjectObjectIDKey => $this->open->objectID->referenceObject, "status" => "open"]))->perform();
     }
 
@@ -303,6 +305,7 @@ final class PersistentSpaceOperationTest extends TestCase
     public function anUpdateCannotReachARowTheSubjectMayNotRead(): void
     {
         $this->expectException(NotFoundException::class);
+        $this->expectExceptionMessageIsOrContains((string)$this->closed->objectID->referenceObject);
         new UpdatePersistentSpaceOperation($this->context, $this->policy(true), $this->entity(self::entityName), $this->closed->objectID, new Dictionary(["note" => "changed"]))->perform();
     }
 
@@ -434,15 +437,16 @@ final class PersistentSpaceOperationTest extends TestCase
     {
         $roles = new Set(new ArrayClass($roleNames)->map($this->role(...))->array);
         return new class ($roles) implements Authorizable {
-            public function __construct(private readonly Set $userRoles)
-            {
-            }
-
             public string $username { get => "ada"; }
             public ?string $password { get => null; }
             public bool $isEnabled { get => true; }
             public int $refreshTokenVersion { get => 1; set {} }
             public Set $roles { get => $this->userRoles; }
+
+            /** @param Set<AuthorizableRole> $userRoles */
+            public function __construct(private readonly Set $userRoles)
+            {
+            }
 
             #[Override]
             public function isEqual(mixed $other): bool
@@ -461,12 +465,13 @@ final class PersistentSpaceOperationTest extends TestCase
     private function role(string $name): AuthorizableRole
     {
         return new class ($name) implements AuthorizableRole {
+            public string $name { get => $this->roleName; }
+            public Set $authorizations { get => new Set(); }
+
+            /** @param string $roleName */
             public function __construct(private readonly string $roleName)
             {
             }
-
-            public string $name { get => $this->roleName; }
-            public Set $authorizations { get => new Set(); }
         };
     }
 }

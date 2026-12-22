@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Sabatier\Service\MCP;
 
-use InvalidArgumentException;
 use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\CompareOptions;
 use Sabatier\Foundation\Dictionary;
+use function Sabatier\Foundation\fatal_error;
 use function Sabatier\Foundation\string_matches;
 
 /** @internal */
@@ -20,14 +20,13 @@ final readonly class MCPParameterHeaderSchema
     /**
      * @param array<array-key, mixed> $inputSchema
      * @return ArrayClass<MCPParameterHeader>
-     * @throws InvalidArgumentException When an annotation violates the revision's constraints.
      */
     public function headers(array $inputSchema): ArrayClass
     {
         $headers = $this->collect(Dictionary::dictionaryWithArray($inputSchema, false), new ArrayClass(), true);
         $names = $headers->map(fn(MCPParameterHeader $header): string => strtolower($header->name));
         $duplicate = $names->first(fn(string $name, int $index): bool => $names->firstIndex(fn(string $other): bool => $other === $name) !== $index);
-        return $duplicate === null ? $headers : throw new InvalidArgumentException("the x-mcp-header $duplicate is declared more than once");
+        return $duplicate === null ? $headers : fatal_error("the x-mcp-header $duplicate is declared more than once");
     }
 
     /**
@@ -87,9 +86,9 @@ final readonly class MCPParameterHeaderSchema
     {
         $property = $path->join(".");
         return match (true) {
-            !$isReachable || $path->isEmpty => throw new InvalidArgumentException("an x-mcp-header is not reachable through properties alone"),
-            !is_string($name) || !ctype_print($name) || !string_matches($name, self::token, CompareOptions::quoted) => throw new InvalidArgumentException("the x-mcp-header of $property is not an HTTP header name"),
-            !new ArrayClass(["integer", "string", "boolean"])->containsElement($schema["type"]) => throw new InvalidArgumentException("the x-mcp-header of $property annotates a property that is not an integer, string or boolean"),
+            !$isReachable || $path->isEmpty => fatal_error("an x-mcp-header is not reachable through properties alone"),
+            !is_string($name) || !ctype_print($name) || !string_matches($name, self::token, CompareOptions::quoted) => fatal_error("the x-mcp-header of $property is not an HTTP header name"),
+            !new ArrayClass(["integer", "string", "boolean"])->containsElement($schema["type"]) => fatal_error("the x-mcp-header of $property annotates a property that is not an integer, string or boolean"),
             default => new MCPParameterHeader($name, $path),
         };
     }

@@ -24,6 +24,7 @@ use Sabatier\Service\ForbiddenException;
 use Sabatier\Service\MCP\Response\ContentItem;
 use Sabatier\Service\MCP\Schema\ModelDescriptor;
 use Sabatier\Service\MCP\ToolResolver;
+use function Sabatier\Foundation\fatal_error;
 use function Sabatier\Foundation\localized_string;
 use const Sabatier\CoreData\ManagedObjectEntityNameKey;
 
@@ -150,6 +151,8 @@ abstract class AbstractTool
      * `AuthorizationEvaluator` performs by URL for regular endpoints, which never sees the
      * entity an MCP tool operates on because the request URL is always `/mcp`. Both ask
      * the application's access policy through `allowsAccess()`.
+     * @param string $resource
+     * @param AuthorizationType $action
      * @throws Exception
      */
     protected function enforceEntityAuthorization(string $resource, AuthorizationType $action): void
@@ -162,16 +165,25 @@ abstract class AbstractTool
     }
 
     /**
+     * An entity the model does not have is reported before asking for permission: the denial it would get tells the model not to retry a name it only misspelled.
+     *
      * @throws Exception
      */
     private function authorize(): void
     {
         if ($resource = $this->authorizationResource) {
+            $entities = $this->context->persistentStoreCoordinator?->managedObjectModel?->entitiesByName;
+            if ($resource === $this->arguments[ManagedObjectEntityNameKey] && $entities !== null && $entities[$resource] === null) {
+                fatal_error("Unknown entity: \"$resource\". Call describe_model with no argument for the list of entities.");
+            }
             $this->enforceEntityAuthorization($resource, $this->authorizationAction);
         }
     }
 
-    /** @return ArrayClass<ContentItem> */
+    /**
+     * @param string $text
+     * @return ArrayClass<ContentItem>
+     */
     protected function textResult(string $text): ArrayClass
     {
         return new ArrayClass([new ContentItem("text", $text)]);
@@ -184,6 +196,7 @@ abstract class AbstractTool
      * or a managed object answers with the same shape the client is sent. A payload that serializes to a JSON array
      * is left out: `structuredContent` is defined as an object.
      *
+     * @param mixed $data
      * @return ArrayClass<ContentItem>
      * @throws JsonException
      */

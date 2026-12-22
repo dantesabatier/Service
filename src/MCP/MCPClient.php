@@ -4,17 +4,18 @@ declare(strict_types=1);
 
 namespace Sabatier\Service\MCP;
 
-use InvalidArgumentException;
 use JsonException;
 use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\CompareOptions;
 use Sabatier\Foundation\Dictionary;
+use Sabatier\Foundation\InternalInconsistencyException;
 use Sabatier\Foundation\Networking\HTTPStatusCode;
 use Sabatier\Foundation\Set;
 use Sabatier\Service\MCP\Response\ContentItem;
 use Sabatier\Service\MCP\Response\ToolCallResult;
 use Sabatier\Service\MCP\Response\ToolDescriptor;
 use stdClass;
+use function Sabatier\Foundation\fatal_error;
 use function Sabatier\Foundation\in_range;
 use function Sabatier\Foundation\string_is_equal;
 use const Sabatier\Service\MCPClientCapabilitiesMetaKey;
@@ -62,7 +63,7 @@ final class MCPClient
     public function __construct(private readonly MCPTransport $transport, private readonly string $clientName = "Sabatier Service", private readonly string $clientVersion = MCPServerVersionDefault, private readonly string $requestedProtocolVersion = MCPProtocolVersionStateless, private readonly float $catalogTimeout = 30.0)
     {
         if ($catalogTimeout <= 0.0) {
-            throw new InvalidArgumentException("catalogTimeout must be greater than zero.");
+            fatal_error("catalogTimeout must be greater than zero.");
         }
     }
 
@@ -134,7 +135,7 @@ final class MCPClient
         try {
             new MCPParameterHeaderSchema()->headers($tool->inputSchema);
             return true;
-        } catch (InvalidArgumentException $exception) {
+        } catch (InternalInconsistencyException $exception) {
             error_log("[MCPClient] The MCP tool $tool->name was excluded from the catalogue: {$exception->getMessage()}.");
             return false;
         }
@@ -196,7 +197,11 @@ final class MCPClient
         return $page->appendingContentsOf($this->loadToolPages($nextCursor, $cursors));
     }
 
-    /** @throws MCPClientException */
+    /**
+     * @param mixed $value
+     * @return ToolDescriptor
+     * @throws MCPClientException
+     */
     private function toolDescriptor(mixed $value): ToolDescriptor
     {
         if (!is_array($value) || !is_string($value["name"] ?? null) || trim($value["name"]) === "") {
@@ -224,7 +229,11 @@ final class MCPClient
         return new ToolDescriptor($name, (string)$description, $schema, $title, $annotations);
     }
 
-    /** @throws MCPClientException */
+    /**
+     * @param mixed $value
+     * @return ContentItem
+     * @throws MCPClientException
+     */
     private function contentItem(mixed $value): ContentItem
     {
         $type = is_array($value) ? $value["type"] ?? null : null;
@@ -295,7 +304,10 @@ final class MCPClient
         $this->validateTransportResponse($this->transport->send($message, $this->headers(), $this->catalogTimeout));
     }
 
-    /** @throws MCPClientException */
+    /**
+     * @return bool
+     * @throws MCPClientException
+     */
     private function discover(): bool
     {
         $this->isStateless = true;
@@ -487,7 +499,10 @@ final class MCPClient
         return $envelope;
     }
 
-    /** @throws MCPClientException */
+    /**
+     * @param MCPClientResponse $response
+     * @throws MCPClientException
+     */
     private function validateTransportResponse(MCPClientResponse $response): void
     {
         if (in_range($response->statusCode, 200, 300)) {

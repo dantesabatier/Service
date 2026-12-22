@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Sabatier\Service\Tests\Unit;
 
-use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\Dictionary;
+use Sabatier\Foundation\InternalInconsistencyException;
 use Sabatier\Service\MCP\MCPParameterHeader;
 use Sabatier\Service\MCP\MCPParameterHeaderSchema;
 
@@ -73,7 +73,7 @@ final class MCPParameterHeaderSchemaTest extends TestCase
     #[DataProvider("invalidSchemaProvider")]
     public function anInvalidAnnotationIsRefusedWithItsReason(array $schema, string $reason): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InternalInconsistencyException::class);
         $this->expectExceptionMessage($reason);
 
         new MCPParameterHeaderSchema()->headers($schema);

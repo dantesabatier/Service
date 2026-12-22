@@ -44,7 +44,10 @@ final class ToolRegistryCloneTest extends TestCase
         $this->assertNull($tool->structuredContent);
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @return NestingTool
+     * @throws ReflectionException
+     */
     private function tool(): NestingTool
     {
         $tool = new ReflectionClass(NestingTool::class)->newInstanceWithoutConstructor();

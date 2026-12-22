@@ -12,6 +12,7 @@ use Sabatier\CoreData\ManagedObject;
 use Sabatier\CoreData\ManagedObjectContext;
 use Sabatier\Foundation\Dictionary;
 use Sabatier\Foundation\Number;
+use function Sabatier\Foundation\localized_string;
 use const Sabatier\CoreData\ManagedObjectObjectIDKey;
 
 /**
@@ -66,7 +67,7 @@ final class CreatePersistentSpaceOperation extends WritePersistentSpaceOperation
         /** @var FetchRequest<Number> $fetchRequest */
         $fetchRequest = $this->fetchRequestForObjectID($this->entity, $objectID);
         if ($this->context->count($fetchRequest)) {
-            throw new ConflictException();
+            throw new ConflictException(sprintf(localized_string("A \"%s\" with objectID \"%s\" already exists. Leave objectID out to create another one."), $this->entity->name, (string)$objectID));
         }
     }
 

@@ -20,7 +20,14 @@ onward.
 
 - **Breaking.** `LLMRunStopReason` has a new case, `verificationFailed`, for a run whose answer never passed its review. A `match` over the enum without a `default` must add it.
 - **Breaking.** `LLMAgentSession` declares `review()`, `rejectConclusion()` and `$context`. Only a class that implements the interface has to add them; a loop that uses the session is unaffected.
-- **Breaking.** The agent reports a misuse of its API with `InternalInconsistencyException`, as the rest of the framework does, instead of `LogicException`, `InvalidArgumentException`, `RuntimeException` or `UnexpectedValueException`. The reason now reaches the response in production and a model whose tool caused it. Code that catches the previous types must be updated.
+- **Breaking.** The agent and the MCP client report a misuse of their API with `InternalInconsistencyException`, as the rest of the framework does, instead of `LogicException`, `InvalidArgumentException`, `RuntimeException` or `UnexpectedValueException`. The reason now reaches the response in production and a model whose tool caused it. Code that catches the previous types must be updated.
+- The MCP tools tell the model what to correct where they answered only "Not found" or "Conflict": which row is not available, which `objectID` already exists, and the values `resultType` accepts. `PATCH`, `DELETE` and `POST` answer with the same reasons over HTTP.
+
+### Fixed
+
+- A tool call naming an attribute the entity does not have ended the agent's run without the model learning why. It is now returned as a correctable failure that names the attribute.
+- A tool call naming an entity that does not exist was answered as a permission denial, telling the model not to retry. It now says the entity is unknown and how to list the ones there are.
+- What a failed write left unsaved stayed in the context, so the next tool call of the same run failed because of it or saved it: a refused `create` left its row behind, a refused `update` its changes. A failed write or job now discards it, unless the context already had pending changes when it began.
 
 ## [1.17.0] - 2026-12-22
 

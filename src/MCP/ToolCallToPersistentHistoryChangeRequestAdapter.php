@@ -8,6 +8,7 @@ use Sabatier\CoreData\PersistentHistoryChangeRequest;
 use Sabatier\CoreData\PersistentHistoryResultType;
 use Sabatier\CoreData\PersistentHistoryToken;
 use Sabatier\CoreData\PersistentHistoryTransaction;
+use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\Date;
 use Sabatier\Foundation\Dictionary;
 use Sabatier\Foundation\Number;
@@ -53,7 +54,7 @@ final class ToolCallToPersistentHistoryChangeRequestAdapter
         }
         $changeRequest = $this->fetchScope();
         if (($resultType = $arguments[PersistentHistoryResultTypeKey]) !== null) {
-            $changeRequest->resultType = PersistentHistoryResultType::tryFrom((int)(string)$resultType) ?? fatal_error("Invalid resultType \"$resultType\".");
+            $changeRequest->resultType = PersistentHistoryResultType::tryFrom((int)(string)$resultType) ?? fatal_error("Invalid resultType \"$resultType\". Accepted values: " . new ArrayClass(PersistentHistoryResultType::cases())->map(fn(PersistentHistoryResultType $type): string => "$type->value ($type->name)")->join(", ") . ".");
         }
         return $changeRequest;
     }

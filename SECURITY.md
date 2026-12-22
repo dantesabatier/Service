@@ -12,9 +12,8 @@ minor line. Only that line is supported.
 | Before 1.0             | no        |
 
 Earlier minor lines receive no backports: upgrading within `1.x` is the
-supported path, since the project treats a breaking change as a note in a
-minor release rather than a reason to maintain parallel lines. Versions not
-listed in this table do not receive security fixes.
+supported path. Versions not listed in this table do not receive security
+fixes.
 
 ## Reporting a vulnerability
 

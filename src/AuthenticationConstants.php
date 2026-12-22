@@ -14,6 +14,8 @@ const AuthenticationScopeAccess = "access";
 const AuthenticationScopeRefresh = "refresh";
 /** @var string Key used to identify the refresh-token selector for rotation or lookup */
 const AuthenticationRefreshSelector = "refresh";
+/** @var string Name of the cookie that carries the refresh token */
+const RefreshTokenCookieName = "refreshToken";
 /** @var string Key used to track the refresh token version for rotation or invalidation */
 const AuthenticationRefreshTokenVersionKey = "refreshTokenVersion";
 /** @var string Session key that indicates whether the current session is authenticated */

@@ -8,6 +8,8 @@ namespace Sabatier\Service;
 const JWTPrivateKey = "JWT_PRIVATE_KEY";
 /** @var string Environment key defining the default validity duration (in seconds) for issued JWTs */
 const JWTValidityTimeIntervalKey = "JWT_VALIDITY_TIME_INTERVAL";
+/** @var string Environment key defining the validity duration (in seconds) of the refresh token; when set, it is issued apart from the access token and travels in a cookie */
+const JWTRefreshValidityTimeIntervalKey = "JWT_REFRESH_VALIDITY_TIME_INTERVAL";
 /** @var string Environment key specifying the algorithm used to sign JWTs (e.g., HS256, RS256, ML-DSA-65) */
 const JWTSignatureAlgorithmKey = "JWT_SIGNATURE_ALGORITHM";
 /** @var string Environment key defining the canonical issuer ("iss") for JWTs issued and validated by this service */

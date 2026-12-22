@@ -19,6 +19,9 @@ use function Sabatier\Foundation\read_random;
  * by {@see AuthorizationScopeBuilder}. Validity is bounded by `$validityTimeInterval`, which
  * defaults to {@see JWTValidityDefaultTimeInterval}.
  *
+ * A token whose only technical scope is refresh leaves the authorization scopes out: it reaches
+ * no resource, and the access token it is exchanged for resolves them again.
+ *
  * An audience may be named to bind the token to a single resource, so that it opens that one
  * and no other. The claim is omitted when none is given, which is how the tokens minted for
  * the application itself stay usable everywhere.
@@ -53,7 +56,11 @@ final readonly class JSONWebTokenIssuer implements TokenIssuer
     public function issue(Authorizable $subject, ArrayClass $technicalScopes, string $audience = ""): string
     {
         $date = new Date();
-        $claims = [JWTIssuerKey => $this->service->issuer, JWTSubjectKey => $subject->username, JWTEnabledKey => $subject->isEnabled, JWTExpirationTimeKey => $date->addingTimeInterval($this->validityTimeInterval)->timeIntervalSinceReferenceDate, JWTNotBeforeTimeKey => $date->timeIntervalSinceReferenceDate, JWTIssuedAtTimeKey => $date->timeIntervalSinceReferenceDate, JWTIdKey => base64_encode(read_random(16)), JWTVersionKey => $subject->refreshTokenVersion, JWTScopesKey => $technicalScopes->array, JWTAuthorizationScopesKey => $this->scopeBuilder->build($subject, $this->managedObjectContext)->array];
+        $claims = [JWTIssuerKey => $this->service->issuer, JWTSubjectKey => $subject->username, JWTEnabledKey => $subject->isEnabled, JWTExpirationTimeKey => $date->addingTimeInterval($this->validityTimeInterval)->timeIntervalSinceReferenceDate, JWTNotBeforeTimeKey => $date->timeIntervalSinceReferenceDate, JWTIssuedAtTimeKey => $date->timeIntervalSinceReferenceDate, JWTIdKey => base64_encode(read_random(16)), JWTVersionKey => $subject->refreshTokenVersion, JWTScopesKey => $technicalScopes->array];
+        // A token that only refreshes authorizes nothing, and without these scopes it fits in a cookie.
+        if (!$technicalScopes->isEqual(new ArrayClass([AuthenticationScopeRefresh]))) {
+            $claims[JWTAuthorizationScopesKey] = $this->scopeBuilder->build($subject, $this->managedObjectContext)->array;
+        }
         if ($audience !== "") {
             $claims[JWTAudienceKey] = $audience;
         }

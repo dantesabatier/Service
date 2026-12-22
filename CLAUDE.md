@@ -148,6 +148,8 @@ The default evaluator chain (AND short-circuit) is:
 
 The `/refresh` action uses a shorter chain that accepts only the refresh-scoped token: `AuthenticationEvaluator` → `JSONWebTokenScopeEvaluator(refresh)` → `JSONWebTokenRefreshTimeEvaluator` → `JSONWebTokenEnabledEvaluator` → `JSONWebTokenVersionEvaluator`. It skips the session, audience and authorization evaluators.
 
+With `JWT_REFRESH_VALIDITY_TIME_INTERVAL` set, `login` and `refresh` issue two tokens: an access-scoped one in the body and a refresh-scoped one in the `refreshToken` cookie (`RefreshTokenCookie`, written by `RefreshTokenCookieTransformer`). `/refresh` then reads the cookie and ignores the `Authorization` header, and its chain uses `JSONWebTokenAccessTimeEvaluator`, so an expired refresh token is rejected. Without the variable a single token carries both scopes and can be renewed after it expires.
+
 Field-level security is declared with `#[Readable]` and `#[Writable]` attributes on managed object properties. `FieldSecurityFilter` applies them at read and write time with a static reflection cache. `#[Owner]` marks the ownership field; `OwnershipService` enforces it on PATCH and DELETE.
 
 #### Resource-level `#[Readable]` / `#[Writable]`

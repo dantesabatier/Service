@@ -46,6 +46,10 @@ final class ErrorResponder extends Responder
                 $headerFields = new Dictionary();
                 if ($throwable instanceof UnauthorizedException) {
                     $scheme = AuthenticationScheme::tryFrom($request->authorizationHeader->name) ?? AuthenticationScheme::basic;
+                    // The client of a separate refresh token is a browser sending credentials, which may answer a Basic challenge with its own sign-in dialog over the page.
+                    if ($scheme === AuthenticationScheme::basic && $this->isRefreshTokenSeparate) {
+                        $scheme = AuthenticationScheme::bearer;
+                    }
                     $realm = $request->url->host ?? "";
                     $schemeHeader = match ($scheme) {
                         AuthenticationScheme::digest => sprintf("Digest realm=\"%s\", uri=\"%s\", algorithm=\"SHA-256\", nonce=\"%s\", qop=\"auth\", opaque=\"%s\"", $realm, $request->url->path, ProcessInfo::processInfo()->globallyUniqueString, base64_encode($realm)),

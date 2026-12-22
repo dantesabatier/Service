@@ -13,6 +13,7 @@ use RuntimeException;
 use Sabatier\Foundation\FileManager;
 use Sabatier\Foundation\Networking\HTTPStatusCode;
 use Sabatier\Foundation\ObjectClass;
+use Sabatier\Foundation\ProcessInfo;
 use Sabatier\Foundation\SearchPathDirectory;
 use Sabatier\Service\BadRequestException;
 use Sabatier\Service\ConflictException;
@@ -23,6 +24,8 @@ use Sabatier\Service\Response;
 use Sabatier\Service\TooManyRequestsException;
 use Sabatier\Service\UnauthorizedException;
 use Throwable;
+use const Sabatier\Service\JWTPrivateKey;
+use const Sabatier\Service\JWTRefreshValidityTimeIntervalKey;
 
 final class ErrorResponderTest extends TestCase
 {
@@ -104,6 +107,19 @@ final class ErrorResponderTest extends TestCase
         $response = $this->respondTo(new UnauthorizedException("sign in"));
         $this->assertSame(HTTPStatusCode::unauthorized, $response->statusCode);
         $this->assertSame("Basic realm=\"localhost\"", $response->allHeaderFields["WWW-Authenticate"]);
+    }
+
+    #[Test]
+    public function aSeparateRefreshTokenReplacesTheBasicChallengeSoTheBrowserOpensNoDialog(): void
+    {
+        $environment = ProcessInfo::processInfo()->environment;
+        $environment[JWTPrivateKey] = "a-secret-long-enough-to-sign-the-tokens";
+        $environment[JWTRefreshValidityTimeIntervalKey] = "604800";
+        try {
+            $this->assertStringStartsWith("Bearer realm=\"localhost\"", (string)$this->respondTo(new UnauthorizedException("sign in"))->allHeaderFields["WWW-Authenticate"]);
+        } finally {
+            unset($environment[JWTPrivateKey], $environment[JWTRefreshValidityTimeIntervalKey]);
+        }
     }
 
     #[Test]

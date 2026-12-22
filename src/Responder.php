@@ -136,6 +136,10 @@ abstract class Responder extends ObjectClass
     protected bool $isSessionEnabled {
         get => $this->isSecurityEnabled && !$this->environment->offsetExists(JWTPrivateKey);
     }
+    /** @var bool Whether the refresh token is issued apart from the access token and travels in a cookie. */
+    protected bool $isRefreshTokenSeparate {
+        get => $this->environment->offsetExists(JWTPrivateKey) && (string)$this->environment[JWTRefreshValidityTimeIntervalKey] !== "";
+    }
     protected ?string $idempotencyKey {
         get => $this->resolveIdempotencyKey($this->request);
     }

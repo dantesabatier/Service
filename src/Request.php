@@ -65,6 +65,10 @@ final class Request extends URLRequest
     private(set) AuthorizationHeader $authorizationHeader {
         get => $this->authorizationHeader ??= new AuthorizationHeader($this->valueForHttpHeaderField("Authorization") ?? "");
     }
+    /** @var Dictionary<string> The cookies sent with the request, by name. */
+    private(set) Dictionary $cookies {
+        get => $this->cookies ??= new Dictionary($_COOKIE)->filter(fn(mixed $value): bool => is_string($value));
+    }
     /** @var string|null The TCP peer address of the connection, or null when unavailable. */
     private(set) ?string $remoteAddress {
         get => $this->remoteAddress ??= $_SERVER["REMOTE_ADDR"] ?? null;

@@ -151,7 +151,10 @@ final class ViewControllerTest extends TestCase
         return new ReflectionProperty(ViewController::class, "name")->getValue($controller);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param ViewController $controller
+     * @return array<string, mixed>
+     */
     private function context(ViewController $controller): array
     {
         /** @var array<string, mixed> */

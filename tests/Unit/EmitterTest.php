@@ -124,9 +124,10 @@ final class EmitterTest extends TestCase
     }
 
     /**
-     * Emitter::emitContent ends in ob_flush, which pushes its buffer out to the enclosing one, while
-     * StreamEmitter::emitContent only flushes and leaves its output in place. Capturing at two levels
-     * and concatenating them reads the output wherever the emitter happened to leave it.
+     * Emitter flushes into the enclosing buffer and StreamEmitter leaves its output in place, so both levels are read.
+     * @param Emitter $emitter
+     * @param mixed $content
+     * @return string
      * @throws ReflectionException
      */
     private function capture(Emitter $emitter, mixed $content): string
@@ -135,6 +136,9 @@ final class EmitterTest extends TestCase
     }
 
     /**
+     * @param Emitter $emitter
+     * @param mixed $content
+     * @return string
      * @throws ReflectionException
      * @noinspection PhpSameParameterValueInspection
      */
@@ -143,7 +147,13 @@ final class EmitterTest extends TestCase
         return $this->captureWith($emitter, $content, true);
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param Emitter $emitter
+     * @param mixed $content
+     * @param bool $useCompression
+     * @return string
+     * @throws ReflectionException
+     */
     private function captureWith(Emitter $emitter, mixed $content, bool $useCompression): string
     {
         ob_start();
@@ -153,7 +163,12 @@ final class EmitterTest extends TestCase
         return ob_get_clean() . $inner;
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param Emitter $emitter
+     * @param mixed $content
+     * @param bool $useCompression
+     * @throws ReflectionException
+     */
     private function emitContent(Emitter $emitter, mixed $content, bool $useCompression): void
     {
         new ReflectionMethod($emitter::class, "emitContent")->invoke($emitter, $content, $useCompression);

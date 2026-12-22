@@ -17,6 +17,7 @@ final class BaseInstructionsBuilder
      * Builds the complete MCP instruction preamble.
      *
      * @param string|null $appInstructions Domain-specific instructions to prepend, or `null` when the framework rules stand alone.
+     * @return string
      */
     public function build(?string $appInstructions): string
     {

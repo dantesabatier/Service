@@ -310,6 +310,7 @@ final class AnthropicPromptCachingTest extends TestCase
 
     /**
      * @param array<string, mixed> $usage
+     * @return LLMTurn
      * @throws ReflectionException
      */
     private function parseUsage(array $usage): LLMTurn

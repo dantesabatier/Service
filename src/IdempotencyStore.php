@@ -26,6 +26,7 @@ interface IdempotencyStore
      * Returns the stored response snapshot for the given key, or null if not found or expired.
      *
      * @param string $key The scoped idempotency key.
+     * @return IdempotentResponse|null
      */
     public function get(string $key): ?IdempotentResponse;
 

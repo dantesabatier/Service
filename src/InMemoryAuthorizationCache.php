@@ -8,6 +8,7 @@ use Override;
 use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\ObjectClass;
 
+/** Keeps resolved authorizations for the duration of the process, without any external store. */
 final class InMemoryAuthorizationCache extends ObjectClass implements AuthorizationCache
 {
     #[Override]

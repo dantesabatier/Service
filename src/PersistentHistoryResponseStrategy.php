@@ -27,6 +27,10 @@ abstract class PersistentHistoryResponseStrategy extends ResponseStrategy
         }
     }
 
+    /**
+     * @param Request $request
+     * @param ManagedObjectContext $managedObjectContext
+     */
     public function __construct(Request $request, protected readonly ManagedObjectContext $managedObjectContext)
     {
         parent::__construct($request);

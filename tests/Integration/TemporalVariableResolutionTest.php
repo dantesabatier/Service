@@ -21,7 +21,9 @@ use Sabatier\CoreData\PersistentStoreCoordinator;
 use Sabatier\CoreData\PersistentStoreType;
 use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\Dictionary;
+use Sabatier\Foundation\FileManager;
 use Sabatier\Foundation\URL;
+use Sabatier\Foundation\UUID;
 use Sabatier\Service\AccessConditionResolver;
 use Sabatier\Service\AccessPolicy;
 use Sabatier\Service\Application;
@@ -52,8 +54,10 @@ final class TemporalVariableEntityFixture extends ManagedObject
 final class TemporalVariableResolutionTest extends TestCase
 {
     private const string entityName = "TemporalVariable";
-    /** @var list<string> */
-    private array $storePaths = [];
+    /** @var ArrayClass<URL> */
+    private ArrayClass $storeURLs {
+        get => $this->storeURLs ??= new ArrayClass();
+    }
     private AccessPolicy $previousAccessPolicy;
 
     #[Override]
@@ -67,14 +71,13 @@ final class TemporalVariableResolutionTest extends TestCase
     protected function tearDown(): void
     {
         Application::shared()->accessPolicy = $this->previousAccessPolicy;
-        foreach ($this->storePaths as $storePath) {
-            if (file_exists($storePath)) {
-                unlink($storePath);
-            }
-        }
+        $this->storeURLs->forEach(FileManager::default()->removeItem(...));
     }
 
-    /** @throws Exception */
+    /**
+     * @return ManagedObjectContext
+     * @throws Exception
+     */
     private function context(): ManagedObjectContext
     {
         $creationDate = new AttributeDescription();
@@ -93,9 +96,9 @@ final class TemporalVariableResolutionTest extends TestCase
         $model = new ManagedObjectModel();
         $model->entities = new ArrayClass([$entity]);
         $coordinator = new PersistentStoreCoordinator($model);
-        $storePath = sys_get_temp_dir() . "/temporal-variable-resolution-" . uniqid("", true) . ".xml";
-        $this->storePaths[] = $storePath;
-        $storeURL = new URL("file:///" . str_replace("\\", "/", $storePath));
+        $identifier = new UUID()->uuidString;
+        $storeURL = FileManager::default()->temporaryDirectory->appendingPathComponent("temporal-variable-resolution-$identifier.xml");
+        $this->storeURLs->append($storeURL);
         $coordinator->addPersistentStoreWithType(PersistentStoreType::xml, null, $storeURL);
 
         $context = new ManagedObjectContext();
@@ -112,7 +115,10 @@ final class TemporalVariableResolutionTest extends TestCase
         return $context;
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @return ModelDescriptor
+     * @throws ReflectionException
+     */
     private function descriptor(): ModelDescriptor
     {
         $attributes = new Dictionary([
@@ -126,7 +132,10 @@ final class TemporalVariableResolutionTest extends TestCase
         return $descriptor;
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param AbstractTool $tool
+     * @throws ReflectionException
+     */
     private function disableSecurity(AbstractTool $tool): void
     {
         $policy = new FieldLevelSecurityPolicy(new AuthorizationContext(null, new ArrayClass(), false));

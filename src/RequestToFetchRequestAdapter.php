@@ -47,6 +47,10 @@ final class RequestToFetchRequestAdapter
         }
     }
 
+    /**
+     * @param Request $request
+     * @param ManagedObjectContext $context
+     */
     public function __construct(private readonly Request $request, private readonly ManagedObjectContext $context)
     {
     }

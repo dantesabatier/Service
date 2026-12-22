@@ -41,6 +41,7 @@ final class ToolCallToFetchRequestAdapter
     }
 
     /**
+     * @return FetchRequest
      * @throws Exception
      */
     private function build(): FetchRequest
@@ -79,6 +80,7 @@ final class ToolCallToFetchRequestAdapter
     }
 
     /**
+     * @param mixed $sortDescriptors
      * @return ArrayClass<SortDescriptor>|null
      */
     private function sortDescriptors(mixed $sortDescriptors): ?ArrayClass
@@ -90,6 +92,8 @@ final class ToolCallToFetchRequestAdapter
     }
 
     /**
+     * @param mixed $properties
+     * @param EntityDescription $entity
      * @return ArrayClass<ExpressionDescription|string>|null
      * @throws Exception
      */
@@ -103,6 +107,8 @@ final class ToolCallToFetchRequestAdapter
 
     /**
      * @param Dictionary<mixed> $property
+     * @param EntityDescription $entity
+     * @return ExpressionDescription|null
      * @throws Exception
      */
     private function expressionDescription(Dictionary $property, EntityDescription $entity): ?ExpressionDescription

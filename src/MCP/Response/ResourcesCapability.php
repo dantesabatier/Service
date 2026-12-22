@@ -10,6 +10,10 @@ use Override;
 /** @internal */
 final readonly class ResourcesCapability implements JsonSerializable
 {
+    /**
+     * @param bool $listChanged
+     * @param bool $subscribe
+     */
     public function __construct(public bool $listChanged = false, public bool $subscribe = false)
     {
     }

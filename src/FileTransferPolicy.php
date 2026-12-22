@@ -42,6 +42,7 @@ interface FileTransferPolicy
      * The framework never assembles this location itself, which is what keeps the root fixed: an implementation is free to place the directory wherever it likes, but the request only ever chooses among what the implementation offers.
      *
      * @param string $directory The subdirectory the request asked for, as a single path component.
+     * @return URL|null
      */
     public function directoryURL(string $directory): ?URL;
 

@@ -148,8 +148,9 @@ final class AuthenticationManager extends Responder
     }
 
     /**
-     * Issues the token returned in the body: one with both technical scopes, or only the access one when the refresh token is issued apart, in its cookie.
-     *
+     * @param Authorizable $user
+     * @param string $privateKey
+     * @return string
      * @throws Exception
      */
     private function issueToken(Authorizable $user, string $privateKey): string

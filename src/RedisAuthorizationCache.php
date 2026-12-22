@@ -28,6 +28,11 @@ final readonly class RedisAuthorizationCache implements AuthorizationCache
 {
     private Redis $redis;
 
+    /**
+     * @param string $host The Redis server host.
+     * @param int $port The Redis server port.
+     * @param int $ttl Seconds an entry lives before it is resolved again.
+     */
     public function __construct(string $host = "127.0.0.1", int $port = 6379, private int $ttl = 3600)
     {
         $this->redis = new Redis();

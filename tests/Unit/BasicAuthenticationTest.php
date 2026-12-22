@@ -48,7 +48,11 @@ final class BasicAuthenticationTest extends TestCase
         $this->assertFalse($this->authentication(base64_encode("ma\xF1ana:secret"))->isValid);
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param string $headerValue
+     * @return BasicAuthentication
+     * @throws ReflectionException
+     */
     private function authentication(string $headerValue): BasicAuthentication
     {
         $context = new AuthenticationContext(

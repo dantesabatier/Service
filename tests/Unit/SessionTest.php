@@ -269,7 +269,10 @@ final class SessionTest extends TestCase
         $this->assertFalse(FileManager::default()->fileExists($storageURL->path));
     }
 
-    /** @throws Exception */
+    /**
+     * @return URL
+     * @throws Exception
+     */
     private function scratchStorage(): URL
     {
         $storageURL = FileManager::default()->temporaryDirectory->appendingPathComponent(new UUID()->uuidString)->appendingPathComponent("Session");

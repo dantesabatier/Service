@@ -43,7 +43,10 @@ final class DescribeModelToolTest extends TestCase
         return new EntitySchema($name, "App\\Model\\$name", "the $name", ["alias-$name"], $attributes, $relationships, $abstract);
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @return DescribeModelTool
+     * @throws ReflectionException
+     */
     private function makeTool(): DescribeModelTool
     {
         /** @var Dictionary<EntitySchema> $entities */
@@ -63,6 +66,8 @@ final class DescribeModelToolTest extends TestCase
     }
 
     /**
+     * @param DescribeModelTool $tool
+     * @param Dictionary<mixed> $arguments
      * @return array<string, mixed>
      * @throws JsonException
      * @throws Exception

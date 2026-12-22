@@ -7,8 +7,6 @@ namespace Sabatier\Service;
 use Override;
 
 /**
- * Counts the rows the subject may read.
- *
  * @internal
  * @extends FetchPersistentSpaceOperation<int>
  */

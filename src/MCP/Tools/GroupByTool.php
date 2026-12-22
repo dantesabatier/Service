@@ -35,6 +35,7 @@ class GroupByTool extends FetchTool
 
     /**
      * @param int $rowCount How many rows came back.
+     * @return string
      */
     #[Override]
     protected function summary(int $rowCount): string

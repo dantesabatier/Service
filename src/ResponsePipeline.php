@@ -24,7 +24,10 @@ use Sabatier\Foundation\Set;
  */
 final readonly class ResponsePipeline
 {
-    /** @param Set<class-string<ResponseTransformer>> $transformers */
+    /**
+     * @param Set<class-string<ResponseTransformer>> $transformers
+     * @param ResponseTransformerContext $context The request and the policies every transformer reads.
+     */
     public function __construct(private Set $transformers, private ResponseTransformerContext $context = new ResponseTransformerContext())
     {
     }

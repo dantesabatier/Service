@@ -17,6 +17,10 @@ abstract class JSONWebTokenDecoderStrategy extends JSONWebTokenCoderStrategy
         get;
     }
 
+    /**
+     * @param OpenSSLAsymmetricKey|string $key The key that verifies the signature.
+     * @param string $issuer The issuer expected in a token that declares one, or an empty string to accept any.
+     */
     public function __construct(OpenSSLAsymmetricKey|string $key, public readonly string $issuer = "")
     {
         parent::__construct($key);
@@ -54,8 +58,6 @@ abstract class JSONWebTokenDecoderStrategy extends JSONWebTokenCoderStrategy
     }
 
     /**
-     * Verifies the provided signature against the unsigned data, header, and payload.
-     *
      * @param string $unsigned The data that was signed.
      * @param string $signature The signature to be verified.
      * @param string $header The header information associated with the signature.

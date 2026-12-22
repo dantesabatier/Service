@@ -27,15 +27,15 @@ use const Sabatier\Service\MCPInstructionsFilenameKey;
  */
 final class MCPInstructionsProvider
 {
+    private string $instructions {
+        get => $this->instructions ??= new BaseInstructionsBuilder()->build($this->appInstructions());
+    }
+
     /**
      * @param string|null $filename Bundle resource holding the app's domain instructions. Null resolves the MCP server's own.
      */
     public function __construct(private readonly ?string $filename = null)
     {
-    }
-
-    private string $instructions {
-        get => $this->instructions ??= new BaseInstructionsBuilder()->build($this->appInstructions());
     }
 
     public function build(): string

@@ -15,18 +15,18 @@ use Sabatier\Foundation\Date;
 use Sabatier\Foundation\Nil;
 use Sabatier\Service\AccessConditionResolver;
 
-// --- Fixture ---
-
-class DateConditionFixture extends ManagedObject
+final class DateConditionFixture extends ManagedObject
 {
     public string $day = "";
 }
 
-// --- Tests ---
-
 final class AccessConditionResolverTest extends TestCase
 {
-    /** @throws ReflectionException */
+    /**
+     * @param string $day
+     * @return DateConditionFixture
+     * @throws ReflectionException
+     */
     private function makeResource(string $day): DateConditionFixture
     {
         /** @var DateConditionFixture $resource */

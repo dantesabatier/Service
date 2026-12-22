@@ -26,6 +26,8 @@ final readonly class MethodDispatcher
     }
 
     /**
+     * @param RPCMessage $message
+     * @return mixed
      * @throws Throwable
      */
     public function dispatch(RPCMessage $message): mixed

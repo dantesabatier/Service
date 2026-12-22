@@ -17,6 +17,7 @@ use Sabatier\Foundation\Predicates\Expression;
 use Sabatier\Foundation\Predicates\PredicateOperatorType;
 use Sabatier\Foundation\Set;
 
+/** Builds the authorization scopes a token carries from the roles of its user. */
 final class AuthorizationScopeBuilder
 {
     private InterfaceImplementorResolver $implementorResolver {
@@ -27,11 +28,14 @@ final class AuthorizationScopeBuilder
         get => $this->authorizationClass ??= $this->implementorResolver->resolve(Authorization::class);
     }
 
+    /** @param ManagedObjectModel $managedObjectModel The model that declares the authorizable and authorization entities. */
     public function __construct(private readonly ManagedObjectModel $managedObjectModel)
     {
     }
 
     /**
+     * @param Authorizable $subject
+     * @param ManagedObjectContext $context
      * @return ArrayClass<non-empty-string>
      * @throws Exception
      */

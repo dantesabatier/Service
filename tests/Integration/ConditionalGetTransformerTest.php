@@ -67,8 +67,6 @@ final class ConditionalGetTransformerTest extends TestCase
         return "\"" . md5($body) . "\"";
     }
 
-    // --- Conditions that skip the ETag ---
-
     #[Test]
     public function noETagWhenNoCacheControlHeader(): void
     {
@@ -130,8 +128,6 @@ final class ConditionalGetTransformerTest extends TestCase
         $this->assertSame($body, $result->body);
     }
 
-    // --- Generated ETag ---
-
     #[Test]
     public function eTagAddedForCacheableGetResponse(): void
     {
@@ -164,8 +160,6 @@ final class ConditionalGetTransformerTest extends TestCase
         $this->assertNotNull($result->allHeaderFields["ETag"]);
     }
 
-    // --- 304 Not Modified ---
-
     #[Test]
     public function returns304WhenIfNoneMatchMatchesETag(): void
     {
@@ -197,8 +191,6 @@ final class ConditionalGetTransformerTest extends TestCase
         $result = $this->transform($this->response("body"), $this->request("\"different-etag\""));
         $this->assertSame(HTTPStatusCode::ok, $result->statusCode);
     }
-
-    // --- Headers in the 304 response ---
 
     #[Test]
     public function notModifiedResponsePreservesETagHeader(): void

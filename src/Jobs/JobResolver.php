@@ -39,7 +39,10 @@ final readonly class JobResolver
         return $this->fileURLs($directoryURL)->map(fn(URL $url): string => /** @var class-string<Job> */ "App\\" . JobsDirectory . "\\" . FileManager::default()->displayName($url->path))->filter($this->isValidJobClass(...))->map(fn(string $class): Job => new $class());
     }
 
-    /** @return ArrayClass<URL> */
+    /**
+     * @param URL $directoryURL
+     * @return ArrayClass<URL>
+     */
     private function fileURLs(URL $directoryURL): ArrayClass
     {
         return FileManager::default()->contentsOfDirectory($directoryURL, null, DirectoryEnumerationOptions::skipsHiddenFiles)->filter(fn(URL $url): bool => string_is_equal($url->pathExtension, "php", CompareOptions::caseInsensitive));

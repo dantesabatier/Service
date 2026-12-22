@@ -9,6 +9,7 @@ use Override;
 /** @internal */
 final readonly class JSONWebTokenScopeEvaluator implements AuthenticationAccessEvaluator
 {
+    /** @param string $requiredScope */
     public function __construct(private string $requiredScope)
     {
     }

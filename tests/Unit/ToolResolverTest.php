@@ -46,8 +46,7 @@ final class ToolResolverTest extends TestCase
     #[Test]
     public function describeModelLeadsTheCatalogue(): void
     {
-        // The model schema is what an agent has to read before it can name an entity in any other
-        // call, so it is offered first.
+        // The model schema is what an agent has to read before it can name an entity in any other call, so it is offered first.
         $this->assertInstanceOf(DescribeModelTool::class, $this->resolve()->first);
     }
 
@@ -109,7 +108,11 @@ final class ToolResolverTest extends TestCase
         $this->assertFalse($this->isValidToolClass(AbstractTool::class));
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param string $className
+     * @return bool
+     * @throws ReflectionException
+     */
     private function isValidToolClass(string $className): bool
     {
         $resolver = new ToolResolver(new ReflectionClass(ManagedObjectContext::class)->newInstanceWithoutConstructor(), new ReflectionClass(ModelDescriptor::class)->newInstanceWithoutConstructor());

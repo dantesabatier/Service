@@ -51,7 +51,10 @@ final class PersistentStoreFileProtectionDefaultTest extends TestCase
         UserDefaults::standard()->register(new Dictionary([PersistentStoreFileProtectionKey => FileProtectionType::none]));
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @return mixed
+     * @throws ReflectionException
+     */
     private function configuredProtection(): mixed
     {
         $container = new PersistentContainer("probe", new ManagedObjectModel());

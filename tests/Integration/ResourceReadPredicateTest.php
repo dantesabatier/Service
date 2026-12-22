@@ -24,64 +24,60 @@ use Sabatier\Service\FieldLevelSecurityPolicy;
 use Sabatier\Service\Owner;
 use Sabatier\Service\Readable;
 
-// --- Fixtures ---
-
 #[Readable(where: "day == \$TODAY")]
-class TodayGuardedResourceFixture extends ManagedObject
+final class TodayGuardedResourceFixture extends ManagedObject
 {
 }
 
 #[Readable(where: "\$REMOTE_ADDRESS == %@", arguments: ["127.0.0.1"])]
-class RemoteAddressGuardedResourceFixture extends ManagedObject
+final class RemoteAddressGuardedResourceFixture extends ManagedObject
 {
 }
 
 #[Readable]
-class BareReadableResourceFixture extends ManagedObject
+final class BareReadableResourceFixture extends ManagedObject
 {
 }
 
-class UnguardedResourceFixture extends ManagedObject
+final class UnguardedResourceFixture extends ManagedObject
 {
 }
 
 #[Readable(["Finance"])]
-class RoleGuardedResourceFixture extends ManagedObject
+final class RoleGuardedResourceFixture extends ManagedObject
 {
 }
 
 #[Readable(["Finance"], where: "day == \$TODAY")]
-class RoleAndConditionGuardedResourceFixture extends ManagedObject
+final class RoleAndConditionGuardedResourceFixture extends ManagedObject
 {
 }
 
 #[Readable(["Finance"], AuthorizationScope::own)]
-class OwnScopedResourceFixture extends ManagedObject
+final class OwnScopedResourceFixture extends ManagedObject
 {
     #[Owner]
     public ?Authorizable $createdBy = null;
 }
 
 #[Readable(["Finance"], AuthorizationScope::own)]
-class OwnScopedWithoutOwnerFieldResourceFixture extends ManagedObject
+final class OwnScopedWithoutOwnerFieldResourceFixture extends ManagedObject
 {
 }
 
 #[Readable(["Finance"], AuthorizationScope::own, where: "day == \$TODAY")]
-class OwnScopedAndConditionResourceFixture extends ManagedObject
+final class OwnScopedAndConditionResourceFixture extends ManagedObject
 {
     #[Owner]
     public ?Authorizable $createdBy = null;
 }
 
 #[Readable(scope: AuthorizationScope::own)]
-class OwnScopedAnyRoleResourceFixture extends ManagedObject
+final class OwnScopedAnyRoleResourceFixture extends ManagedObject
 {
     #[Owner]
     public ?Authorizable $createdBy = null;
 }
-
-// --- Tests ---
 
 final class ResourceReadPredicateTest extends TestCase
 {
@@ -94,22 +90,26 @@ final class ResourceReadPredicateTest extends TestCase
     private function makeRole(string $name): AuthorizableRole
     {
         return new class($name) implements AuthorizableRole {
-            public function __construct(private readonly string $roleName) {}
             public string $name { get => $this->roleName; }
             public Set $authorizations { get => new Set(); }
+
+            /** @param string $roleName */
+            public function __construct(private readonly string $roleName) {}
         };
     }
 
     private function makeUser(string ...$roleNames): Authorizable
     {
-        $roles = new Set(array_map(fn(string $name): AuthorizableRole => $this->makeRole($name), $roleNames));
+        $roles = new Set($roleNames)->map(fn(string $name): AuthorizableRole => $this->makeRole($name));
         return new class($roles) implements Authorizable {
-            public function __construct(private readonly Set $userRoles) {}
             public string $username { get => "user"; }
             public ?string $password { get => null; }
             public bool $isEnabled { get => true; }
             public int $refreshTokenVersion { get => 1; set {} }
             public Set $roles { get => $this->userRoles; }
+
+            /** @param Set<AuthorizableRole> $userRoles */
+            public function __construct(private readonly Set $userRoles) {}
             #[Override]
             public function isEqual(mixed $other): bool { return $this === $other; }
             #[Override]
@@ -200,8 +200,6 @@ final class ResourceReadPredicateTest extends TestCase
         $this->assertInstanceOf(ComparisonPredicate::class, $predicate, "an admitted role is still narrowed by the rule's condition");
         $this->assertSame("day", $predicate->leftExpression->keyPath);
     }
-
-    // --- scope ---
 
     /** @throws Exception */
     #[Test]

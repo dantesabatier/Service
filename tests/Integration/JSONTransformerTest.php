@@ -22,7 +22,11 @@ final class JSONTransformerTest extends TestCase
         return $response;
     }
 
-    /** @throws JsonException */
+    /**
+     * @param Response $response
+     * @return Response
+     * @throws JsonException
+     */
     private function transform(Response $response): Response
     {
         return new JSONTransformer($response, new ResponseTransformerContext())->response;

@@ -59,6 +59,7 @@ final class MutatingToolArgumentTest extends TestCase
     /**
      * @param class-string<AbstractTool> $toolClass
      * @param array<string, mixed> $arguments
+     * @param string $expected
      * @throws Exception
      */
     #[Test]
@@ -83,6 +84,7 @@ final class MutatingToolArgumentTest extends TestCase
 
     /**
      * @param class-string<AbstractTool> $toolClass
+     * @param string $name
      * @param list<string> $required
      * @throws ReflectionException
      */
@@ -143,6 +145,7 @@ final class MutatingToolArgumentTest extends TestCase
 
     /**
      * @param class-string<AbstractTool> $toolClass
+     * @return AbstractTool
      * @throws ReflectionException
      */
     private function tool(string $toolClass): AbstractTool

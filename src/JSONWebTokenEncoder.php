@@ -11,6 +11,7 @@ use Exception;
  */
 final readonly class JSONWebTokenEncoder
 {
+    /** @param JSONWebTokenEncoderStrategy $strategy The algorithm that encodes and signs the token. */
     public function __construct(private JSONWebTokenEncoderStrategy $strategy)
     {
     }

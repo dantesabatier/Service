@@ -9,6 +9,7 @@ namespace Sabatier\Service;
  */
 final readonly class JSONWebTokenDecoder
 {
+    /** @param JSONWebTokenDecoderStrategy $strategy The algorithm that verifies and decodes the token. */
     public function __construct(private JSONWebTokenDecoderStrategy $strategy)
     {
     }

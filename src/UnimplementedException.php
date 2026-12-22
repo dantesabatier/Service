@@ -13,6 +13,7 @@ use Sabatier\Foundation\Networking\HTTPStatusCode;
  */
 final class UnimplementedException extends InvalidRequestException
 {
+    /** @param string $message The reason the client reads. */
     public function __construct(string $message = "")
     {
         parent::__construct($message, HTTPStatusCode::unimplemented);

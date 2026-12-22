@@ -36,6 +36,14 @@ use Sabatier\Foundation\ProcessInfo;
  */
 final readonly class SecurityHeadersPolicy
 {
+    /**
+     * @param string|null $contentSecurityPolicy The `Content-Security-Policy` value, or `null` to omit the header.
+     * @param string|null $strictTransportSecurity The `Strict-Transport-Security` value, or `null` to omit the header.
+     * @param string|null $xContentTypeOptions The `X-Content-Type-Options` value, or `null` to omit the header.
+     * @param string|null $xFrameOptions The `X-Frame-Options` value, or `null` to omit the header.
+     * @param string|null $referrerPolicy The `Referrer-Policy` value, or `null` to omit the header.
+     * @param string|null $permissionsPolicy The `Permissions-Policy` value, or `null` to omit the header.
+     */
     public function __construct(public ?string $contentSecurityPolicy = null, public ?string $strictTransportSecurity = null, public ?string $xContentTypeOptions = null, public ?string $xFrameOptions = null, public ?string $referrerPolicy = null, public ?string $permissionsPolicy = null)
     {
     }

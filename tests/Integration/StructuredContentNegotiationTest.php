@@ -74,9 +74,7 @@ final class StructuredContentNegotiationTest extends TestCase
     }
 
     /**
-     * Stores a session on the given revision, reads it back through the guard as the responder does, and returns the
-     * serialized `tools/call` envelope the client would be sent.
-     *
+     * @param string $protocolVersion
      * @return array<array-key, mixed>
      * @throws Throwable
      */

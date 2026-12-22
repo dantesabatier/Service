@@ -25,9 +25,7 @@ use Sabatier\Service\Owner;
 use Sabatier\Service\Readable;
 use Sabatier\Service\Writable;
 
-// --- Fixtures ---
-
-class OpenEntityFixture extends ManagedObject
+final class OpenEntityFixture extends ManagedObject
 {
     #[Readable]
     public string $name = "";
@@ -37,7 +35,7 @@ class OpenEntityFixture extends ManagedObject
     public string $summary = "";
 }
 
-class RoleRestrictedEntityFixture extends ManagedObject
+final class RoleRestrictedEntityFixture extends ManagedObject
 {
     #[Readable]
     public string $name = "";
@@ -49,13 +47,13 @@ class RoleRestrictedEntityFixture extends ManagedObject
     public string $adminNote = "";
 }
 
-class PlainEntityFixture extends ManagedObject
+final class PlainEntityFixture extends ManagedObject
 {
     public string $name = "";
     public float $price = 0.0;
 }
 
-class OwnedEntityFixture extends ManagedObject
+final class OwnedEntityFixture extends ManagedObject
 {
     #[Owner]
     public ?Authorizable $createdBy = null;
@@ -64,7 +62,7 @@ class OwnedEntityFixture extends ManagedObject
     public string $secret = "";
 }
 
-class ConditionEntityFixture extends ManagedObject
+final class ConditionEntityFixture extends ManagedObject
 {
     public string $status = "";
 
@@ -72,29 +70,31 @@ class ConditionEntityFixture extends ManagedObject
     public string $body = "";
 }
 
-// --- Tests ---
-
 final class FieldSecurityFilterTest extends TestCase
 {
     private function makeRole(string $name): AuthorizableRole
     {
         return new class($name) implements AuthorizableRole {
-            public function __construct(private readonly string $_name) {}
             public string $name { get => $this->_name; }
             public Set $authorizations { get => new Set(); }
+
+            /** @param string $_name */
+            public function __construct(private readonly string $_name) {}
         };
     }
 
     private function makeUser(string ...$roleNames): Authorizable
     {
-        $roles = new Set(array_map(fn(string $n) => $this->makeRole($n), $roleNames));
+        $roles = new Set($roleNames)->map(fn(string $name): AuthorizableRole => $this->makeRole($name));
         return new class($roles) implements Authorizable {
-            public function __construct(private readonly Set $userRoles) {}
             public string $username { get => "user"; }
             public ?string $password { get => null; }
             public bool $isEnabled { get => true; }
             public int $refreshTokenVersion { get => 1; set {} }
             public Set $roles { get => $this->userRoles; }
+
+            /** @param Set<AuthorizableRole> $userRoles */
+            public function __construct(private readonly Set $userRoles) {}
             #[Override]
             public function isEqual(mixed $other): bool { return $this === $other; }
             #[Override]
@@ -115,9 +115,9 @@ final class FieldSecurityFilterTest extends TestCase
     }
 
     /**
-     * Creates an OwnedEntityFixture with the minimal CoreData stubs needed so that
-     * ManagedObject::valueForKey() can fall through to ObjectClass::valueForKey(),
-     * which reads the PHP property directly.
+     * Without these stubs ManagedObject::valueForKey() never falls through to the PHP property.
+     * @param Authorizable|null $owner
+     * @return OwnedEntityFixture
      * @throws ReflectionException
      */
     private function makeOwnedResource(?Authorizable $owner): OwnedEntityFixture
@@ -131,8 +131,6 @@ final class FieldSecurityFilterTest extends TestCase
         $resource->createdBy = $owner;
         return $resource;
     }
-
-    // --- FieldRule ---
 
     #[Test]
     public function allowsRolesWhenRoleSetIsEmpty(): void
@@ -167,8 +165,6 @@ final class FieldSecurityFilterTest extends TestCase
     {
         $this->assertFalse(new FieldRule(new Set(), AuthorizationScope::all)->requiresOwner);
     }
-
-    // --- filterRead ---
 
     /** @throws Exception */
     #[Test]
@@ -238,16 +234,14 @@ final class FieldSecurityFilterTest extends TestCase
     #[Test]
     public function filterReadIgnoresFieldsNotPresentInData(): void
     {
-        $data = new Dictionary(["name" => "Product"]); // price absent
+        $data = new Dictionary(["name" => "Product"]);
         $result = new FieldSecurityFilter(
             $this->makeResource(RoleRestrictedEntityFixture::class),
             $this->makeUser()
         )->filterRead($data);
         $this->assertSame("Product", $result["name"]);
-        $this->assertNull($result["price"]); // absent, not filtered
+        $this->assertNull($result["price"]);
     }
-
-    // --- filterWrite ---
 
     /** @throws Exception */
     #[Test]
@@ -272,8 +266,6 @@ final class FieldSecurityFilterTest extends TestCase
         )->filterWrite($data);
         $this->assertSame("secret", $result["adminNote"]);
     }
-
-    // --- Own scope ---
 
     /** @throws Exception */
     #[Test]
@@ -310,9 +302,11 @@ final class FieldSecurityFilterTest extends TestCase
         $this->assertSame("classified", $result["secret"]);
     }
 
-    // --- Attribute-based condition (where) ---
-
-    /** @throws ReflectionException */
+    /**
+     * @param string $status
+     * @return ConditionEntityFixture
+     * @throws ReflectionException
+     */
     private function makeConditionResource(string $status): ConditionEntityFixture
     {
         /** @var ConditionEntityFixture $resource */

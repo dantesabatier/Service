@@ -26,6 +26,7 @@ interface MCPSessionStore
      * Returns the stored session for the given key, or null if not found or expired.
      *
      * @param string $key The scoped session key.
+     * @return MCPSession|null
      */
     public function get(string $key): ?MCPSession;
 

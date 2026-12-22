@@ -245,6 +245,7 @@ class Application extends Responder
     }
 
     /**
+     * @param Notification $notification
      * @throws Exception
      */
     private function handleAuthorizationEntitiesWillSave(Notification $notification): void
@@ -255,6 +256,7 @@ class Application extends Responder
     }
 
     /**
+     * @param Notification $notification
      * @throws Exception
      */
     private function handleAuthorizationEntitiesDidSave(Notification $notification): void
@@ -270,6 +272,7 @@ class Application extends Responder
     }
 
     /**
+     * @param Notification $notification
      * @throws Exception
      */
     private function handlePersistentStoreRemoteChange(Notification $notification): void

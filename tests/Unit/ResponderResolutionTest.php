@@ -14,8 +14,6 @@ use Sabatier\Service\NoCacheHeaderTransformer;
 use Sabatier\Service\ResponderResolution;
 use Sabatier\Service\ResponseHeaderSanitizerTransformer;
 
-// --- Fixtures ---
-
 #[Endpoint("/products")]
 final class ProductsFixture {}
 
@@ -40,12 +38,8 @@ final class UsersFixture
 
 final class NoAttributeFixture {}
 
-// --- Tests ---
-
 final class ResponderResolutionTest extends TestCase
 {
-    // --- #[Endpoint] matching ---
-
     #[Test]
     public function matchesTrueForExplicitEndpointPath(): void
     {
@@ -95,8 +89,6 @@ final class ResponderResolutionTest extends TestCase
         $this->assertTrue($r->transformers->contains(fn(string $t) => $t === JSONTransformer::class));
     }
 
-    // --- #[Action] matching ---
-
     #[Test]
     public function matchesTrueForImplicitActionPath(): void
     {
@@ -133,8 +125,6 @@ final class ResponderResolutionTest extends TestCase
         $this->assertTrue($r->transformers->contains(fn(string $t) => $t === NoCacheHeaderTransformer::class));
     }
 
-    // --- Sin atributos ---
-
     #[Test]
     public function matchesFalseWhenNoAttributes(): void
     {
@@ -148,8 +138,6 @@ final class ResponderResolutionTest extends TestCase
         $r = new ResponderResolution(NoAttributeFixture::class, "/anything");
         $this->assertNull($r->selector);
     }
-
-    // --- ResponseHeaderSanitizerTransformer siempre presente ---
 
     #[Test]
     public function sanitizerTransformerAlwaysPresentOnMatch(): void

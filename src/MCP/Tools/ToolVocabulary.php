@@ -41,6 +41,10 @@ final class ToolVocabulary
     /** @var array<string, mixed> The `"tools"` section of the base `en` vocabulary, used as fallback. */
     private readonly array $baseTools;
 
+    /**
+     * @param array<string, mixed> $localized
+     * @param array<string, mixed> $base
+     */
     private function __construct(array $localized, array $base)
     {
         $this->tools = $localized["tools"] ?? [];
@@ -52,6 +56,7 @@ final class ToolVocabulary
      * base `en` file for fallback.
      *
      * @param Bundle $bundle The bundle that owns the tool being localized.
+     * @return self
      */
     public static function forBundle(Bundle $bundle): self
     {
@@ -70,6 +75,7 @@ final class ToolVocabulary
      *
      * @param string $name The tool's technical name (the `"tools"` section key).
      * @param string $field Either `"title"` or `"description"`.
+     * @return string|null
      */
     public function localize(string $name, string $field): ?string
     {

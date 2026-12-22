@@ -37,12 +37,14 @@ final class OwnerResolver
         }
     }
 
+    /** @param ManagedObject $resource */
     public function __construct(private readonly ManagedObject $resource)
     {
     }
 
     /**
      * @param class-string $className
+     * @return string|null
      * @throws Exception
      */
     public static function getOwnerFieldName(string $className): ?string
@@ -83,6 +85,7 @@ final class OwnerResolver
      * Null when the class declares no owner, or when the chain never reaches one.
      *
      * @param class-string $className
+     * @return string|null
      * @throws Exception
      */
     public static function getOwnerKeyPath(string $className): ?string

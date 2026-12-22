@@ -13,6 +13,7 @@ use Stringable;
  */
 final readonly class JSONWebTokenSignature implements Stringable, JsonSerializable
 {
+    /** @param string $value The raw signature. */
     public function __construct(public string $value = "")
     {
     }

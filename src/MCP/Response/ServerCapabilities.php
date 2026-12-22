@@ -10,6 +10,10 @@ use Override;
 /** @internal */
 final readonly class ServerCapabilities implements JsonSerializable
 {
+    /**
+     * @param ToolsCapability $tools
+     * @param ResourcesCapability $resources
+     */
     public function __construct(public ToolsCapability $tools, public ResourcesCapability $resources = new ResourcesCapability())
     {
     }

@@ -14,29 +14,23 @@ use Sabatier\Service\Readable;
 use Sabatier\Service\ResourceRule;
 use Sabatier\Service\Writable;
 
-// --- Fixtures ---
-
 #[Readable(["Finance"], where: "status != %@", arguments: ["archived"])]
 #[Writable(["Admin"], AuthorizationScope::own)]
-class ResourceRuleGuardedFixture extends ManagedObject
+final class ResourceRuleGuardedFixture extends ManagedObject
 {
 }
 
-class ResourceRuleUnguardedFixture extends ManagedObject
+final class ResourceRuleUnguardedFixture extends ManagedObject
 {
 }
 
 #[Readable]
-class ResourceRuleOpenFixture extends ManagedObject
+final class ResourceRuleOpenFixture extends ManagedObject
 {
 }
 
-// --- Tests ---
-
 final class ResourceRuleTest extends TestCase
 {
-    // --- allowsRoles ---
-
     #[Test]
     public function allowsAnyRoleWhenRoleSetIsEmpty(): void
     {
@@ -59,8 +53,6 @@ final class ResourceRuleTest extends TestCase
         $this->assertFalse($rule->allowsRoles(new Set(["User", "Guest"])));
     }
 
-    // --- requiresOwner ---
-
     #[Test]
     public function requiresOwnerTrueForOwnScope(): void
     {
@@ -72,8 +64,6 @@ final class ResourceRuleTest extends TestCase
     {
         $this->assertFalse(new ResourceRule(new Set(), AuthorizationScope::all)->requiresOwner);
     }
-
-    // --- resolve ---
 
     /** @throws Exception */
     #[Test]

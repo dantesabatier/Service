@@ -137,7 +137,12 @@ final class PredicateGuideFactoryTest extends TestCase
         $this->assertStringContainsString("Localized copy", (string)$examples->last);
     }
 
-    /** @throws Exception */
+    /**
+     * @param string $filename
+     * @param string $contents
+     * @param string|null $localization
+     * @throws Exception
+     */
     private function writeExamples(string $filename, string $contents, ?string $localization = null): void
     {
         $directoryURL = Bundle::main()->resourceURL ?? Bundle::main()->bundleURL;
@@ -150,7 +155,10 @@ final class PredicateGuideFactoryTest extends TestCase
         $this->useExamplesFilename($filename);
     }
 
-    /** @throws Exception */
+    /**
+     * @param string $filename
+     * @throws Exception
+     */
     private function useExamplesFilename(string $filename): void
     {
         $key = MCPPredicateExamplesFilenameKey;

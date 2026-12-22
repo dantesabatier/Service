@@ -49,6 +49,7 @@ abstract class AccessPolicy
      * @param ArrayClass<string> $scopes The authorization scopes carried by the user's token.
      * @param AuthorizationService $authorizationService The service that resolves the user's authorizations.
      * @param ManagedObjectContext $managedObjectContext The context in which the authorization is being evaluated.
+     * @return bool
      * @throws Exception
      */
     public function allowsAccess(string $resource, AuthorizationType $action, ?Authorizable $user, ArrayClass $scopes, AuthorizationService $authorizationService, ManagedObjectContext $managedObjectContext): bool

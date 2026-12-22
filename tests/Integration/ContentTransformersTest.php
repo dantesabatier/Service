@@ -19,8 +19,6 @@ final class ContentTransformersTest extends TestCase
         return new Response(new URL("http://localhost/"));
     }
 
-    // --- NoCacheHeaderTransformer ---
-
     #[Test]
     public function noCacheTransformerSetsCacheControlNoStore(): void
     {
@@ -50,8 +48,6 @@ final class ContentTransformersTest extends TestCase
         $result = new NoCacheHeaderTransformer($response, new ResponseTransformerContext())->response;
         $this->assertSame("no-store, no-cache, must-revalidate, max-age=0", $result->allHeaderFields["Cache-Control"]);
     }
-
-    // --- HTMLTransformer ---
 
     #[Test]
     public function htmlTransformerSetsContentType(): void

@@ -13,8 +13,6 @@ use Sabatier\Service\AuthorizationHeader;
 
 final class AuthorizationHeaderTest extends TestCase
 {
-    // --- Standard scheme parsing ---
-
     #[Test]
     public function bearerSchemeNameValueAndScheme(): void
     {
@@ -50,8 +48,6 @@ final class AuthorizationHeaderTest extends TestCase
         $this->assertSame(AuthenticationScheme::negotiate, $h->scheme);
     }
 
-    // --- Case normalization ---
-
     #[Test]
     public function lowercaseSchemeNormalizesToUcfirst(): void
     {
@@ -67,8 +63,6 @@ final class AuthorizationHeaderTest extends TestCase
         $this->assertSame("Basic", $h->name);
         $this->assertSame(AuthenticationScheme::basic, $h->scheme);
     }
-
-    // --- AWS special case ---
 
     #[Test]
     public function awsSchemePreservesFullCase(): void
@@ -86,8 +80,6 @@ final class AuthorizationHeaderTest extends TestCase
         $this->assertSame(AuthenticationScheme::aws, $h->scheme);
     }
 
-    // --- Unknown scheme ---
-
     #[Test]
     public function unknownSchemeFallsBackToBasicScheme(): void
     {
@@ -96,8 +88,6 @@ final class AuthorizationHeaderTest extends TestCase
         $this->assertSame(AuthenticationScheme::basic, $h->scheme);
     }
 
-    // --- rawValue ---
-
     #[Test]
     public function rawValueIsPreserved(): void
     {
@@ -105,16 +95,12 @@ final class AuthorizationHeaderTest extends TestCase
         $this->assertSame($raw, new AuthorizationHeader($raw)->rawValue);
     }
 
-    // --- Value with internal spaces ---
-
     #[Test]
     public function valueContainingSpacesIsKeptIntact(): void
     {
         $h = new AuthorizationHeader("Bearer part1 part2 part3");
         $this->assertSame("part1 part2 part3", $h->value);
     }
-
-    // --- Edge cases ---
 
     #[Test]
     public function emptyInputDefaultsToBasicWithEmptyValue(): void
@@ -127,7 +113,6 @@ final class AuthorizationHeaderTest extends TestCase
     #[Test]
     public function schemeWithoutValueDefaultsToBasic(): void
     {
-        // single word — preg_split produces only 1 component → fallback
         $h = new AuthorizationHeader("Bearer");
         $this->assertSame(AuthenticationScheme::basic, $h->scheme);
         $this->assertSame("", $h->value);

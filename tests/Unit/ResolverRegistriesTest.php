@@ -79,7 +79,10 @@ final class ResolverRegistriesTest extends TestCase
         yield "digest" => [AuthenticationScheme::digest, DigestAuthentication::class];
     }
 
-    /** @param class-string $expected */
+    /**
+     * @param AuthenticationScheme $scheme
+     * @param class-string $expected
+     */
     #[Test]
     #[DataProvider("schemeProvider")]
     public function eachSchemeResolvesToTheClassThatSupportsIt(AuthenticationScheme $scheme, string $expected): void
@@ -140,7 +143,10 @@ final class ResolverRegistriesTest extends TestCase
         yield "PUT" => [HTTPRequestMethod::put];
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param string $method
+     * @throws ReflectionException
+     */
     #[Test]
     #[DataProvider("unsupportedHistoryMethodProvider")]
     public function historyServesNeitherWritesNorUpdates(string $method): void
@@ -157,7 +163,11 @@ final class ResolverRegistriesTest extends TestCase
         $this->assertNotSame($resolver->strategy, $resolver->strategy);
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param string $method
+     * @return PersistentHistoryResponseStrategyResolver
+     * @throws ReflectionException
+     */
     private function historyResolver(string $method): PersistentHistoryResponseStrategyResolver
     {
         $request = new ReflectionClass(Request::class)->newInstanceWithoutConstructor();

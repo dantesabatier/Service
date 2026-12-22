@@ -15,6 +15,7 @@ use Sabatier\Service\MCP\Tools\ToolRegistry;
  */
 final readonly class ToolsListHandler
 {
+    /** @param ToolRegistry $registry */
     public function __construct(private ToolRegistry $registry)
     {
     }

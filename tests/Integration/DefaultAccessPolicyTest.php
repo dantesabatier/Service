@@ -90,7 +90,11 @@ final class DefaultAccessPolicyTest extends TestCase
         yield "a delete names the action" => [HTTPRequestMethod::delete, "perform this action"];
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param string $method
+     * @param string $expected
+     * @throws ReflectionException
+     */
     #[Test]
     #[DataProvider("methodProvider")]
     public function theRefusalIsWordedForWhatTheCallerTriedToDo(string $method, string $expected): void
@@ -139,7 +143,12 @@ final class DefaultAccessPolicyTest extends TestCase
         }
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param bool $isProtectedContentAvailable
+     * @param AccessEvaluator|null $failedEvaluator
+     * @return AuthenticationManager
+     * @throws ReflectionException
+     */
     private function manager(bool $isProtectedContentAvailable, ?AccessEvaluator $failedEvaluator): AuthenticationManager
     {
         $chain = new AccessEvaluatorChain(new ArrayClass());

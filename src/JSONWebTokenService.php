@@ -44,6 +44,10 @@ final class JSONWebTokenService
         }
     }
 
+    /**
+     * @param OpenSSLAsymmetricKey|string $key The key that signs and verifies the tokens.
+     * @param string|null $explicitIssuer The issuer to stamp and to expect, or `null` to read it from the environment.
+     */
     public function __construct(private readonly OpenSSLAsymmetricKey|string $key, private readonly ?string $explicitIssuer = null)
     {
     }

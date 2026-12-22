@@ -24,8 +24,6 @@ final class SecurityHeadersTransformerTest extends TestCase
         return new SecurityHeadersTransformer($response, new ResponseTransformerContext(securityHeadersPolicy: $policy))->response;
     }
 
-    // --- Sin política ---
-
     #[Test]
     public function noHeadersWhenNoPolicyInContext(): void
     {
@@ -35,8 +33,6 @@ final class SecurityHeadersTransformerTest extends TestCase
         $this->assertNull($headers["X-Frame-Options"]);
         $this->assertNull($headers["Content-Security-Policy"]);
     }
-
-    // --- Valores explícitos ---
 
     #[Test]
     public function allHeadersPresentWhenPolicyFullyConfigured(): void
@@ -58,8 +54,6 @@ final class SecurityHeadersTransformerTest extends TestCase
         $this->assertSame("geolocation=()", $headers["Permissions-Policy"]);
     }
 
-    // --- Valores nulos omiten el header ---
-
     #[Test]
     public function nullContentSecurityPolicyOmitsHeader(): void
     {
@@ -73,8 +67,6 @@ final class SecurityHeadersTransformerTest extends TestCase
         $policy = new SecurityHeadersPolicy(strictTransportSecurity: null);
         $this->assertNull($this->transform($this->response(), $policy)->allHeaderFields["Strict-Transport-Security"]);
     }
-
-    // --- Defaults del framework ---
 
     #[Test]
     public function defaultXContentTypeOptionsIsNosniff(): void
@@ -106,8 +98,6 @@ final class SecurityHeadersTransformerTest extends TestCase
         $this->assertStringContainsString("microphone=()", $value);
         $this->assertStringContainsString("geolocation=()", $value);
     }
-
-    // --- Idempotencia ---
 
     #[Test]
     public function existingHeadersAreOverwrittenByPolicy(): void

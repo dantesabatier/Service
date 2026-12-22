@@ -13,10 +13,12 @@ use Sabatier\Service\ResponsePipeline;
 use Sabatier\Service\ResponseTransformer;
 use Sabatier\Service\ResponseTransformerContext;
 
-// Transformers auxiliares para los tests
-
 final class AppendHeaderTransformer extends ResponseTransformer
 {
+    /**
+     * @param Response $response
+     * @param ResponseTransformerContext $context
+     */
     public function __construct(Response $response, ResponseTransformerContext $context = new ResponseTransformerContext())
     {
         $existing = (string)($response->allHeaderFields["X-Trace"] ?? "");
@@ -27,6 +29,10 @@ final class AppendHeaderTransformer extends ResponseTransformer
 
 final class AppendBTransformer extends ResponseTransformer
 {
+    /**
+     * @param Response $response
+     * @param ResponseTransformerContext $context
+     */
     public function __construct(Response $response, ResponseTransformerContext $context = new ResponseTransformerContext())
     {
         $existing = (string)($response->allHeaderFields["X-Trace"] ?? "");
@@ -37,6 +43,10 @@ final class AppendBTransformer extends ResponseTransformer
 
 final class SetBodyTransformer extends ResponseTransformer
 {
+    /**
+     * @param Response $response
+     * @param ResponseTransformerContext $context
+     */
     public function __construct(Response $response, ResponseTransformerContext $context = new ResponseTransformerContext())
     {
         $response->body = "transformed";

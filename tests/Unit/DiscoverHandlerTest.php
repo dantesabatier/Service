@@ -49,7 +49,10 @@ final class DiscoverHandlerTest extends TestCase
         $this->assertInstanceOf(DiscoverResult::class, $dispatcher->dispatch(new RPCMessage(1, "server/discover", new Dictionary())));
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @return MCPServerDescription
+     * @throws ReflectionException
+     */
     private function description(): MCPServerDescription
     {
         $description = new MCPServerDescription();

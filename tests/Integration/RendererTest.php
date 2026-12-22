@@ -119,6 +119,7 @@ final class RendererTest extends TestCase
 
     /**
      * @param array<string, string> $templates
+     * @return Renderer
      * @throws Exception
      */
     private function renderer(array $templates = []): Renderer

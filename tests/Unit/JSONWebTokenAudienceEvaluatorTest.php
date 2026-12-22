@@ -54,7 +54,13 @@ final class JSONWebTokenAudienceEvaluatorTest extends TestCase
         ProcessInfo::processInfo()->environment[MCPTokenAudienceKey] = $this->originalAudience;
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param string $path
+     * @param Authentication $authentication
+     * @param string $requiredAudience
+     * @return AccessEvaluationContext
+     * @throws ReflectionException
+     */
     private function context(string $path, Authentication $authentication, string $requiredAudience): AccessEvaluationContext
     {
         $_SERVER["REQUEST_URI"] = $path;
@@ -67,7 +73,11 @@ final class JSONWebTokenAudienceEvaluatorTest extends TestCase
         return $context;
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param string|null $audience
+     * @return Authentication
+     * @throws ReflectionException
+     */
     private function bearerWithAudience(?string $audience): Authentication
     {
         $authentication = new ReflectionClass(BearerAuthentication::class)->newInstanceWithoutConstructor();
@@ -78,7 +88,10 @@ final class JSONWebTokenAudienceEvaluatorTest extends TestCase
         return $authentication;
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @return Authentication
+     * @throws ReflectionException
+     */
     private function nonBearer(): Authentication
     {
         return new ReflectionClass(BasicAuthentication::class)->newInstanceWithoutConstructor();

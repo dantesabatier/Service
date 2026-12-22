@@ -10,6 +10,7 @@ use PHPUnit\Framework\TestCase;
 use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\Dictionary;
 use Sabatier\Foundation\Set;
+use Sabatier\Foundation\UUID;
 use Sabatier\Service\AuthorizationScope;
 use Sabatier\Service\AuthorizationType;
 use Sabatier\Service\Authorizable;
@@ -18,54 +19,53 @@ use Sabatier\Service\InMemoryAuthorizationCache;
 
 final class InMemoryAuthorizationCacheTest extends TestCase
 {
-    /** @var list<Authorizable> */
-    private array $usersToClean = [];
+    /** @var ArrayClass<Authorizable> */
+    private ArrayClass $usersToClean {
+        get => $this->usersToClean ??= new ArrayClass();
+    }
 
     #[Override]
     protected function tearDown(): void
     {
         $cache = new InMemoryAuthorizationCache();
-        foreach ($this->usersToClean as $user) {
-            $cache->invalidateAuthorizable($user);
-        }
+        $this->usersToClean->forEach($cache->invalidateAuthorizable(...));
     }
 
     private function makeUser(string $username): Authorizable
     {
         $user = new class($username) implements Authorizable {
-            public function __construct(private readonly string $_username) {}
             public string $username { get => $this->_username; }
             public ?string $password { get => null; }
             public bool $isEnabled { get => true; }
             public int $refreshTokenVersion { get => 1; set {} }
             public Set $roles { get => new Set(); }
+
+            /** @param string $_username */
+            public function __construct(private readonly string $_username) {}
             #[Override]
             public function isEqual(mixed $other): bool { return $this === $other; }
             #[Override]
             public static function defaultRepresentation(): Dictionary { return new Dictionary(); }
         };
-        $this->usersToClean[] = $user;
+        $this->usersToClean->append($user);
         return $user;
     }
 
+    /**
+     * @param string ...$names
+     * @return ArrayClass<CachedAuthorization>
+     */
     private function makeAuthorizations(string ...$names): ArrayClass
     {
-        return new ArrayClass(array_map(
-            fn(string $n) => new CachedAuthorization($n, AuthorizationType::read, AuthorizationScope::all),
-            $names
-        ));
+        return new ArrayClass($names)->map(fn(string $name): CachedAuthorization => new CachedAuthorization($name, AuthorizationType::read, AuthorizationScope::all));
     }
-
-    // --- Cache miss ---
 
     #[Test]
     public function returnsNullForUnknownUser(): void
     {
         $cache = new InMemoryAuthorizationCache();
-        $this->assertNull($cache->getAuthorizableAuthorizations($this->makeUser("unknown-" . uniqid())));
+        $this->assertNull($cache->getAuthorizableAuthorizations($this->makeUser(new UUID()->uuidString)));
     }
-
-    // --- Set then get ---
 
     #[Test]
     public function getReturnsAuthorizationsAfterSet(): void
@@ -76,8 +76,6 @@ final class InMemoryAuthorizationCacheTest extends TestCase
         $cache->setAuthorizableAuthorizations($user, $authorizations);
         $this->assertSame($authorizations, $cache->getAuthorizableAuthorizations($user));
     }
-
-    // --- Invalidate ---
 
     #[Test]
     public function getReturnsNullAfterInvalidate(): void
@@ -93,11 +91,9 @@ final class InMemoryAuthorizationCacheTest extends TestCase
     public function invalidatingUnknownUserDoesNotThrow(): void
     {
         $cache = new InMemoryAuthorizationCache();
-        $cache->invalidateAuthorizable($this->makeUser("nobody-" . uniqid()));
+        $cache->invalidateAuthorizable($this->makeUser(new UUID()->uuidString));
         $this->addToAssertionCount(1);
     }
-
-    // --- Isolation between users ---
 
     #[Test]
     public function usersAreKeyedByUsername(): void
@@ -127,8 +123,6 @@ final class InMemoryAuthorizationCacheTest extends TestCase
         $this->assertSame($bobAuth, $cache->getAuthorizableAuthorizations($bob));
     }
 
-    // --- Overwrite ---
-
     #[Test]
     public function setOverwritesExistingEntry(): void
     {
@@ -139,8 +133,6 @@ final class InMemoryAuthorizationCacheTest extends TestCase
         $cache->setAuthorizableAuthorizations($user, $updated);
         $this->assertSame($updated, $cache->getAuthorizableAuthorizations($user));
     }
-
-    // --- Shared static storage across instances ---
 
     #[Test]
     public function twoInstancesShareTheSameStorage(): void

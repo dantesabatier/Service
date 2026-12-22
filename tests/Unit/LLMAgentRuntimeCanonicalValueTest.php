@@ -129,13 +129,16 @@ final class LLMAgentRuntimeCanonicalValueTest extends TestCase
     #[Test]
     public function aDictionaryAndANativeMapCanonicalizeUnderDifferentShapes(): void
     {
-        // A Dictionary emits [key, value] pairs while a native map keeps its keys, so the same data
-        // in the two containers is not recognised as the same call. Both are stable in themselves.
+        // A Dictionary emits [key, value] pairs while a native map keeps its keys, so the same data in the two containers is not recognised as the same call. Both are stable in themselves.
         $this->assertSame(["dictionary", [["a", ["int", 1]]]], $this->canonical(new Dictionary(["a" => 1])));
         $this->assertSame(["dictionary", ["a" => ["int", 1]]], $this->canonical(["a" => 1]));
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param mixed $value
+     * @return array<int, mixed>
+     * @throws ReflectionException
+     */
     private function canonical(mixed $value): array
     {
         $runtime = new ReflectionClass(LLMAgentRuntime::class)->newInstanceWithoutConstructor();

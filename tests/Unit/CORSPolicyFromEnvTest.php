@@ -7,6 +7,8 @@ namespace Sabatier\Service\Tests\Unit;
 use Override;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Sabatier\Foundation\ArrayClass;
+use Sabatier\Foundation\Dictionary;
 use Sabatier\Foundation\ProcessInfo;
 use const Sabatier\Service\CORSAllowCredentialsKey;
 use const Sabatier\Service\CORSAllowedHeadersKey;
@@ -17,29 +19,27 @@ use Sabatier\Service\CORSPolicy;
 
 final class CORSPolicyFromEnvTest extends TestCase
 {
-    private array $originalValues = [];
+    /** @var ArrayClass<string> */
+    private ArrayClass $keys {
+        get => $this->keys ??= new ArrayClass([CORSAllowedOriginsKey, CORSAllowedMethodsKey, CORSAllowedHeadersKey, CORSAllowCredentialsKey, CORSExposedHeadersKey]);
+    }
+    /** @var Dictionary<string> */
+    private Dictionary $originalValues;
 
     #[Override]
     protected function setUp(): void
     {
         $env = ProcessInfo::processInfo()->environment;
-        foreach ([CORSAllowedOriginsKey, CORSAllowedMethodsKey, CORSAllowedHeadersKey, CORSAllowCredentialsKey, CORSExposedHeadersKey] as $key) {
-            $this->originalValues[$key] = $env[$key];
-            unset($env[$key]);
-        }
+        $this->originalValues = $env->filter(fn(string $value, string $key): bool => $this->keys->containsElement($key));
+        $this->keys->forEach($env->removeValueForKey(...));
     }
 
     #[Override]
     protected function tearDown(): void
     {
         $env = ProcessInfo::processInfo()->environment;
-        foreach ($this->originalValues as $key => $value) {
-            if ($value !== null) {
-                $env[$key] = $value;
-            } else {
-                unset($env[$key]);
-            }
-        }
+        $this->keys->forEach($env->removeValueForKey(...));
+        $env->merge($this->originalValues);
     }
 
     private function setEnv(string $origins = "", string $methods = "", string $headers = "", string $credentials = "false", string $exposedHeaders = ""): void

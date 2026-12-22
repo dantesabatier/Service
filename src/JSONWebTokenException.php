@@ -24,6 +24,10 @@ final class JSONWebTokenException extends UnauthorizedException
         get => $this->error ??= new Error(ServiceErrorDomain, $this->errorCode ?? $this->code, new Dictionary([LocalizedDescriptionKey => HTTPURLResponse::localizedString($this->code), LocalizedFailureReasonErrorKey => $this->message ?: null]));
     }
 
+    /**
+     * @param string $message The reason the client reads, written for whoever has to correct the request.
+     * @param int|null $code The code reported in the error, or `null` to report the HTTP status code.
+     */
     public function __construct(string $message = "", ?int $code = null)
     {
         parent::__construct($message);

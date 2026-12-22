@@ -36,7 +36,11 @@ final class PersistentSpaceResponseStrategyResolverTest extends TestCase
         yield "DELETE deletes" => [HTTPRequestMethod::delete, DeletePersistentSpaceResponseStrategy::class];
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param string $method
+     * @param string $expected
+     * @throws ReflectionException
+     */
     #[Test]
     #[DataProvider("methodProvider")]
     public function eachMethodResolvesToItsOwnStrategy(string $method, string $expected): void
@@ -52,7 +56,10 @@ final class PersistentSpaceResponseStrategyResolverTest extends TestCase
         yield "OPTIONS" => [HTTPRequestMethod::options];
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param string $method
+     * @throws ReflectionException
+     */
     #[Test]
     #[DataProvider("unsupportedMethodProvider")]
     public function aMethodPersistentSpaceDoesNotServeIsRefused(string $method): void
@@ -80,7 +87,11 @@ final class PersistentSpaceResponseStrategyResolverTest extends TestCase
         $this->assertNotSame($resolver->strategy, $resolver->strategy);
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param string $method
+     * @return PersistentSpaceResponseStrategyResolver
+     * @throws ReflectionException
+     */
     private function resolver(string $method): PersistentSpaceResponseStrategyResolver
     {
         $request = new ReflectionClass(Request::class)->newInstanceWithoutConstructor();

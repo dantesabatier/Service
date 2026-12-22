@@ -26,6 +26,11 @@ final class FieldSecurityFilter
         get => $this->ownershipService ??= new OwnershipService(new OwnerResolver($this->resource), $this->user);
     }
 
+    /**
+     * @param ManagedObject $resource
+     * @param Authorizable $user
+     * @param AccessConditionResolver|null $conditionResolver
+     */
     public function __construct(private readonly ManagedObject $resource, private readonly Authorizable $user, private readonly ?AccessConditionResolver $conditionResolver = null)
     {
         $this->userRoles = $this->user->roles->map(fn(AuthorizableRole $role): string => $role->name);
@@ -64,6 +69,8 @@ final class FieldSecurityFilter
      *
      * @param class-string<ManagedObject> $className
      * @param class-string<Writable|Readable> $attributeClass
+     * @param string $fieldName
+     * @return FieldRule|null
      * @throws Exception
      */
     public static function rule(string $className, string $attributeClass, string $fieldName): ?FieldRule
@@ -72,8 +79,8 @@ final class FieldSecurityFilter
     }
 
     /**
-     * @param Dictionary<mixed> $data
      * @param class-string<Writable|Readable> $attributeClass
+     * @param Dictionary<mixed> $data
      * @return Dictionary<mixed>
      * @throws Exception
      */
@@ -115,6 +122,8 @@ final class FieldSecurityFilter
     }
 
     /**
+     * @param Dictionary<mixed> $data
+     * @return Dictionary<mixed>
      * @throws Exception
      */
     public function filterRead(Dictionary $data): Dictionary
@@ -123,6 +132,8 @@ final class FieldSecurityFilter
     }
 
     /**
+     * @param Dictionary<mixed> $data
+     * @return Dictionary<mixed>
      * @throws Exception
      */
     public function filterWrite(Dictionary $data): Dictionary

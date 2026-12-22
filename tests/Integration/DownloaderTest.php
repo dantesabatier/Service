@@ -189,6 +189,7 @@ final class DownloaderTest extends TestCase
     }
 
     /**
+     * @param Downloader $downloader
      * @return array<string, mixed>
      * @throws Exception
      */
@@ -199,7 +200,12 @@ final class DownloaderTest extends TestCase
         return new ReflectionProperty(Downloader::class, "data")->getValue($downloader);
     }
 
-    /** @throws Exception */
+    /**
+     * @param string $name
+     * @param string $contents
+     * @return URL
+     * @throws Exception
+     */
     private function writeTemporary(string $name, string $contents): URL
     {
         $url = FileManager::default()->temporaryDirectory->appendingPathComponent(new UUID()->uuidString . "-" . $name);
@@ -215,7 +221,10 @@ final class DownloaderTest extends TestCase
         return $downloader;
     }
 
-    /** @return list<string> */
+    /**
+     * @param Downloader $downloader
+     * @return list<string>
+     */
     private function allowedMethods(Downloader $downloader): array
     {
         /** @var list<string> */

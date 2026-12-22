@@ -16,6 +16,11 @@ namespace Sabatier\Service;
  */
 final readonly class CachedAuthorization implements Authorization
 {
+    /**
+     * @param string $name The name of the resource it grants.
+     * @param AuthorizationType $type The action it grants.
+     * @param AuthorizationScope $scope The rows it reaches.
+     */
     public function __construct(public string $name, public AuthorizationType $type, public AuthorizationScope $scope)
     {
     }

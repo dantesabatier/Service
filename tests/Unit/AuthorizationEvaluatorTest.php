@@ -52,7 +52,10 @@ final class AuthorizationEvaluatorTest extends TestCase
         yield "an empty method" => [""];
     }
 
-    /** @throws Exception */
+    /**
+     * @param string $method
+     * @throws Exception
+     */
     #[Test]
     #[DataProvider("unsupportedMethodProvider")]
     public function aMethodWithNoAuthorizationMeaningIsRefused(string $method): void
@@ -72,14 +75,15 @@ final class AuthorizationEvaluatorTest extends TestCase
         yield "DELETE" => [HTTPRequestMethod::delete];
     }
 
-    /** @throws Exception */
+    /**
+     * @param string $method
+     * @throws Exception
+     */
     #[Test]
     #[DataProvider("supportedMethodProvider")]
     public function everySupportedMethodReachesTheAuthorizationService(string $method): void
     {
-        // The model behind this service declares no Authorization entity, so the lookup raises once
-        // it gets there. Reaching that point is what shows the method mapped onto an
-        // AuthorizationType rather than being refused as unsupported.
+        // The model behind this service declares no Authorization entity, so the lookup raises once it gets there. Reaching that point is what shows the method mapped onto an AuthorizationType rather than being refused as unsupported.
         try {
             new AuthorizationEvaluator()->evaluate($this->context($method, "/Order", $this->user()));
             $this->fail("The evaluator must reach the authorization lookup.");
@@ -122,6 +126,10 @@ final class AuthorizationEvaluatorTest extends TestCase
     }
 
     /**
+     * @param string $method
+     * @param string $path
+     * @param Authorizable|null $user
+     * @return AccessEvaluationContext
      * @throws ReflectionException
      * @noinspection PhpSameParameterValueInspection
      */
@@ -147,15 +155,15 @@ final class AuthorizationEvaluatorTest extends TestCase
     private function authentication(?Authorizable $user): Authentication
     {
         $authentication = new class extends Authentication {
-            /** @noinspection PhpMissingParentConstructorInspection */
-            public function __construct()
-            {
-            }
-
             public AuthenticationScheme $scheme { get => AuthenticationScheme::bearer; }
             public ?URLCredential $credential { get => null; }
             public bool $isValid { get => true; }
             public ArrayClass $authorizationScopes { get => new ArrayClass(); }
+
+            /** @noinspection PhpMissingParentConstructorInspection */
+            public function __construct()
+            {
+            }
 
             #[Override]
             public static function isSupported(AuthenticationScheme $scheme): bool

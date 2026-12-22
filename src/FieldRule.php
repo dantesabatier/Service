@@ -24,6 +24,7 @@ final readonly class FieldRule
 
     /**
      * @param Set<string> $userRoles
+     * @return bool
      */
     public function allowsRoles(Set $userRoles): bool
     {

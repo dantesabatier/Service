@@ -22,6 +22,11 @@ namespace Sabatier\Service;
  */
 readonly class View
 {
+    /**
+     * @param string $name The template name.
+     * @param array<string, mixed> $context The outlet values by name.
+     * @param Renderer $renderer The renderer that produces the output.
+     */
     public function __construct(public string $name, public array $context, public Renderer $renderer)
     {
     }

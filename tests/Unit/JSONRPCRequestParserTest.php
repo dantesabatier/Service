@@ -19,7 +19,11 @@ use Sabatier\Service\Request;
 
 final class JSONRPCRequestParserTest extends TestCase
 {
-    /** @throws ReflectionException */
+    /**
+     * @param array<string, mixed> $data
+     * @return Request
+     * @throws ReflectionException
+     */
     private function makeRequest(array $data): Request
     {
         $request = new ReflectionClass(Request::class)->newInstanceWithoutConstructor();
@@ -31,8 +35,6 @@ final class JSONRPCRequestParserTest extends TestCase
     {
         return new JSONRPCRequestParser();
     }
-
-    // --- Empty / missing data ---
 
     /** @throws ReflectionException */
     #[Test]
@@ -47,7 +49,6 @@ final class JSONRPCRequestParserTest extends TestCase
     #[Test]
     public function returnsParseErrorWhenOnlyNonDictionaryParamsPresent(): void
     {
-        // pruner removes params=string, leaving only that key; result is empty after prune
         $result = $this->parser()->parse($this->makeRequest(["params" => "bad"]));
         $this->assertInstanceOf(JSONRPCError::class, $result);
         $this->assertSame(JSONRPCErrorCodeParseErrorCode, $result->code);
@@ -62,8 +63,6 @@ final class JSONRPCRequestParserTest extends TestCase
         $this->assertSame(JSONRPCErrorCodeInvalidRequest, $result->code);
     }
 
-    // --- Notification (no id) ---
-
     /** @throws ReflectionException */
     #[Test]
     public function returnsNullForNotificationWithNoId(): void
@@ -71,8 +70,6 @@ final class JSONRPCRequestParserTest extends TestCase
         $result = $this->parser()->parse($this->makeRequest(["method" => "notifications/initialized"]));
         $this->assertNull($result);
     }
-
-    // --- Valid request ---
 
     /** @throws ReflectionException */
     #[Test]
@@ -113,7 +110,6 @@ final class JSONRPCRequestParserTest extends TestCase
     #[Test]
     public function stringParamsArePrunedBeforePackagingIntoRPCMessage(): void
     {
-        // params is a string → pruner removes it → params defaults to empty Dictionary
         $result = $this->parser()->parse($this->makeRequest([
             "id" => 3,
             "method" => "tools/call",

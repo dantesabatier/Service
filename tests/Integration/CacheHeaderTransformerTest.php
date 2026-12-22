@@ -24,16 +24,12 @@ final class CacheHeaderTransformerTest extends TestCase
         return new CacheHeaderTransformer($response, new ResponseTransformerContext(cachePolicy: $policy))->response;
     }
 
-    // --- Sin política ---
-
     #[Test]
     public function noCacheControlWhenNoPolicyInContext(): void
     {
         $result = $this->transform($this->response(), null);
         $this->assertNull($result->allHeaderFields["Cache-Control"]);
     }
-
-    // --- Cache-Control generado ---
 
     #[Test]
     public function cacheControlWrittenWithVisibilityAndMaxAge(): void
@@ -82,8 +78,6 @@ final class CacheHeaderTransformerTest extends TestCase
         $result = $this->transform($this->response(), $policy);
         $this->assertNull($result->allHeaderFields["Vary"]);
     }
-
-    // --- No sobreescribe Cache-Control existente ---
 
     #[Test]
     public function existingCacheControlIsNotOverwritten(): void

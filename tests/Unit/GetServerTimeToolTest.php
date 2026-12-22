@@ -22,7 +22,10 @@ use Sabatier\Service\MCP\Tools\GetServerTimeTool;
  */
 final class GetServerTimeToolTest extends TestCase
 {
-    /** @throws ReflectionException */
+    /**
+     * @return GetServerTimeTool
+     * @throws ReflectionException
+     */
     private function makeTool(): GetServerTimeTool
     {
         $context = new ReflectionClass(ManagedObjectContext::class)->newInstanceWithoutConstructor();
@@ -31,6 +34,8 @@ final class GetServerTimeToolTest extends TestCase
     }
 
     /**
+     * @param GetServerTimeTool $tool
+     * @param Dictionary<mixed> $arguments
      * @return array<string, mixed>
      * @throws JsonException
      * @throws Exception
@@ -58,11 +63,7 @@ final class GetServerTimeToolTest extends TestCase
     }
 
     /**
-     * Reading state is not the same question as answering the same way twice.
-     *
-     * This tool takes no arguments, so every call in a run shares one cache key: cached, the first
-     * answer would stand as the time for the rest of the run, and the model would be told not to ask
-     * again. It stays read-only — it writes nothing — and declines the cache.
+     * This tool takes no arguments, so every call in a run shares one cache key: cached, the first answer would stand as the time for the rest of the run, and the model would be told not to ask again. It stays read-only — it writes nothing — and declines the cache.
      * @throws ReflectionException
      */
     #[Test]

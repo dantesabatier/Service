@@ -169,6 +169,8 @@ final class RequestToFetchRequestAdapterTest extends TestCase
     }
 
     /**
+     * @param string $name
+     * @return ManagedObjectContext
      * @throws ReflectionException
      * @noinspection PhpSameParameterValueInspection
      */
@@ -183,7 +185,13 @@ final class RequestToFetchRequestAdapterTest extends TestCase
         return $context;
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param string $requestURI
+     * @param string|null $serialization
+     * @param ManagedObjectContext|null $context
+     * @return FetchRequest
+     * @throws ReflectionException
+     */
     private function adapt(string $requestURI, ?string $serialization = null, ?ManagedObjectContext $context = null): FetchRequest
     {
         $_SERVER["HTTP_HOST"] = "localhost";

@@ -29,6 +29,10 @@ final readonly class RedisRateLimitStore implements RateLimitStore
 {
     private Redis $redis;
 
+    /**
+     * @param string $host The Redis server host.
+     * @param int $port The Redis server port.
+     */
     public function __construct(string $host = "127.0.0.1", int $port = 6379)
     {
         $this->redis = new Redis();

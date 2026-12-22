@@ -7,6 +7,7 @@ declare(strict_types=1);
 namespace Sabatier\Service\Tests\Integration;
 
 use Exception;
+use JsonException;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -142,8 +143,10 @@ final class PrivateResourceTest extends TestCase
     private URL $storeURL;
     private ManagedObjectContext $context;
     private PrivateAccountFixture $ada;
-    /** @var array<string, int|string> */
-    private array $ids = [];
+    /** @var Dictionary<int|string> */
+    private Dictionary $ids {
+        get => $this->ids ??= new Dictionary();
+    }
 
     /**
      * @throws Exception
@@ -214,6 +217,7 @@ final class PrivateResourceTest extends TestCase
     }
 
     /**
+     * @param string $entityName
      * @throws Exception
      */
     #[Test]
@@ -235,11 +239,12 @@ final class PrivateResourceTest extends TestCase
         $request->serialization = Dictionary::dictionaryWithArray(self::shape);
         $accounts = $this->decoded($this->rows($request));
         $this->assertCount(2, $accounts);
-        $byName = array_column($accounts, null, "username");
-        $this->assertSame([], $byName["bob"]["threads"]);
-        $this->assertSame("ada thread", $byName["ada"]["threads"][0]["title"]);
-        $this->assertSame("ada note", $byName["ada"]["threads"][0]["notes"][0]["text"]);
-        $this->assertSame("ada mark", $byName["ada"]["threads"][0]["notes"][0]["marks"][0]["text"]);
+        $ada = $accounts->first(fn(array $account): bool => $account["username"] === "ada");
+        $bob = $accounts->first(fn(array $account): bool => $account["username"] === "bob");
+        $this->assertSame([], $bob["threads"]);
+        $this->assertSame("ada thread", $ada["threads"][0]["title"]);
+        $this->assertSame("ada note", $ada["threads"][0]["notes"][0]["text"]);
+        $this->assertSame("ada mark", $ada["threads"][0]["notes"][0]["marks"][0]["text"]);
     }
 
     /**
@@ -250,12 +255,14 @@ final class PrivateResourceTest extends TestCase
     {
         $request = $this->request("SharedJob");
         $request->serialization = Dictionary::dictionaryWithArray(["title" => "string", "thread" => ["title" => "string"], "user" => ["username" => "string", "threads" => ["title" => "string"]]]);
-        $jobs = array_column($this->decoded($this->rows($request)), null, "title");
+        $jobs = $this->decoded($this->rows($request));
         $this->assertCount(2, $jobs, "a resource that is not private keeps answering every row");
-        $this->assertNull($jobs["bob job"]["thread"]);
-        $this->assertSame("bob", $jobs["bob job"]["user"]["username"]);
-        $this->assertSame([], $jobs["bob job"]["user"]["threads"]);
-        $this->assertSame("ada thread", $jobs["ada job"]["thread"]["title"]);
+        $adaJob = $jobs->first(fn(array $job): bool => $job["title"] === "ada job");
+        $bobJob = $jobs->first(fn(array $job): bool => $job["title"] === "bob job");
+        $this->assertNull($bobJob["thread"]);
+        $this->assertSame("bob", $bobJob["user"]["username"]);
+        $this->assertSame([], $bobJob["user"]["threads"]);
+        $this->assertSame("ada thread", $adaJob["thread"]["title"]);
     }
 
     /**
@@ -284,6 +291,7 @@ final class PrivateResourceTest extends TestCase
     }
 
     /**
+     * @param string $entityName
      * @param callable(FetchRequest): void $configure
      * @throws Exception
      */
@@ -328,6 +336,7 @@ final class PrivateResourceTest extends TestCase
     }
 
     /**
+     * @param string $entityName
      * @throws Exception
      */
     #[Test]
@@ -358,6 +367,8 @@ final class PrivateResourceTest extends TestCase
     }
 
     /**
+     * @param string $entityName
+     * @param string $name
      * @param array<string, mixed> $values
      * @throws Exception
      */
@@ -378,7 +389,7 @@ final class PrivateResourceTest extends TestCase
         }
         $request = $this->request("PrivateAccount");
         $request->serialization = Dictionary::dictionaryWithArray(self::shape);
-        $bob = array_column($this->decoded($this->rows($request, $this->policy(isSecurityEnabled: false))), null, "username")["bob"];
+        $bob = $this->decoded($this->rows($request, $this->policy(isSecurityEnabled: false)))->first(fn(array $account): bool => $account["username"] === "bob");
         $this->assertCount(1, $bob["threads"]);
         $this->assertSame("bob thread", $bob["threads"][0]["title"]);
         $this->assertSame("bob note", $bob["threads"][0]["notes"][0]["text"]);
@@ -395,6 +406,8 @@ final class PrivateResourceTest extends TestCase
     }
 
     /**
+     * @param string $name
+     * @return PrivateAccountFixture
      * @throws Exception
      */
     private function account(string $name): PrivateAccountFixture
@@ -422,9 +435,11 @@ final class PrivateResourceTest extends TestCase
     }
 
     /**
+     * @param string $name
      * @param class-string<ManagedObject> $className
      * @param list<string> $attributeNames
      * @param array<string, array{string, string, bool}> $relationships
+     * @return EntityDescription
      */
     private function entity(string $name, string $className, array $attributeNames, array $relationships): EntityDescription
     {
@@ -465,6 +480,9 @@ final class PrivateResourceTest extends TestCase
     }
 
     /**
+     * @param FetchRequest $request
+     * @param FieldLevelSecurityPolicy|null $policy
+     * @return ArrayClass<mixed>
      * @throws Exception
      */
     private function rows(FetchRequest $request, ?FieldLevelSecurityPolicy $policy = null): ArrayClass
@@ -473,15 +491,20 @@ final class PrivateResourceTest extends TestCase
     }
 
     /**
-     * @return list<array<string, mixed>>
+     * @param ArrayClass<mixed> $rows
+     * @return ArrayClass<array<string, mixed>>
+     * @throws JsonException
      */
-    private function decoded(ArrayClass $rows): array
+    private function decoded(ArrayClass $rows): ArrayClass
     {
-        return json_decode(json_encode($rows->array, JSON_THROW_ON_ERROR), true, flags: JSON_THROW_ON_ERROR);
+        return new ArrayClass(json_decode(json_encode($rows->array, JSON_THROW_ON_ERROR), true, flags: JSON_THROW_ON_ERROR));
     }
 
     /**
+     * @param string $entityName
+     * @param string $name
      * @param array<string, mixed> $values
+     * @return Dictionary<mixed>
      * @throws Exception
      */
     private function update(string $entityName, string $name, array $values): Dictionary
@@ -490,7 +513,9 @@ final class PrivateResourceTest extends TestCase
     }
 
     /**
+     * @param string $entityName
      * @param array<string, mixed> $values
+     * @return Dictionary<mixed>
      * @throws Exception
      */
     private function create(string $entityName, array $values): Dictionary

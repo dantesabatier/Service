@@ -12,6 +12,10 @@ use const Sabatier\Foundation\LocalizedFailureReasonErrorKey;
 /** @internal */
 final readonly class MCPRequestHandler
 {
+    /**
+     * @param JSONRPCRequestParser $parser
+     * @param MethodDispatcher $dispatcher
+     */
     public function __construct(private JSONRPCRequestParser $parser, private MethodDispatcher $dispatcher)
     {
     }

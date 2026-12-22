@@ -18,6 +18,10 @@ use const Sabatier\CoreData\ManagedObjectObjectIDKey;
  */
 final readonly class ModelSchemaExtractor
 {
+    /**
+     * @param ManagedObjectContext $context The context whose model is described.
+     * @param AttributeSchemaFactory $attributes Describes each attribute.
+     */
     public function __construct(private ManagedObjectContext $context, private AttributeSchemaFactory $attributes)
     {
     }

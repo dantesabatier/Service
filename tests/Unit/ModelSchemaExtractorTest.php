@@ -138,8 +138,12 @@ final class ModelSchemaExtractorTest extends TestCase
     }
 
     /**
+     * @param string $name
+     * @param string $className
      * @param array<string, AttributeType> $attributes
      * @param array<string, array{0: EntityDescription, 1: bool, 2: bool, 3?: DeleteRule}> $relationships
+     * @param bool $isAbstract
+     * @return EntityDescription
      */
     private function entity(string $name, string $className = "", array $attributes = [], array $relationships = [], bool $isAbstract = false): EntityDescription
     {

@@ -24,8 +24,6 @@ final class RateLimitHeaderTransformerTest extends TestCase
         return new RateLimitHeaderTransformer($response, new ResponseTransformerContext(rateLimitInfo: $info))->response;
     }
 
-    // --- Sin info ---
-
     #[Test]
     public function noHeadersWhenNoRateLimitInfo(): void
     {
@@ -34,8 +32,6 @@ final class RateLimitHeaderTransformerTest extends TestCase
         $this->assertNull($result->allHeaderFields["X-RateLimit-Remaining"]);
         $this->assertNull($result->allHeaderFields["X-RateLimit-Reset"]);
     }
-
-    // --- Headers emitidos ---
 
     #[Test]
     public function allThreeHeadersEmittedWhenInfoPresent(): void

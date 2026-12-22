@@ -82,8 +82,7 @@ final class MCPRequestHandlerTest extends TestCase
     #[Test]
     public function aRequestCarryingNothingIsAParseError(): void
     {
-        // The parser's own error is returned as it stands; dispatching it instead would answer with
-        // "method not found" and lose what actually went wrong.
+        // The parser's own error is returned as it stands; dispatching it instead would answer with "method not found" and lose what actually went wrong.
         /** @var JSONRPCError $result */
         $result = $this->handle([]);
         $this->assertInstanceOf(JSONRPCError::class, $result);
@@ -120,10 +119,9 @@ final class MCPRequestHandlerTest extends TestCase
     }
 
     /**
-     * The handler logs whatever it catches, so the destination is redirected for the call and the
-     * line discarded: it is the framework reporting, not something the suite needs to show.
-     *
+     * The handler logs whatever it catches, which would otherwise show in the output of the suite.
      * @param array<string, mixed> $parameters
+     * @return mixed
      * @throws Exception
      */
     private function handle(array $parameters): mixed
@@ -141,6 +139,7 @@ final class MCPRequestHandlerTest extends TestCase
 
     /**
      * @param array<string, mixed> $parameters
+     * @return mixed
      * @throws ReflectionException
      */
     private function dispatch(array $parameters): mixed
@@ -157,6 +156,7 @@ final class MCPRequestHandlerTest extends TestCase
 
     /**
      * @param array<string, mixed> $parameters
+     * @return Request
      * @throws ReflectionException
      */
     private function request(array $parameters): Request

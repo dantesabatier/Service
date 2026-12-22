@@ -27,6 +27,7 @@ use Sabatier\Foundation\ArrayClass;
  */
 final readonly class APCuAuthorizationCache implements AuthorizationCache
 {
+    /** @param int $ttl Seconds an entry lives before it is resolved again. */
     public function __construct(private int $ttl = 3600)
     {
     }

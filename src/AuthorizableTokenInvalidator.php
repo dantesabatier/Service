@@ -63,6 +63,7 @@ final class AuthorizableTokenInvalidator
         get => $this->pendingAuthorizables ??= new WeakMap();
     }
 
+    /** @param ManagedObjectModel $managedObjectModel The model that declares the authorizable, role and authorization entities. */
     public function __construct(private readonly ManagedObjectModel $managedObjectModel)
     {
     }
@@ -70,6 +71,7 @@ final class AuthorizableTokenInvalidator
     /**
      * Collects the authorizable entities whose permissions the pending save of the context changes.
      *
+     * @param ManagedObjectContext $context
      * @throws Exception
      */
     public function prepare(ManagedObjectContext $context): void
@@ -84,6 +86,7 @@ final class AuthorizableTokenInvalidator
     /**
      * Invalidates the tokens of the authorizable entities collected by {@see prepare()} for the context.
      *
+     * @param ManagedObjectContext $context
      * @throws Exception
      */
     public function invalidate(ManagedObjectContext $context): void
@@ -101,6 +104,8 @@ final class AuthorizableTokenInvalidator
     }
 
     /**
+     * @param ManagedObject $object
+     * @param ManagedObjectContext $committedContext
      * @return Set<ManagedObject>
      * @throws Exception
      */
@@ -115,6 +120,8 @@ final class AuthorizableTokenInvalidator
     }
 
     /**
+     * @param ManagedObject $role
+     * @param ManagedObjectContext $committedContext
      * @return Set<ManagedObject>
      * @throws Exception
      */
@@ -125,6 +132,8 @@ final class AuthorizableTokenInvalidator
     }
 
     /**
+     * @param ManagedObject $authorization
+     * @param ManagedObjectContext $committedContext
      * @return Set<ManagedObject>
      * @throws Exception
      */
@@ -136,6 +145,8 @@ final class AuthorizableTokenInvalidator
     }
 
     /**
+     * @param ManagedObject $object
+     * @param ManagedObjectContext $committedContext
      * @return Set<ManagedObject>
      * @throws Exception
      */
@@ -149,7 +160,10 @@ final class AuthorizableTokenInvalidator
     }
 
     /**
+     * @param ManagedObject $object
      * @param ArrayClass<string> $keys
+     * @param ManagedObjectContext $committedContext
+     * @return bool
      * @throws Exception
      */
     private function hasChangedAttributes(ManagedObject $object, ArrayClass $keys, ManagedObjectContext $committedContext): bool
@@ -163,6 +177,9 @@ final class AuthorizableTokenInvalidator
     }
 
     /**
+     * @param ManagedObject $object
+     * @param RelationshipDescription $relationship
+     * @param ManagedObjectContext $committedContext
      * @return Set<ManagedObject>
      * @throws Exception
      */
@@ -176,6 +193,9 @@ final class AuthorizableTokenInvalidator
     }
 
     /**
+     * @param ManagedObject $object
+     * @param RelationshipDescription $relationship
+     * @param ManagedObjectContext $committedContext
      * @return Set<ManagedObject>
      * @throws Exception
      */
@@ -185,6 +205,9 @@ final class AuthorizableTokenInvalidator
     }
 
     /**
+     * @param ManagedObject $object
+     * @param RelationshipDescription $relationship
+     * @param ManagedObjectContext $committedContext
      * @return Set<ManagedObjectID>
      * @throws Exception
      */
@@ -194,6 +217,9 @@ final class AuthorizableTokenInvalidator
     }
 
     /**
+     * @param ManagedObject $object
+     * @param ManagedObjectContext $committedContext
+     * @return ManagedObject|null
      * @throws Exception
      */
     private function committedObject(ManagedObject $object, ManagedObjectContext $committedContext): ?ManagedObject
@@ -202,6 +228,7 @@ final class AuthorizableTokenInvalidator
     }
 
     /**
+     * @param ManagedObject $role
      * @return Set<ManagedObject>
      */
     private function members(ManagedObject $role): Set
@@ -211,6 +238,7 @@ final class AuthorizableTokenInvalidator
     }
 
     /**
+     * @param ManagedObject $authorization
      * @return Set<ManagedObject>
      */
     private function roles(ManagedObject $authorization): Set

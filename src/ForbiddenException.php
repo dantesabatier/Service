@@ -14,6 +14,7 @@ use Sabatier\Foundation\Networking\HTTPStatusCode;
  */
 final class ForbiddenException extends InvalidRequestException
 {
+    /** @param string $message The reason the client reads, written for whoever has to correct the request. */
     public function __construct(string $message = "")
     {
         parent::__construct($message, HTTPStatusCode::forbidden);

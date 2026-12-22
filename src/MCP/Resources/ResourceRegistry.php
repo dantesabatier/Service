@@ -42,6 +42,7 @@ final class ResourceRegistry
      * Returns the resource published under the given uri, or null when none is.
      *
      * @param string $uri The uri the caller asked to read.
+     * @return AbstractResource|null
      */
     public function resource(string $uri): ?AbstractResource
     {

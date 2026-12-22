@@ -72,6 +72,7 @@ abstract class PersistentHistoryTool extends AbstractTool
     }
 
     /**
+     * @return PersistentHistoryResult
      * @throws Exception
      */
     protected function perform(): PersistentHistoryResult

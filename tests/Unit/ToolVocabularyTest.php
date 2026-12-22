@@ -23,6 +23,7 @@ final class ToolVocabularyTest extends TestCase
     /**
      * @param array<string, mixed> $localized
      * @param array<string, mixed> $base
+     * @return ToolVocabulary
      * @throws ReflectionException
      */
     private function make(array $localized, array $base): ToolVocabulary

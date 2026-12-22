@@ -17,7 +17,10 @@ use Sabatier\Service\AccessEvaluatorChain;
 
 final class AccessEvaluatorChainTest extends TestCase
 {
-    /** @throws ReflectionException */
+    /**
+     * @return AccessEvaluationContext
+     * @throws ReflectionException
+     */
     private function context(): AccessEvaluationContext
     {
         return new ReflectionClass(AccessEvaluationContext::class)->newInstanceWithoutConstructor();
@@ -107,6 +110,7 @@ final class AccessEvaluatorChainTest extends TestCase
     {
         $state = (object)["called" => false];
         $sentinel = new readonly class($state) implements AccessEvaluator {
+            /** @param object $state */
             public function __construct(private object $state) {}
             #[Override]
             public function evaluate(AccessEvaluationContext $context): bool {

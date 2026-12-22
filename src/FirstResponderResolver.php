@@ -22,6 +22,10 @@ final class FirstResponderResolver
         get => $this->resolveFirstResponder();
     }
 
+    /**
+     * @param Application $application
+     * @param Responder $defaultResponder
+     */
     public function __construct(private readonly Application $application, private readonly Responder $defaultResponder)
     {
     }

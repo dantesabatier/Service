@@ -35,7 +35,11 @@ final class PersistentHistoryChangeRequestAdapterTest extends TestCase
         yield "DELETE with a whitespace token" => [HTTPRequestMethod::delete, [PersistentHistoryBeforeTokenKey => "  "]];
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param string $method
+     * @param array<string, mixed> $parameters
+     * @throws ReflectionException
+     */
     #[Test]
     #[DataProvider("missingScopeProvider")]
     public function rejectsMissingOrEmptyScope(string $method, array $parameters): void
@@ -63,7 +67,9 @@ final class PersistentHistoryChangeRequestAdapterTest extends TestCase
     }
 
     /**
+     * @param string $method
      * @param array<string, mixed> $parameters
+     * @return Request
      * @throws ReflectionException
      */
     private function request(string $method, array $parameters): Request

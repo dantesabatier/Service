@@ -96,7 +96,10 @@ final class AuthenticationManagerChainTest extends TestCase
         $this->assertInstanceOf(AccessEvaluatorChain::class, $this->manager("/login")->accessEvaluator);
     }
 
-    /** @return list<class-string<AccessEvaluator>> */
+    /**
+     * @param string $path
+     * @return list<class-string<AccessEvaluator>>
+     */
     private function evaluatorClasses(string $path): array
     {
         $evaluator = $this->manager($path)->accessEvaluator;

@@ -17,11 +17,17 @@ use Sabatier\Foundation\ProcessInfo;
 /** @internal */
 final readonly class EventStream
 {
+    /**
+     * @param FetchRequest $fetchRequest
+     * @param ManagedObjectContext $context
+     * @param int $interval
+     */
     public function __construct(private FetchRequest $fetchRequest, private ManagedObjectContext $context, private int $interval = 300_000)
     {
     }
 
     /**
+     * @return Generator<ServerSentEvent>
      * @throws Exception
      */
     public function generator(): Generator

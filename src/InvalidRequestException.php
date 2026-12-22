@@ -22,6 +22,10 @@ abstract class InvalidRequestException extends InternalInconsistencyException
         get => $this->error ??= new Error(ServiceErrorDomain, $this->code, new Dictionary([LocalizedDescriptionKey => HTTPURLResponse::localizedString($this->code), LocalizedFailureReasonErrorKey => $this->message ?: null]));
     }
 
+    /**
+     * @param string $message The reason the client reads, written for whoever has to correct the request.
+     * @param int $code The HTTP status code of the response.
+     */
     public function __construct(string $message = "", int $code = 0)
     {
         $trace = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 3);

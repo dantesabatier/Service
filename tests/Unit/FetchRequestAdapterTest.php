@@ -242,7 +242,11 @@ final class FetchRequestAdapterTest extends TestCase
         $this->assertNotSame($adapter->fetchRequest, $adapter->fetchRequest);
     }
 
-    /** @throws JsonException */
+    /**
+     * @param string $json
+     * @return object
+     * @throws JsonException
+     */
     private function representation(string $json): object
     {
         /** @var object */

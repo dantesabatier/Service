@@ -114,13 +114,8 @@ final class DefaultFileTransferPolicyTest extends TestCase
     }
 
     /**
-     * The decomposition Downloader performs on the `url` it has always accepted.
-     *
-     * Kept in step with the responder: it splits the requested location with the URL it already
-     * built, and a dot component survives that split as a name the policy then refuses — which is
-     * why the old request shape can stay without reopening the traversal it used to allow. An empty
-     * pair stands for a location the responder rejects before the policy is consulted.
-     *
+     * Mirrors the split `Downloader` makes of `url`: a dot component survives it as a name the policy refuses.
+     * @param string $urlString
      * @return array{string, string}
      */
     private function transferComponents(string $urlString): array

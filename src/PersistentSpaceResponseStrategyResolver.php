@@ -24,6 +24,12 @@ final class PersistentSpaceResponseStrategyResolver
         }
     }
 
+    /**
+     * @param Request $request
+     * @param EntityDescription $entity
+     * @param ManagedObjectContext $managedObjectContext
+     * @param FieldSecurityPolicy $fieldSecurityPolicy
+     */
     public function __construct(public readonly Request $request, public readonly EntityDescription $entity, public readonly ManagedObjectContext $managedObjectContext, public readonly FieldSecurityPolicy $fieldSecurityPolicy)
     {
     }

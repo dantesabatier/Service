@@ -37,6 +37,7 @@ final class ToolAuthorizationResourceTest extends TestCase
 
     /**
      * @param class-string<AbstractTool> $toolClass
+     * @param AuthorizationType $action
      * @throws ReflectionException
      */
     #[Test]

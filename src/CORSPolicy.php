@@ -28,6 +28,7 @@ final readonly class CORSPolicy
      * @param Set<string> $allowedMethods Set of allowed HTTP methods.
      * @param Set<string> $allowedHeaders Set of allowed HTTP headers.
      * @param bool $allowCredentials Whether credentials are allowed.
+     * @param Set<string> $exposedHeaders Set of response headers a browser may expose to the page.
      */
     public function __construct(public Set $allowedOrigins = new Set(), public Set $allowedMethods = new Set(), public Set $allowedHeaders = new Set(), public bool $allowCredentials = false, public Set $exposedHeaders = new Set())
     {

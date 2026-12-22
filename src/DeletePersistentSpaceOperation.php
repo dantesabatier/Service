@@ -12,8 +12,6 @@ use Sabatier\CoreData\ManagedObjectContext;
 use Sabatier\CoreData\ManagedObjectID;
 
 /**
- * Deletes an object the subject may read and delete.
- *
  * @internal
  * @extends WritePersistentSpaceOperation<null>
  */
@@ -46,6 +44,7 @@ final class DeletePersistentSpaceOperation extends WritePersistentSpaceOperation
     }
 
     /**
+     * @param ManagedObject $object
      * @throws Exception
      */
     #[Override]

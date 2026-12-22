@@ -65,10 +65,7 @@ final class UploadsEnumeratorFilesTest extends TestCase
         return iterator_to_array($files, false);
     }
 
-    /**
-     * A single-file field: every member is a scalar.
-     * @throws ReflectionException
-     */
+    /** @throws ReflectionException */
     #[Test]
     public function aSingleFileFieldYieldsOneEntry(): void
     {
@@ -77,10 +74,7 @@ final class UploadsEnumeratorFilesTest extends TestCase
         $this->assertSame([["name" => "report.pdf", "tmp_name" => "/tmp/php1", "size" => 2048, "error" => UPLOAD_ERR_OK]], $this->uploadedFiles());
     }
 
-    /**
-     * A `files[]` field: each member is a parallel array, and the entries have to be rejoined by index.
-     * @throws ReflectionException
-     */
+    /** @throws ReflectionException */
     #[Test]
     public function aMultipleFieldYieldsOneEntryPerFile(): void
     {
@@ -89,10 +83,7 @@ final class UploadsEnumeratorFilesTest extends TestCase
         $this->assertSame([["name" => "a.pdf", "tmp_name" => "/tmp/php1", "size" => 10, "error" => UPLOAD_ERR_OK], ["name" => "b.png", "tmp_name" => "/tmp/php2", "size" => 20, "error" => UPLOAD_ERR_OK]], $this->uploadedFiles());
     }
 
-    /**
-     * Several fields in one request, each of either shape.
-     * @throws ReflectionException
-     */
+    /** @throws ReflectionException */
     #[Test]
     public function bothShapesInOneRequestAreFlattenedTogether(): void
     {
@@ -105,10 +96,7 @@ final class UploadsEnumeratorFilesTest extends TestCase
     }
 
     /**
-     * A member array shorter than the names it accompanies yields an empty path and a zero size.
-     *
-     * The entry is still produced rather than skipped, because the policy is what refuses an upload:
-     * dropping it here would silently accept a request that named a file and never stored it.
+     * The entry is still produced rather than skipped, because the policy is what refuses an upload: dropping it here would silently accept a request that named a file and never stored it.
      * @throws ReflectionException
      */
     #[Test]
@@ -131,10 +119,7 @@ final class UploadsEnumeratorFilesTest extends TestCase
         $this->assertSame(UPLOAD_ERR_OK, $this->uploadedFiles()[0]["error"]);
     }
 
-    /**
-     * The transport's own failure is carried through per file, so one rejected file in a multiple upload is distinguishable from its siblings.
-     * @throws ReflectionException
-     */
+    /** @throws ReflectionException */
     #[Test]
     public function aTransportFailureIsCarriedPerFile(): void
     {
@@ -144,11 +129,7 @@ final class UploadsEnumeratorFilesTest extends TestCase
     }
 
     /**
-     * Every `UPLOAD_ERR_*` other than OK is answered, and the two size failures are told apart.
-     *
-     * A file rejected for exceeding `upload_max_filesize` arrives with a size of zero and an empty
-     * temporary path: it passes a size check and then fails to move, which used to surface as a `500`
-     * where the caller deserved to be told what it did wrong.
+     * A file rejected for exceeding `upload_max_filesize` arrives with a size of zero and an empty temporary path: it passes a size check and then fails to move, which used to surface as a `500` where the caller deserved to be told what it did wrong.
      * @throws ReflectionException
      */
     #[Test]
@@ -167,10 +148,7 @@ final class UploadsEnumeratorFilesTest extends TestCase
         }
     }
 
-    /**
-     * No upload in the request yields nothing at all.
-     * @throws ReflectionException
-     */
+    /** @throws ReflectionException */
     #[Test]
     public function anEmptyFilesArrayYieldsNothing(): void
     {
@@ -236,6 +214,7 @@ final class UploadsEnumeratorFilesTest extends TestCase
     private function policyRefusingWithDestination(URL $destinationURL): void
     {
         $policy = new readonly class ($destinationURL) implements FileTransferPolicy {
+            /** @param URL $destination */
             public function __construct(private URL $destination)
             {
             }
@@ -275,12 +254,15 @@ final class UploadsEnumeratorFilesTest extends TestCase
         }
     }
 
-    /** Installs a policy on the shared application and hands it back so the test can count its calls. */
     private function policyAllowing(?URL $destinationURL, ?string $failureReason = null): FileTransferPolicy
     {
         $policy = new class ($destinationURL, $failureReason) implements FileTransferPolicy {
             public int $evaluations = 0;
 
+            /**
+             * @param URL|null $destination
+             * @param string|null $reason
+             */
             public function __construct(private readonly ?URL $destination, private readonly ?string $reason)
             {
             }

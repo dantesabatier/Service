@@ -29,8 +29,6 @@ final class StaticCacheHeaderTransformerTest extends TestCase
         return new StaticResourceDisposition(true, false, false, true, true, $maxAge, $immutable);
     }
 
-    // --- Recursos cacheables ---
-
     #[Test]
     public function writesPublicMaxAgeAndImmutableForBundleResource(): void
     {
@@ -52,8 +50,6 @@ final class StaticCacheHeaderTransformerTest extends TestCase
         $this->assertSame("public, max-age=0", $result->allHeaderFields["Cache-Control"]);
     }
 
-    // --- Sin disposición o no cacheable ---
-
     #[Test]
     public function leavesResponseUntouchedWhenDispositionAbsent(): void
     {
@@ -68,8 +64,6 @@ final class StaticCacheHeaderTransformerTest extends TestCase
         $result = $this->transform($this->response(), $disposition);
         $this->assertNull($result->allHeaderFields["Cache-Control"]);
     }
-
-    // --- No sobreescribe Cache-Control existente ---
 
     #[Test]
     public function overwritesAnyPreexistingCacheControl(): void

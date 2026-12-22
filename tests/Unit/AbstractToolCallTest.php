@@ -28,7 +28,6 @@ final class AbstractToolCallTest extends TestCase
         $this->assertSame(["authorize", "executeCore"], $tool->steps->array);
     }
 
-
     /** @throws Throwable */
     #[Test]
     public function theRegistryInvokesAToolThroughCall(): void
@@ -70,7 +69,10 @@ abstract class CallProbeTool extends AbstractTool
         }
     }
 
-    /** @return ArrayClass<ContentItem> */
+    /**
+     * @param string $step
+     * @return ArrayClass<ContentItem>
+     */
     protected function record(string $step): ArrayClass
     {
         $this->steps->append($step);

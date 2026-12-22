@@ -48,6 +48,7 @@ final class AccessConditionResolver
      *
      * @param string $where The predicate format string.
      * @param list<mixed> $arguments Positional arguments for the format placeholders.
+     * @return Predicate
      */
     public function predicate(string $where, array $arguments = []): Predicate
     {
@@ -60,6 +61,7 @@ final class AccessConditionResolver
      * @param string $where The predicate format string.
      * @param list<mixed> $arguments Positional arguments for the format placeholders.
      * @param ManagedObject $object The managed object to evaluate the condition against.
+     * @return bool
      */
     public function evaluate(string $where, array $arguments, ManagedObject $object): bool
     {

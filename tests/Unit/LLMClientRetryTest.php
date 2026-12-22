@@ -157,7 +157,12 @@ final class LLMClientRetryTest extends TestCase
         $this->assertSame("The LLM provider returned no response: timed out", $this->failureReason(null, "timed out"));
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param int|null $statusCode
+     * @param string|null $data
+     * @return string
+     * @throws ReflectionException
+     */
     private function failureReason(?int $statusCode, ?string $data): string
     {
         $client = new StandardLLMClient();
@@ -165,7 +170,11 @@ final class LLMClientRetryTest extends TestCase
         return new ReflectionMethod($client, "failureReason")->invoke($client, $statusCode, $data);
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param int $statusCode
+     * @return bool
+     * @throws ReflectionException
+     */
     private function isRetryable(int $statusCode): bool
     {
         $client = new StandardLLMClient();
@@ -173,7 +182,13 @@ final class LLMClientRetryTest extends TestCase
         return new ReflectionMethod($client, "isRetryable")->invoke($client, $statusCode);
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param StandardLLMClient $client
+     * @param int $attempt
+     * @param HTTPURLResponse|null $response
+     * @return float
+     * @throws ReflectionException
+     */
     private function retryDelay(StandardLLMClient $client, int $attempt, ?HTTPURLResponse $response): float
     {
         /** @var float */

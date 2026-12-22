@@ -109,12 +109,12 @@ final class PrivateResourceGuard
             $keyPaths->append($descriptor->key);
         });
         new ArrayClass([$request->propertiesToFetch, $request->propertiesToGroupBy])->forEach(function (?ArrayClass $properties) use ($collector, $flags): void {
-            $properties?->forEach(function (mixed $property) use ($collector, $flags): void {
+            $properties?->forEach(function (PropertyDescription|string $property) use ($collector, $flags): void {
                 if ($property instanceof ExpressionDescription) {
                     $property->expression?->accept($collector, $flags);
                 } elseif ($property instanceof PropertyDescription) {
                     $collector->keyPaths->append($property->name);
-                } elseif (is_string($property)) {
+                } else {
                     $collector->keyPaths->append($property);
                 }
             });
@@ -123,6 +123,8 @@ final class PrivateResourceGuard
     }
 
     /**
+     * @param EntityDescription $entity
+     * @param string $keyPath
      * @throws ForbiddenException
      * @throws Exception
      */
@@ -145,6 +147,7 @@ final class PrivateResourceGuard
      * @param ManagedObject $parent The object the row was read through.
      * @param RelationshipDescription $relationship
      * @param Dictionary<mixed> $row
+     * @return bool
      * @throws Exception
      */
     private function filterRelated(ManagedObject $parent, RelationshipDescription $relationship, Dictionary $row): bool
@@ -195,6 +198,9 @@ final class PrivateResourceGuard
     }
 
     /**
+     * @param EntityDescription $entity
+     * @param mixed $row
+     * @param ManagedObject $root
      * @throws ForbiddenException
      * @throws Exception
      */
@@ -219,6 +225,7 @@ final class PrivateResourceGuard
     }
 
     /**
+     * @param EntityDescription $entity
      * @throws ForbiddenException
      */
     private function deny(EntityDescription $entity): never
@@ -227,8 +234,10 @@ final class PrivateResourceGuard
     }
 
     /**
-     * Returns whether a row hanging from the object belongs to the subject. An object nobody owns yet is one being created, whose own rules decide.
+     * An object nobody owns yet is one being created, whose own rules decide.
      *
+     * @param ManagedObject $object
+     * @return bool
      * @throws Exception
      */
     private function isOwnedThrough(ManagedObject $object): bool
@@ -241,6 +250,8 @@ final class PrivateResourceGuard
     }
 
     /**
+     * @param ManagedObject $object
+     * @return bool
      * @throws Exception
      */
     private function isOwner(ManagedObject $object): bool
@@ -252,6 +263,10 @@ final class PrivateResourceGuard
     /**
      * Asks the store whether a row belongs to the subject, never the values received, which may claim any owner.
      *
+     * @param EntityDescription $entity
+     * @param mixed $row
+     * @param ManagedObject $root
+     * @return bool
      * @throws Exception
      */
     private function isStoredOwn(EntityDescription $entity, mixed $row, ManagedObject $root): bool
@@ -261,11 +276,15 @@ final class PrivateResourceGuard
         }
         /** @var FetchRequest<Number> $request */
         $request = $this->request($entity, $row);
-        $request->predicate = CompoundPredicate::andPredicateWithSubpredicates(new ArrayClass([$request->predicate, new ComparisonPredicate(Expression::expressionForKeyPath($ownerKeyPath), Expression::expressionForConstantValue($this->user))]));
+        $request->predicate = CompoundPredicate::andPredicateWithSubpredicates(new ArrayClass([$this->referencePredicate($row), new ComparisonPredicate(Expression::expressionForKeyPath($ownerKeyPath), Expression::expressionForConstantValue($this->user))]));
         return $root->managedObjectContext->count($request) > 0;
     }
 
     /**
+     * @param EntityDescription $entity
+     * @param mixed $row
+     * @param ManagedObject $root
+     * @return ManagedObject|null
      * @throws Exception
      */
     private function stored(EntityDescription $entity, mixed $row, ManagedObject $root): ?ManagedObject
@@ -285,8 +304,13 @@ final class PrivateResourceGuard
     {
         $request = new FetchRequest();
         $request->entity = $entity;
-        $request->predicate = new ComparisonPredicate(Expression::expressionForKeyPath(ManagedObjectObjectIDKey), Expression::expressionForConstantValue($this->reference($row)));
+        $request->predicate = $this->referencePredicate($row);
         return $request;
+    }
+
+    private function referencePredicate(mixed $row): ComparisonPredicate
+    {
+        return new ComparisonPredicate(Expression::expressionForKeyPath(ManagedObjectObjectIDKey), Expression::expressionForConstantValue($this->reference($row)));
     }
 
     private function reference(mixed $row): int|string|null
@@ -301,9 +325,6 @@ final class PrivateResourceGuard
         return (is_int($objectID) || is_string($objectID)) && $objectID ? $objectID : null;
     }
 
-    /**
-     * Resolves the entity a row belongs to the way Core Data does: the one it names, or the destination of the relationship.
-     */
     private function entity(EntityDescription $destination, mixed $row, ManagedObject $root): EntityDescription
     {
         if ($row instanceof ManagedObject || $row instanceof ManagedObjectID) {
@@ -314,6 +335,7 @@ final class PrivateResourceGuard
     }
 
     /**
+     * @param mixed $value
      * @return ArrayClass<mixed>
      */
     private function related(mixed $value): ArrayClass
@@ -326,6 +348,8 @@ final class PrivateResourceGuard
     }
 
     /**
+     * @param RelationshipDescription $relationship
+     * @return bool
      * @throws Exception
      */
     private function isHanging(RelationshipDescription $relationship): bool
@@ -334,6 +358,8 @@ final class PrivateResourceGuard
     }
 
     /**
+     * @param EntityDescription $entity
+     * @return bool
      * @throws Exception
      */
     private function isPrivate(EntityDescription $entity): bool
@@ -343,6 +369,8 @@ final class PrivateResourceGuard
     }
 
     /**
+     * @param EntityDescription $entity
+     * @return bool
      * @throws Exception
      */
     private function leadsToPrivate(EntityDescription $entity): bool
@@ -351,6 +379,8 @@ final class PrivateResourceGuard
     }
 
     /**
+     * @param EntityDescription $entity
+     * @return string|null
      * @throws Exception
      */
     private function ownerKey(EntityDescription $entity): ?string
@@ -360,6 +390,7 @@ final class PrivateResourceGuard
     }
 
     /**
+     * @param EntityDescription $entity
      * @return class-string<ManagedObject>
      */
     private function className(EntityDescription $entity): string

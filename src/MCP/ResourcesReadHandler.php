@@ -13,6 +13,7 @@ use const Sabatier\Foundation\LocalizedFailureReasonErrorKey;
 /** @internal */
 final readonly class ResourcesReadHandler
 {
+    /** @param ResourceRegistry $registry */
     public function __construct(private ResourceRegistry $registry)
     {
     }

@@ -15,6 +15,13 @@ use Sabatier\Foundation\Dictionary;
  */
 final class SchemaLocalizer
 {
+    /**
+     * Returns the entities with the descriptions and aliases of the vocabulary.
+     *
+     * @param Dictionary<EntitySchema> $entities The extracted entities, by name.
+     * @param array<array-key, mixed> $vocabulary The decoded vocabulary file.
+     * @return Dictionary<EntitySchema> The localized entities, by name.
+     */
     public function apply(Dictionary $entities, array $vocabulary): Dictionary
     {
         $entitiesVocabulary = $vocabulary["entities"] ?? [];

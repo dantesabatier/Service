@@ -39,7 +39,11 @@ final class TranscriptionClientTest extends TestCase
         ];
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param string $mimeType
+     * @param string $extension
+     * @throws ReflectionException
+     */
     #[Test]
     #[DataProvider("mimeTypes")]
     public function theRecordingIsNamedWithAnExtensionTheEndpointAccepts(string $mimeType, string $extension): void
@@ -130,14 +134,25 @@ final class TranscriptionClientTest extends TestCase
         return new URL("https://example.test/v1/audio/transcriptions");
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param TranscriptionClient $client
+     * @param string $mimeType
+     * @param string|null $prompt
+     * @return URLRequest
+     * @throws ReflectionException
+     */
     private function buildRequest(TranscriptionClient $client, string $mimeType = "audio/webm", ?string $prompt = null): URLRequest
     {
         /** @var URLRequest */
         return new ReflectionMethod($client, "buildRequest")->invoke($client, "RECORDING", $mimeType, $prompt);
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param int|null $statusCode
+     * @param string|null $data
+     * @return string
+     * @throws ReflectionException
+     */
     private function failureReason(?int $statusCode, ?string $data): string
     {
         $client = new TranscriptionClient(endpoint: $this->endpoint());

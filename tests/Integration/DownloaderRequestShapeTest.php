@@ -22,8 +22,8 @@ use Sabatier\Foundation\URL;
 final class DownloaderRequestShapeTest extends TestCase
 {
     /**
-     * The lines under test, mirrored from `Downloader::download()`.
-     *
+     * Mirrors `Downloader::download()`.
+     * @param string $urlString
      * @return array{string, string}|null The directory and filename the policy would be asked about, or `null` where the responder raises `BadRequestException` first.
      */
     private function transferComponents(string $urlString): ?array
@@ -33,7 +33,6 @@ final class DownloaderRequestShapeTest extends TestCase
         return $directoryURL->pathComponents->count === 2 ? [$directoryURL->lastPathComponent, $attachmentURL->lastPathComponent] : null;
     }
 
-    /** The documented request shape: a full URL whose path names one directory and one file. */
     #[Test]
     public function aFullURLOneDirectoryDeepYieldsTheTwoNames(): void
     {
@@ -46,12 +45,7 @@ final class DownloaderRequestShapeTest extends TestCase
         return [["https://api.example.com/../etc/passwd"], ["https://api.example.com/uploads/../../etc/passwd"], ["https://api.example.com/uploads/../etc/passwd"], ["https://api.example.com/%2e%2e/etc/passwd"]];
     }
 
-    /**
-     * A path carrying a dot component is refused on its shape alone, before the policy is consulted.
-     *
-     * Nothing is canonicalized here, which is what makes the count decisive: `..` stays a component,
-     * so a traversing path is deeper than one directory and one file and never reaches the policy.
-     */
+    /** Nothing is canonicalized here, which is what makes the count decisive: `..` stays a component, so a traversing path is deeper than one directory and one file and never reaches the policy. */
     #[Test]
     #[DataProvider("traversingLocations")]
     public function aTraversingLocationIsRefusedOnItsShape(string $urlString): void
@@ -65,12 +59,7 @@ final class DownloaderRequestShapeTest extends TestCase
         return [["https://api.example.com/report.pdf"], ["https://api.example.com/uploads/documents/report.pdf"], ["https://api.example.com/"], ["https://api.example.com/a/b/c/d.txt"]];
     }
 
-    /**
-     * Any other depth is refused rather than reinterpreted.
-     *
-     * One level is what `Uploader` writes to, so there is nothing legitimate to read from two. Guessing
-     * which component was meant to be the directory would serve a file the request did not ask for.
-     */
+    /** One level is what `Uploader` writes to, so there is nothing legitimate to read from two. Guessing which component was meant to be the directory would serve a file the request did not ask for. */
     #[Test]
     #[DataProvider("locationsOfTheWrongDepth")]
     public function aLocationOfAnotherDepthIsRefused(string $urlString): void

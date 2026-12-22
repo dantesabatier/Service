@@ -21,9 +21,7 @@ use Sabatier\Service\ForbiddenException;
 use Sabatier\Service\Owner;
 use Sabatier\Service\Readable;
 
-// --- Fixtures ---
-
-class FieldReadFixture extends ManagedObject
+final class FieldReadFixture extends ManagedObject
 {
     #[Owner]
     public ?Authorizable $createdBy = null;
@@ -38,8 +36,6 @@ class FieldReadFixture extends ManagedObject
     public float $bonus = 0.0;
 }
 
-// --- Tests ---
-
 /**
  * Covers `enforceFieldRead`, the field-level `#[Readable]` guard for a caller that reads a column
  * without materializing the row behind it — an aggregate or a grouping, where the row-filtering
@@ -53,22 +49,26 @@ final class FieldReadAccessTest extends TestCase
     private function makeRole(string $name): AuthorizableRole
     {
         return new class($name) implements AuthorizableRole {
-            public function __construct(private readonly string $roleName) {}
             public string $name { get => $this->roleName; }
             public Set $authorizations { get => new Set(); }
+
+            /** @param string $roleName */
+            public function __construct(private readonly string $roleName) {}
         };
     }
 
     private function makeUser(string ...$roleNames): Authorizable
     {
-        $roles = new Set(array_map(fn(string $name): AuthorizableRole => $this->makeRole($name), $roleNames));
+        $roles = new Set($roleNames)->map(fn(string $name): AuthorizableRole => $this->makeRole($name));
         return new class($roles) implements Authorizable {
-            public function __construct(private readonly Set $userRoles) {}
             public string $username { get => "user"; }
             public ?string $password { get => null; }
             public bool $isEnabled { get => true; }
             public int $refreshTokenVersion { get => 1; set {} }
             public Set $roles { get => $this->userRoles; }
+
+            /** @param Set<AuthorizableRole> $userRoles */
+            public function __construct(private readonly Set $userRoles) {}
             #[Override]
             public function isEqual(mixed $other): bool { return $this === $other; }
             #[Override]

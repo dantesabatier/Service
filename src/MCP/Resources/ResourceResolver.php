@@ -33,7 +33,10 @@ final readonly class ResourceResolver
         return $this->fileURLs($directoryURL)->map(fn(URL $url): string => /** @var class-string<AbstractResource> */ "App\\" . MCPResourcesDirectory . "\\" . FileManager::default()->displayName($url->path))->filter($this->isValidResourceClass(...))->map(fn(string $class): AbstractResource => new $class());
     }
 
-    /** @return ArrayClass<URL> */
+    /**
+     * @param URL $directoryURL
+     * @return ArrayClass<URL>
+     */
     private function fileURLs(URL $directoryURL): ArrayClass
     {
         return FileManager::default()->contentsOfDirectory($directoryURL, null, DirectoryEnumerationOptions::skipsHiddenFiles)->filter(fn(URL $url): bool => string_is_equal($url->pathExtension, "php", CompareOptions::caseInsensitive));

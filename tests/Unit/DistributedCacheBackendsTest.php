@@ -56,7 +56,7 @@ final class DistributedCacheBackendsTest extends TestCase
     {
         [$cache, $redis] = $this->redisCache();
         $cache->setAuthorizableAuthorizations($this->user("ada"), $this->authorizations("Order"));
-        $this->assertSame(["auth:u:ada"], array_keys($redis->entries));
+        $this->assertSame(["auth:u:ada"], $redis->entries->keys->array);
         $this->assertNull($cache->getAuthorizableAuthorizations($this->user("grace")));
     }
 
@@ -77,7 +77,7 @@ final class DistributedCacheBackendsTest extends TestCase
         $cache->setAuthorizableAuthorizations($this->user("ada"), $this->authorizations("Order"));
         $cache->setAuthorizableAuthorizations($this->user("grace"), $this->authorizations("Invoice"));
         $cache->invalidateAuthorizable($this->user("ada"));
-        $this->assertSame(["auth:u:grace"], array_keys($redis->entries));
+        $this->assertSame(["auth:u:grace"], $redis->entries->keys->array);
     }
 
     /** @throws ReflectionException */
@@ -88,7 +88,7 @@ final class DistributedCacheBackendsTest extends TestCase
         $cache->setAuthorizableAuthorizations($this->user("ada"), $this->authorizations("Order"));
         $cache->setAuthorizableAuthorizations($this->user("grace"), $this->authorizations("Invoice"));
         $cache->invalidateAll();
-        $this->assertSame([], $redis->entries);
+        $this->assertTrue($redis->entries->isEmpty);
     }
 
     /** @throws ReflectionException */
@@ -96,11 +96,11 @@ final class DistributedCacheBackendsTest extends TestCase
     public function invalidatingEverythingReachesAuthorizablesPastBatchesWithoutAMatch(): void
     {
         [$cache, $redis] = $this->redisCache();
-        $redis->foreignKeys = array_map(fn(int $index): string => "row:$index", range(1, 250));
+        $redis->foreignKeys = new ArrayClass(range(1, 250))->map(fn(int $index): string => "row:$index");
         $cache->setAuthorizableAuthorizations($this->user("ada"), $this->authorizations("Order"));
         $cache->setAuthorizableAuthorizations($this->user("grace"), $this->authorizations("Invoice"));
         $cache->invalidateAll();
-        $this->assertSame([], $redis->entries);
+        $this->assertTrue($redis->entries->isEmpty);
     }
 
     /** @throws ReflectionException */
@@ -200,18 +200,25 @@ final class DistributedCacheBackendsTest extends TestCase
     }
 
     /**
+     * @param int $ttl
      * @return array{RedisAuthorizationCache, Redis}
      * @throws ReflectionException
      */
     private function redisCache(int $ttl = 3600): array
     {
         $redis = new class extends Redis {
-            /** @var array<string, mixed> */
-            public array $entries = [];
-            /** @var array<string, int> */
-            public array $lifetimes = [];
-            /** @var list<string> Keys other caches keep in the same Redis. */
-            public array $foreignKeys = [];
+            /** @var Dictionary<mixed> */
+            public Dictionary $entries {
+                get => $this->entries ??= new Dictionary();
+            }
+            /** @var Dictionary<int> */
+            public Dictionary $lifetimes {
+                get => $this->lifetimes ??= new Dictionary();
+            }
+            /** @var ArrayClass<string> Keys other caches keep in the same Redis. */
+            public ArrayClass $foreignKeys {
+                get => $this->foreignKeys ??= new ArrayClass();
+            }
             public int $deleteCalls = 0;
 
             #[Override]
@@ -245,11 +252,11 @@ final class DistributedCacheBackendsTest extends TestCase
                     return false;
                 }
                 // As phpredis does: each call visits `count` keys of the whole keyspace and answers only those matching the pattern, so a slice without a match comes back empty while the cursor is still running.
-                $keyspace = [...$this->foreignKeys, ...array_keys($this->entries)];
+                $keyspace = $this->foreignKeys->appendingContentsOf($this->entries->keys);
                 $start = (int)$iterator;
-                $slice = array_slice($keyspace, $start, max(1, (int)$count));
-                $iterator = $start + count($slice) < count($keyspace) ? $start + count($slice) : 0;
-                return array_values(array_filter($slice, fn(string $key): bool => $pattern === null || fnmatch($pattern, $key)));
+                $slice = new ArrayClass(array_slice($keyspace->array, $start, max(1, (int)$count)));
+                $iterator = $start + $slice->count < $keyspace->count ? $start + $slice->count : 0;
+                return $slice->filter(fn(string $key): bool => $pattern === null || fnmatch($pattern, $key))->array;
             }
         };
         $cache = new ReflectionClass(RedisAuthorizationCache::class)->newInstanceWithoutConstructor();
@@ -265,26 +272,30 @@ final class DistributedCacheBackendsTest extends TestCase
     private function memcachedStore(): array
     {
         $memcached = new class extends Memcached {
-            /** @var array<string, mixed> */
-            public array $entries = [];
+            /** @var Dictionary<mixed> */
+            public Dictionary $entries {
+                get => $this->entries ??= new Dictionary();
+            }
             public bool $refuseAdd = false;
             public bool $refuseIncrement = false;
-            /** @var list<string> */
-            private array $added = [];
+            /** @var ArrayClass<string> */
+            private ArrayClass $added {
+                get => $this->added ??= new ArrayClass();
+            }
 
             public function wasAdded(string $key): bool
             {
-                return in_array($key, $this->added, true);
+                return $this->added->containsElement($key);
             }
 
             #[Override]
             public function add($key, $value, $expiration = 0): bool
             {
-                if ($this->refuseAdd || array_key_exists($key, $this->entries)) {
+                if ($this->refuseAdd || $this->entries->offsetExists($key)) {
                     return false;
                 }
                 $this->entries[$key] = $value;
-                $this->added[] = $key;
+                $this->added->append($key);
                 return true;
             }
 
@@ -304,7 +315,7 @@ final class DistributedCacheBackendsTest extends TestCase
             #[Override]
             public function increment($key, $offset = 1, $initial_value = 0, $expiry = 0): int|false
             {
-                if ($this->refuseIncrement || !array_key_exists($key, $this->entries)) {
+                if ($this->refuseIncrement || !$this->entries->offsetExists($key)) {
                     return false;
                 }
                 return $this->entries[$key] = (int)$this->entries[$key] + $offset;
@@ -315,7 +326,10 @@ final class DistributedCacheBackendsTest extends TestCase
         return [$store, $memcached];
     }
 
-    /** @return ArrayClass<CachedAuthorization> */
+    /**
+     * @param string ...$names
+     * @return ArrayClass<CachedAuthorization>
+     */
     private function authorizations(string ...$names): ArrayClass
     {
         return new ArrayClass($names)->map(fn(string $name): CachedAuthorization => new CachedAuthorization($name, AuthorizationType::read, AuthorizationScope::all));
@@ -324,15 +338,16 @@ final class DistributedCacheBackendsTest extends TestCase
     private function user(string $username): Authorizable
     {
         return new class ($username) implements Authorizable {
-            public function __construct(private readonly string $name)
-            {
-            }
-
             public string $username { get => $this->name; }
             public ?string $password { get => null; }
             public bool $isEnabled { get => true; }
             public int $refreshTokenVersion { get => 1; set {} }
             public Set $roles { get => new Set(); }
+
+            /** @param string $name */
+            public function __construct(private readonly string $name)
+            {
+            }
 
             #[Override]
             public function isEqual(mixed $other): bool

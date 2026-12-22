@@ -29,8 +29,6 @@ final class ResponseHeaderSanitizerTransformerTest extends TestCase
         return new ResponseHeaderSanitizerTransformer($response, new ResponseTransformerContext())->response;
     }
 
-    // --- Status codes que prohíben body ---
-
     #[Test]
     public function contentHeadersRemovedFor204(): void
     {
@@ -58,8 +56,6 @@ final class ResponseHeaderSanitizerTransformerTest extends TestCase
         $this->assertNull($result->allHeaderFields["Content-Disposition"]);
     }
 
-    // --- Status codes que permiten body ---
-
     #[Test]
     public function contentHeadersPreservedFor200(): void
     {
@@ -82,8 +78,6 @@ final class ResponseHeaderSanitizerTransformerTest extends TestCase
         $result = $this->transform($this->response(HTTPStatusCode::notFound));
         $this->assertSame("application/json", $result->allHeaderFields["Content-Type"]);
     }
-
-    // --- Headers no relacionados siempre se preservan ---
 
     #[Test]
     public function nonContentHeadersPreservedFor204(): void

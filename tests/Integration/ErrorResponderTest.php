@@ -192,6 +192,7 @@ final class ErrorResponderTest extends TestCase
     }
 
     /**
+     * @param Response $response
      * @return array{localizedDescription?: string, localizedFailureReason?: string}
      * @throws JsonException
      */
@@ -202,10 +203,7 @@ final class ErrorResponderTest extends TestCase
         return $body["error"];
     }
 
-    /**
-     * Responder memoizes its Request in a static shared by every responder, so a request built for
-     * one test would otherwise be reused by all the others.
-     */
+    /** Responder memoizes its Request in a static shared by every responder, so one test's request would otherwise reach all the others. */
     private function forgetMemoizedRequest(): void
     {
         ObjectClass::$staticAssociatedValues = [];

@@ -12,6 +12,7 @@ final readonly class EventStreamParser
     /**
      * The text after the last blank line is an event the stream never finished, which the SSE specification discards.
      *
+     * @param string $body
      * @return ArrayClass<string>
      */
     public function parse(string $body): ArrayClass

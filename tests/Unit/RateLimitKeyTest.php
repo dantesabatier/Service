@@ -24,8 +24,11 @@ use Sabatier\Service\InMemoryRateLimitStore;
 final class RateLimitKeyTest extends TestCase
 {
     /**
-     * The keys and limits one request is charged against, mirrored from `Application::enforceRateLimitIfNeeded()`.
-     *
+     * Mirrors `Application::enforceRateLimitIfNeeded()`.
+     * @param string $address
+     * @param string|null $username
+     * @param int $maximumForIP
+     * @param int $maximumForUser
      * @return Dictionary<int>
      * @noinspection PhpSameParameterValueInspection
      */
@@ -35,58 +38,46 @@ final class RateLimitKeyTest extends TestCase
         return $username === null ? new Dictionary(["rate_limit:ip:$address:anonymous" => $maximumForIP]) : new Dictionary(["rate_limit:ip:$address" => $maximumForUser, "rate_limit:ip:$address:user:$username" => $maximumForUser]);
     }
 
-    /** An anonymous request is charged to an anonymous counter of its address, at the anonymous allowance. */
     #[Test]
     public function anAnonymousRequestIsChargedToItsAddress(): void
     {
         $limits = $this->limits("1.2.3.4", null, 30, 120);
 
-        $this->assertSame(["rate_limit:ip:1.2.3.4:anonymous"], array_keys($limits->array));
+        $this->assertSame(["rate_limit:ip:1.2.3.4:anonymous"], $limits->keys->array);
         $this->assertSame(30, $limits["rate_limit:ip:1.2.3.4:anonymous"]);
     }
 
-    /** A request claiming a subject is charged twice: to its address, and to the pair of address and subject. */
     #[Test]
     public function aClaimedSubjectIsChargedToBothCounters(): void
     {
         $limits = $this->limits("1.2.3.4", "alice", 30, 120);
 
-        $this->assertSame(["rate_limit:ip:1.2.3.4", "rate_limit:ip:1.2.3.4:user:alice"], array_keys($limits->array));
+        $this->assertSame(["rate_limit:ip:1.2.3.4", "rate_limit:ip:1.2.3.4:user:alice"], $limits->keys->array);
         $this->assertSame(120, $limits["rate_limit:ip:1.2.3.4"], "A client that names itself is not held to the anonymous allowance.");
         $this->assertSame(120, $limits["rate_limit:ip:1.2.3.4:user:alice"]);
     }
 
-    /**
-     * Claiming someone else's username cannot spend their quota.
-     *
-     * Every key carries the address, which is the one part of the request a caller cannot assert, so an
-     * attacker asserting a victim's name fills a counter of their own rather than the victim's.
-     */
+    /** Every key carries the address, which is the one part of the request a caller cannot assert, so an attacker asserting a victim's name fills a counter of their own rather than the victim's. */
     #[Test]
     public function claimingAnotherSubjectDoesNotTouchTheirCounter(): void
     {
         $victim = $this->limits("10.0.0.1", "alice", 30, 120);
         $attacker = $this->limits("192.0.2.9", "alice", 30, 120);
 
-        $this->assertNotSame(array_keys($victim->array), array_keys($attacker->array));
-        $this->assertSame([], array_intersect(array_keys($victim->array), array_keys($attacker->array)), "The two requests must share no counter.");
+        $this->assertNotSame($victim->keys->array, $attacker->keys->array);
+        $this->assertFalse($victim->keys->contains($attacker->keys->containsElement(...)), "The two requests must share no counter.");
     }
 
-    /**
-     * Inventing a fresh username per request buys no extra allowance.
-     *
-     * The per-subject counter is new every time, but the address counter is the same one, so the
-     * address allowance still bounds the whole run — which is what keeps the limiter from being
-     * bypassed by a caller who simply keeps renaming itself.
-     */
+    /** The per-subject counter is new every time, but the address counter is the same one, so the address allowance still bounds the whole run — which is what keeps the limiter from being bypassed by a caller who simply keeps renaming itself. */
     #[Test]
     public function rotatingUsernamesStillShareTheAddressCounter(): void
     {
         $store = new InMemoryRateLimitStore();
-        $counts = [];
+        /** @var Dictionary<int> $counts */
+        $counts = new Dictionary();
         foreach (["a", "b", "c", "d", "e"] as $username) {
-            foreach (array_keys($this->limits("1.2.3.4", $username, 30, 120)->array) as $key) {
-                $counts[(string)$key] = $store->increment((string)$key, 60);
+            foreach ($this->limits("1.2.3.4", $username, 30, 120)->keys as $key) {
+                $counts[$key] = $store->increment($key, 60);
             }
         }
 

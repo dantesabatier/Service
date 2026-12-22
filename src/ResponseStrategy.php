@@ -14,6 +14,7 @@ abstract class ResponseStrategy
         get;
     }
 
+    /** @param Request $request The request to answer. */
     public function __construct(public readonly Request $request)
     {
     }

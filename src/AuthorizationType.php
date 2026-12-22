@@ -29,6 +29,7 @@ enum AuthorizationType: int
      * The action an HTTP method performs on the resource its request names.
      *
      * @param string $method The HTTP method of the request.
+     * @return AuthorizationType
      * @throws MethodNotAllowedException When the method has no authorization meaning.
      */
     public static function forHTTPMethod(#[ExpectedValues(valuesFromClass: HTTPRequestMethod::class)] string $method): AuthorizationType

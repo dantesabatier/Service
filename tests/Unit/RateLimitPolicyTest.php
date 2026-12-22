@@ -7,6 +7,8 @@ namespace Sabatier\Service\Tests\Unit;
 use Override;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Sabatier\Foundation\ArrayClass;
+use Sabatier\Foundation\Dictionary;
 use Sabatier\Foundation\ProcessInfo;
 use Sabatier\Service\RateLimitPolicy;
 use const Sabatier\Service\RateLimitEnabledDefault;
@@ -20,32 +22,28 @@ use const Sabatier\Service\RateLimitWindowSecondsKey;
 
 final class RateLimitPolicyTest extends TestCase
 {
-    private array $originalValues = [];
+    /** @var ArrayClass<string> */
+    private ArrayClass $keys {
+        get => $this->keys ??= new ArrayClass([RateLimitEnabledKey, RateLimitMaxRequestsUserKey, RateLimitMaxRequestsIPKey, RateLimitWindowSecondsKey]);
+    }
+    /** @var Dictionary<string> */
+    private Dictionary $originalValues;
 
     #[Override]
     protected function setUp(): void
     {
         $env = ProcessInfo::processInfo()->environment;
-        foreach ([RateLimitEnabledKey, RateLimitMaxRequestsUserKey, RateLimitMaxRequestsIPKey, RateLimitWindowSecondsKey] as $key) {
-            $this->originalValues[$key] = $env[$key];
-            unset($env[$key]);
-        }
+        $this->originalValues = $env->filter(fn(string $value, string $key): bool => $this->keys->containsElement($key));
+        $this->keys->forEach($env->removeValueForKey(...));
     }
 
     #[Override]
     protected function tearDown(): void
     {
         $env = ProcessInfo::processInfo()->environment;
-        foreach ($this->originalValues as $key => $value) {
-            if ($value !== null) {
-                $env[$key] = $value;
-            } else {
-                unset($env[$key]);
-            }
-        }
+        $this->keys->forEach($env->removeValueForKey(...));
+        $env->merge($this->originalValues);
     }
-
-    // --- Constructor defaults ---
 
     #[Test]
     public function enabledDefaultsToTrue(): void
@@ -84,8 +82,6 @@ final class RateLimitPolicyTest extends TestCase
         $this->assertSame(120, $policy->windowSeconds);
     }
 
-    // --- policy() factory: defaults when env vars absent ---
-
     #[Test]
     public function policyUsesDefaultsWhenEnvVarsAreAbsent(): void
     {
@@ -95,8 +91,6 @@ final class RateLimitPolicyTest extends TestCase
         $this->assertSame(RateLimitMaxRequestsIPDefault, $policy->maxRequestsIP);
         $this->assertSame(RateLimitWindowSecondsDefault, $policy->windowSeconds);
     }
-
-    // --- policy() factory: reads env vars ---
 
     #[Test]
     public function policyReadsEnabledFalseFromEnv(): void

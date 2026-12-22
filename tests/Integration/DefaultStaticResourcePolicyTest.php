@@ -9,6 +9,7 @@ use Override;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
+use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\FileManager;
 use Sabatier\Foundation\ProcessInfo;
 use Sabatier\Foundation\URL;
@@ -23,10 +24,10 @@ use const Sabatier\Service\StaticResourceOptionalMaxAgeDefault;
 final class DefaultStaticResourcePolicyTest extends TestCase
 {
     private DefaultStaticResourcePolicy $policy;
-    /** @var list<string> */
-    private array $createdFiles = [];
-    /** @var list<string> */
-    private array $createdDirectories = [];
+    /** @var ArrayClass<URL> */
+    private ArrayClass $createdItems {
+        get => $this->createdItems ??= new ArrayClass();
+    }
     private bool $envWritten = false;
 
     #[Override]
@@ -38,32 +39,21 @@ final class DefaultStaticResourcePolicyTest extends TestCase
     #[Override]
     protected function tearDown(): void
     {
-        foreach ($this->createdFiles as $file) {
-            if (is_file($file)) {
-                unlink($file);
-            }
-        }
-        foreach ($this->createdDirectories as $directory) {
-            if (is_dir($directory)) {
-                rmdir($directory);
-            }
-        }
+        $this->createdItems->forEach(FileManager::default()->removeItem(...));
         if ($this->envWritten) {
-            $env = "{$this->documentRoot()}.env";
-            if (is_file($env)) {
-                unlink($env);
-            }
+            FileManager::default()->removeItem($this->resolve(".env"));
             $this->resetProcessInfo();
         }
     }
 
     /**
-     * Writes a temporary `.env` at the document root and clears the cached ProcessInfo
-     * singleton so the policy re-reads the environment. Restored in tearDown.
+     * The policy reads the environment through the ProcessInfo singleton, which would go on answering for the file it read first.
+     * @param string $contents
+     * @throws Exception
      */
     private function writeEnv(string $contents): void
     {
-        file_put_contents("{$this->documentRoot()}.env", $contents);
+        FileManager::default()->createFile("{$this->documentRoot()}.env", $contents);
         $this->envWritten = true;
         $this->resetProcessInfo();
     }
@@ -86,22 +76,16 @@ final class DefaultStaticResourcePolicyTest extends TestCase
 
     private function writeFile(string $absolutePath): void
     {
-        $directory = dirname($absolutePath);
-        $missing = [];
-        for ($current = $directory; !is_dir($current); $current = dirname($current)) {
-            $missing[] = $current;
+        $fileManager = FileManager::default();
+        $createdItem = URL::fileURL($absolutePath);
+        $directory = $createdItem->deletingLastPathComponent();
+        for ($current = $directory; !$fileManager->fileExists($current->path); $current = $current->deletingLastPathComponent()) {
+            $createdItem = $current;
         }
-        if ($missing !== []) {
-            mkdir($directory, 0777, true);
-            foreach ($missing as $created) {
-                $this->createdDirectories[] = $created;
-            }
-        }
-        file_put_contents($absolutePath, "/* fixture */");
-        $this->createdFiles[] = $absolutePath;
+        $fileManager->createDirectory($directory, true);
+        $fileManager->createFile($absolutePath, "/* fixture */");
+        $this->createdItems->append($createdItem);
     }
-
-    // --- Recurso del bundle (directorio público) ---
 
     /** @throws Exception */
     #[Test]
@@ -114,8 +98,6 @@ final class DefaultStaticResourcePolicyTest extends TestCase
         $this->assertTrue($disposition->immutable);
         $this->assertSame(StaticResourceMaxAgeDefault, $disposition->maxAge);
     }
-
-    // --- Archivo subido al directorio público compartido ---
 
     /** @throws Exception */
     #[Test]
@@ -130,8 +112,6 @@ final class DefaultStaticResourcePolicyTest extends TestCase
         $this->assertSame(0, $disposition->maxAge);
     }
 
-    // --- Recurso fuera de directorios públicos ---
-
     /** @throws Exception */
     #[Test]
     public function nonPublicResourceIsHandledButNotCacheable(): void
@@ -144,8 +124,6 @@ final class DefaultStaticResourcePolicyTest extends TestCase
         $this->assertSame(0, $disposition->maxAge);
     }
 
-    // --- Recurso optativo del navegador ---
-
     /** @throws Exception */
     #[Test]
     public function optionalBrowserResourceIsCacheableWithShortMaxAgeAndMutable(): void
@@ -157,8 +135,6 @@ final class DefaultStaticResourcePolicyTest extends TestCase
         $this->assertSame(StaticResourceOptionalMaxAgeDefault, $disposition->maxAge);
     }
 
-    // --- Recurso inexistente y no optativo ---
-
     /** @throws Exception */
     #[Test]
     public function missingNonOptionalResourceIsNotHandled(): void
@@ -167,8 +143,6 @@ final class DefaultStaticResourcePolicyTest extends TestCase
         $this->assertFalse($disposition->shouldHandle);
         $this->assertFalse($disposition->cacheable);
     }
-
-    // --- Directorio público extra declarado por STATIC_PUBLIC_DIRECTORIES ---
 
     /** @throws Exception */
     #[Test]

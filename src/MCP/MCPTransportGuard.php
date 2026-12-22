@@ -106,6 +106,7 @@ final readonly class MCPTransportGuard
     }
 
     /**
+     * @param Request $request
      * @throws ForbiddenException
      */
     private function enforceOrigin(Request $request): void
@@ -121,6 +122,7 @@ final readonly class MCPTransportGuard
     }
 
     /**
+     * @param Request $request
      * @throws BadRequestException
      */
     private function enforceProtocolVersion(Request $request): void
@@ -135,6 +137,8 @@ final readonly class MCPTransportGuard
     }
 
     /**
+     * @param Request $request
+     * @param string|null $method
      * @throws BadRequestException
      * @throws NotFoundException
      */

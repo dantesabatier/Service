@@ -122,6 +122,7 @@ final class UploadsEnumerator extends DirectoryEnumerator
      * The transport reports its own failures through `error`, and a request carrying one is answered rather than executed: a file rejected for exceeding `upload_max_filesize` arrives with a size of zero and an empty temporary path, which passes a size check and then fails to move — a `500` where the caller deserved to be told what it did wrong. The two size codes are told apart because the caller can act on one and not the other: `UPLOAD_ERR_INI_SIZE` is the server's own ceiling.
      *
      * @param int $error One of PHP's `UPLOAD_ERR_*` codes.
+     * @return string|null
      */
     private function transportFailure(int $error): ?string
     {

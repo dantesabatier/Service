@@ -31,6 +31,11 @@ use Sabatier\Foundation\ProcessInfo;
  */
 final readonly class IdempotencyPolicy
 {
+    /**
+     * @param bool $enabled Whether a repeated request is answered with the stored response.
+     * @param int $ttl Seconds a stored response can be replayed.
+     * @param string $headerName The request header that carries the key.
+     */
     public function __construct(public bool $enabled = IdempotencyEnabledDefault, public int $ttl = IdempotencyTTLDefault, public string $headerName = IdempotencyHeaderName)
     {
     }

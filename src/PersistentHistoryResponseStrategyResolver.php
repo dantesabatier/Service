@@ -21,6 +21,10 @@ final class PersistentHistoryResponseStrategyResolver
         }
     }
 
+    /**
+     * @param Request $request
+     * @param ManagedObjectContext $managedObjectContext
+     */
     public function __construct(public readonly Request $request, public readonly ManagedObjectContext $managedObjectContext)
     {
     }

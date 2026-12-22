@@ -33,7 +33,11 @@ use Sabatier\Service\JSONWebTokenVersionEvaluator;
 
 final class AccessEvaluatorsTest extends TestCase
 {
-    /** @throws ReflectionException */
+    /**
+     * @param Authentication $authentication
+     * @return AccessEvaluationContext
+     * @throws ReflectionException
+     */
     private function contextWithAuth(Authentication $authentication): AccessEvaluationContext
     {
         $r = new ReflectionClass(AccessEvaluationContext::class);
@@ -42,15 +46,24 @@ final class AccessEvaluatorsTest extends TestCase
         return $context;
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param bool $isValid
+     * @param ArrayClass<string>|null $technicalScopes
+     * @return Authentication
+     * @throws ReflectionException
+     */
     private function makeAuth(bool $isValid, ?ArrayClass $technicalScopes = null): Authentication
     {
         $auth = new class($isValid) extends Authentication {
-            /** @noinspection PhpMissingParentConstructorInspection */
-            public function __construct(private readonly bool $_valid) {}
             public AuthenticationScheme $scheme { get => AuthenticationScheme::bearer; }
             public ?URLCredential $credential { get => null; }
             public bool $isValid { get => $this->_valid; }
+
+            /**
+             * @noinspection PhpMissingParentConstructorInspection
+             * @param bool $_valid
+             */
+            public function __construct(private readonly bool $_valid) {}
             #[Override]
             public static function isSupported(AuthenticationScheme $scheme): bool { return false; }
         };
@@ -61,8 +74,6 @@ final class AccessEvaluatorsTest extends TestCase
         }
         return $auth;
     }
-
-    // --- AuthenticationEvaluator ---
 
     /** @throws Exception */
     #[Test]
@@ -81,8 +92,6 @@ final class AccessEvaluatorsTest extends TestCase
             new AuthenticationEvaluator()->evaluate($this->contextWithAuth($this->makeAuth(false)))
         );
     }
-
-    // --- JSONWebTokenScopeEvaluator ---
 
     /** @throws Exception */
     #[Test]
@@ -114,8 +123,6 @@ final class AccessEvaluatorsTest extends TestCase
         );
     }
 
-    // --- Non-Bearer paths for JWT-specific evaluators ---
-
     /** @throws Exception */
     #[Test]
     public function accessTimeEvaluatorAllowsNonBearerAuthentication(): void
@@ -129,7 +136,6 @@ final class AccessEvaluatorsTest extends TestCase
     #[Test]
     public function enabledEvaluatorDeniesNonBearerWithNoAuthenticatedUser(): void
     {
-        // credential = null → authenticatedUser = null → false
         $this->assertFalse(
             new JSONWebTokenEnabledEvaluator()->evaluate($this->contextWithAuth($this->makeAuth(true)))
         );
@@ -143,8 +149,6 @@ final class AccessEvaluatorsTest extends TestCase
             new JSONWebTokenVersionEvaluator()->evaluate($this->contextWithAuth($this->makeAuth(true)))
         );
     }
-
-    // --- bearer branches ---
 
     /** @throws Exception */
     #[Test]
@@ -208,7 +212,12 @@ final class AccessEvaluatorsTest extends TestCase
         return new JSONWebTokenPayload(notBefore: $notBefore, version: $version);
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param JSONWebTokenPayload|null $payload
+     * @param Authorizable|null $user
+     * @return BearerAuthentication
+     * @throws ReflectionException
+     */
     private function bearer(?JSONWebTokenPayload $payload, ?Authorizable $user = null): BearerAuthentication
     {
         $bearer = new ReflectionClass(BearerAuthentication::class)->newInstanceWithoutConstructor();
@@ -225,15 +234,16 @@ final class AccessEvaluatorsTest extends TestCase
     private function userAtVersion(int $version): Authorizable
     {
         return new class ($version) implements Authorizable {
-            public function __construct(private readonly int $tokenVersion)
-            {
-            }
-
             public string $username { get => "ada"; }
             public ?string $password { get => null; }
             public bool $isEnabled { get => true; }
             public int $refreshTokenVersion { get => $this->tokenVersion; set {} }
             public Set $roles { get => new Set(); }
+
+            /** @param int $tokenVersion */
+            public function __construct(private readonly int $tokenVersion)
+            {
+            }
 
             #[Override]
             public function isEqual(mixed $other): bool

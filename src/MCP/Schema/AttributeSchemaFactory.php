@@ -12,8 +12,17 @@ use Sabatier\CoreData\AttributeDescription;
 use Sabatier\CoreData\AttributeType;
 use Sabatier\Foundation\Dictionary;
 
+/** Creates the schema of an attribute, with the enum its `validate` method declares when it has one. */
 final class AttributeSchemaFactory
 {
+    /**
+     * Creates the schema of one attribute.
+     *
+     * @param string $className The managed object class that declares the attribute.
+     * @param string $name The attribute name.
+     * @param AttributeDescription $attribute The attribute as the model describes it.
+     * @return AttributeSchema The schema an MCP client reads.
+     */
     public function make(string $className, string $name, AttributeDescription $attribute): AttributeSchema
     {
         if ($enum = $this->resolveEnum($className, $name)) {

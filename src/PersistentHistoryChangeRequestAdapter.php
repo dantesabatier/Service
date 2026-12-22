@@ -59,6 +59,7 @@ final class PersistentHistoryChangeRequestAdapter
         }
     }
 
+    /** @param Request $request */
     public function __construct(private readonly Request $request)
     {
     }

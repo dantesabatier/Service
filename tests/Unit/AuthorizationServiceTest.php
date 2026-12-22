@@ -47,7 +47,10 @@ final class AuthorizationServiceTest extends TestCase
         return new CachedAuthorization($name, $type, $scope);
     }
 
-    /** @param ArrayClass<Authorization>|null $authorizations */
+    /**
+     * @param ArrayClass<Authorization>|null $authorizations
+     * @return AuthorizationCache
+     */
     private function makeCache(?ArrayClass $authorizations): AuthorizationCache
     {
         return new class($authorizations) implements AuthorizationCache {
@@ -57,6 +60,7 @@ final class AuthorizationServiceTest extends TestCase
             public ?ArrayClass $captured = null;
             public bool $invalidated = false;
 
+            /** @param ArrayClass<Authorization>|null $initial */
             public function __construct(?ArrayClass $initial) {
                 $this->stored = $initial;
             }
@@ -84,25 +88,39 @@ final class AuthorizationServiceTest extends TestCase
         };
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @return AuthorizationResolver
+     * @throws ReflectionException
+     */
     private function makeResolver(): AuthorizationResolver
     {
         return new ReflectionClass(AuthorizationResolver::class)->newInstanceWithoutConstructor();
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @return ManagedObjectContext
+     * @throws ReflectionException
+     */
     private function makeContext(): ManagedObjectContext
     {
         return new ReflectionClass(ManagedObjectContext::class)->newInstanceWithoutConstructor();
     }
 
-    /** @param string[] $scopes */
+    /**
+     * @param string[] $scopes
+     * @return ArrayClass<string>
+     */
     private function makeScopes(string ...$scopes): ArrayClass
     {
         return new ArrayClass($scopes);
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param AuthorizationCache $inRequest
+     * @param AuthorizationCache|null $persistent
+     * @return AuthorizationService
+     * @throws ReflectionException
+     */
     private function makeService(AuthorizationCache $inRequest, ?AuthorizationCache $persistent = null): AuthorizationService
     {
         return new AuthorizationService($this->makeResolver(), $inRequest, $persistent);

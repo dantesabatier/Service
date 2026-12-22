@@ -332,7 +332,12 @@ final class LLMClientParseTest extends TestCase
         $this->assertSame(LLMTurnStopReason::outputLimit, $limited->stopReason);
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param LLMClient $client
+     * @param string $json
+     * @return LLMTurn
+     * @throws ReflectionException
+     */
     private function parse(LLMClient $client, string $json): LLMTurn
     {
         $body = Dictionary::dictionaryWithArray(json_decode($json) ?? [], false);

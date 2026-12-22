@@ -120,7 +120,10 @@ final class InterfaceImplementorResolverTest extends TestCase
         $this->resolver([])->resolve(Authorization::class);
     }
 
-    /** @param array<string, string> $entities */
+    /**
+     * @param array<string, string> $entities
+     * @return InterfaceImplementorResolver
+     */
     private function resolver(array $entities): InterfaceImplementorResolver
     {
         $model = new ManagedObjectModel();

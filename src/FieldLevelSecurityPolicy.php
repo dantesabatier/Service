@@ -39,6 +39,9 @@ final readonly class FieldLevelSecurityPolicy extends FieldSecurityPolicy
     }
 
     /**
+     * @param ManagedObject $object
+     * @param Dictionary<mixed> $body
+     * @return Dictionary<mixed>
      * @throws Exception
      */
     private function applySecureWrite(ManagedObject $object, Dictionary $body): Dictionary

@@ -10,6 +10,10 @@ use Override;
 /** @internal */
 final readonly class ServerInfo implements JsonSerializable
 {
+    /**
+     * @param string $name
+     * @param string $version
+     */
     public function __construct(public string $name, public string $version)
     {
     }

@@ -35,6 +35,11 @@ use function Sabatier\Foundation\string_is_equal;
  */
 final readonly class AuthorizationService
 {
+    /**
+     * @param AuthorizationResolver $resolver Fetches the authorizations neither cache holds.
+     * @param AuthorizationCache $inRequestCache The authorizations resolved during the current request.
+     * @param AuthorizationCache|null $persistentCache The authorizations shared across requests, or `null` to resolve them on every request.
+     */
     public function __construct(private AuthorizationResolver $resolver, private AuthorizationCache $inRequestCache, private ?AuthorizationCache $persistentCache = null)
     {
     }

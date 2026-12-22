@@ -7,6 +7,7 @@ namespace Sabatier\Service;
 use Sabatier\Foundation\Dictionary;
 use Sabatier\Foundation\Error;
 
+/** Wraps the response body in a JSON-RPC 2.0 envelope, as its `result` or, when it is an `Error`, as its `error`. */
 final class JSONRPCTransformer extends ResponseTransformer
 {
     /**

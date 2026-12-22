@@ -32,6 +32,10 @@ final readonly class MemcachedRateLimitStore implements RateLimitStore
 {
     private Memcached $memcached;
 
+    /**
+     * @param string $host The Memcached server host.
+     * @param int $port The Memcached server port.
+     */
     public function __construct(string $host = "127.0.0.1", int $port = 11211)
     {
         $this->memcached = new Memcached();

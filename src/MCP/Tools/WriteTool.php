@@ -38,6 +38,8 @@ abstract class WriteTool extends AbstractTool
     }
 
     /**
+     * @param string $entityName
+     * @return EntityDescription
      * @throws Exception
      */
     protected function entity(string $entityName): EntityDescription
@@ -49,6 +51,8 @@ abstract class WriteTool extends AbstractTool
      * Applies a domain change to a row the subject may write, for a tool whose change is a rule rather than a set of values.
      *
      * @template T of ManagedObject
+     * @param EntityDescription $entity
+     * @param ManagedObjectID|int|string $objectID
      * @param Closure(T): void $modification
      * @param Dictionary<mixed>|null $serialization
      * @return Dictionary<mixed>
@@ -62,6 +66,7 @@ abstract class WriteTool extends AbstractTool
     /**
      * Abstract entities have no table of their own and cannot be instantiated — a concrete sub-entity must be created instead.
      *
+     * @param EntityDescription $entity
      * @throws Exception
      */
     protected function assertConcreteEntity(EntityDescription $entity): void

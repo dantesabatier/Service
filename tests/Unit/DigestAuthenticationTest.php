@@ -140,7 +140,10 @@ final class DigestAuthenticationTest extends TestCase
         yield "no qop" => ["uri=\"/orders\", nonce=\"abc\", nc=1, cnonce=\"xyz\""];
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param string $header
+     * @throws ReflectionException
+     */
     #[Test]
     #[DataProvider("missingParameterProvider")]
     public function aChallengeMissingAnyRequiredParameterIsNotValid(string $header): void
@@ -157,7 +160,11 @@ final class DigestAuthenticationTest extends TestCase
         yield "an unknown algorithm falls through to md5" => ["SHA-1", "md5"];
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param string $algorithm
+     * @param string $hash
+     * @throws ReflectionException
+     */
     #[Test]
     #[DataProvider("algorithmProvider")]
     public function acceptsTheResponseComputedWithTheNamedAlgorithm(string $algorithm, string $hash): void
@@ -218,7 +225,11 @@ final class DigestAuthenticationTest extends TestCase
         return hash($hash, "secret:abc:00000001:xyz:auth:$HA2");
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param string $headerValue
+     * @return DigestAuthentication
+     * @throws ReflectionException
+     */
     private function authentication(string $headerValue): DigestAuthentication
     {
         $context = new AuthenticationContext(
@@ -231,7 +242,12 @@ final class DigestAuthenticationTest extends TestCase
         return new DigestAuthentication($context, new Dictionary());
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param string $headerValue
+     * @param string|null $password
+     * @return DigestAuthentication
+     * @throws ReflectionException
+     */
     private function authenticationForUser(string $headerValue, ?string $password): DigestAuthentication
     {
         $authentication = $this->authentication($headerValue);
@@ -243,15 +259,16 @@ final class DigestAuthenticationTest extends TestCase
     private function user(?string $password): Authorizable
     {
         return new class ($password) implements Authorizable {
-            public function __construct(private readonly ?string $secret)
-            {
-            }
-
             public string $username { get => "ada"; }
             public ?string $password { get => $this->secret; }
             public bool $isEnabled { get => true; }
             public int $refreshTokenVersion { get => 1; set {} }
             public Set $roles { get => new Set(); }
+
+            /** @param string|null $secret */
+            public function __construct(private readonly ?string $secret)
+            {
+            }
 
             #[Override]
             public function isEqual(mixed $other): bool

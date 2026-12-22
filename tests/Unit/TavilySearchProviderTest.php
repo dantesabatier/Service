@@ -49,7 +49,12 @@ final class TavilySearchProviderTest extends TestCase
         $this->invokeParse($provider, new Dictionary(["detail" => "API key invalid"]));
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param TavilySearchProvider $provider
+     * @param Dictionary<mixed> $body
+     * @return WebSearchResult
+     * @throws ReflectionException
+     */
     private function invokeParse(TavilySearchProvider $provider, Dictionary $body): WebSearchResult
     {
         $method = new ReflectionMethod(TavilySearchProvider::class, "parse");

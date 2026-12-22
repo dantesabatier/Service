@@ -9,8 +9,6 @@ use Override;
 use Sabatier\Foundation\ArrayClass;
 
 /**
- * Fetches the rows the subject may read, each object filtered to the fields the subject may read as it is accessed.
- *
  * @internal
  * @extends FetchPersistentSpaceOperation<ArrayClass<mixed>>
  */

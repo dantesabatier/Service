@@ -11,8 +11,6 @@ use Sabatier\Service\MCP\JSONRPCRequestPruner;
 
 final class JSONRPCRequestPrunerTest extends TestCase
 {
-    // --- Non-Dictionary values are removed ---
-
     #[Test]
     public function prunesParamsWhenValueIsAString(): void
     {
@@ -38,8 +36,6 @@ final class JSONRPCRequestPrunerTest extends TestCase
         $this->assertNull($params["arguments"]);
     }
 
-    // --- Dictionary values are kept ---
-
     #[Test]
     public function keepsDictionaryParams(): void
     {
@@ -58,8 +54,6 @@ final class JSONRPCRequestPrunerTest extends TestCase
         $this->assertSame($inner, $params["arguments"]);
     }
 
-    // --- Missing keys are left untouched ---
-
     #[Test]
     public function doesNotThrowWhenKeyIsAbsent(): void
     {
@@ -68,14 +62,12 @@ final class JSONRPCRequestPrunerTest extends TestCase
         $this->assertSame("ping", $params["method"]);
     }
 
-    // --- Custom key list ---
-
     #[Test]
     public function respectsCustomKeyList(): void
     {
         $params = new Dictionary(["data" => "not-a-dict", "params" => "also-not"]);
         new JSONRPCRequestPruner(["data"])->prune($params);
         $this->assertNull($params["data"]);
-        $this->assertSame("also-not", $params["params"]); // not in custom list, untouched
+        $this->assertSame("also-not", $params["params"]);
     }
 }

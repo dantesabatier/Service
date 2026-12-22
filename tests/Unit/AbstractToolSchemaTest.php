@@ -49,7 +49,11 @@ final class KeyPathProbeTool extends WriteTool
         return $this->entitySchema($name);
     }
 
-    /** @param Dictionary<mixed> $values */
+    /**
+     * @param string $entityName
+     * @param Dictionary<mixed> $values
+     * @return Dictionary<mixed>
+     */
     public function exposedShapeFromValues(string $entityName, Dictionary $values): Dictionary
     {
         return $this->shapeFromValues($entityName, $values);
@@ -130,7 +134,11 @@ final class AbstractToolSchemaTest extends TestCase
         $this->assertSame(["name" => true, "total" => true], $shape["lines"]->array);
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param ManagedObjectContext|null $context
+     * @return KeyPathProbeTool
+     * @throws ReflectionException
+     */
     private function tool(?ManagedObjectContext $context = null): KeyPathProbeTool
     {
         $descriptor = new ReflectionClass(ModelDescriptor::class)->newInstanceWithoutConstructor();

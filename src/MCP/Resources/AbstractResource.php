@@ -37,11 +37,7 @@ abstract class AbstractResource
     abstract public string $filename {
         get;
     }
-    /**
-     * @var string Programmatic name; defaults to the last segment of the uri.
-     *
-     * Derived from the string rather than through `URL`, which rejects the `ui://` scheme as not a locator.
-     */
+    /** @var string Programmatic name; defaults to the last segment of the uri, read from the string because `URL` rejects the `ui://` scheme as not a locator. */
     public string $name {
         get => new ArrayClass(string_split_trimmed($this->uri, "/"))->last ?? $this->uri;
     }

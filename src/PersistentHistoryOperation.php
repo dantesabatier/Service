@@ -10,13 +10,14 @@ use Sabatier\CoreData\ManagedObjectContext;
 use Sabatier\CoreData\PersistentHistoryChangeRequest;
 use Sabatier\CoreData\PersistentHistoryResult;
 
-/**
- * Executes a persistent history request, narrowed to the transactions a filter selects when one is given.
- *
- * @internal
- */
+/** @internal */
 final readonly class PersistentHistoryOperation
 {
+    /**
+     * @param ManagedObjectContext $context
+     * @param PersistentHistoryChangeRequest $changeRequest
+     * @param FetchRequest|null $transactionFilter
+     */
     public function __construct(private ManagedObjectContext $context, private PersistentHistoryChangeRequest $changeRequest, private ?FetchRequest $transactionFilter = null)
     {
     }
@@ -24,6 +25,7 @@ final readonly class PersistentHistoryOperation
     /**
      * Performs the operation.
      *
+     * @return PersistentHistoryResult
      * @throws Exception
      */
     public function perform(): PersistentHistoryResult

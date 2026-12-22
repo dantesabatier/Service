@@ -155,7 +155,11 @@ final class ResourceManagerTest extends TestCase
         $this->assertSame("assigned", $this->data($manager));
     }
 
-    /** @throws Exception */
+    /**
+     * @param string $contents
+     * @return string
+     * @throws Exception
+     */
     private function writeResource(string $contents): string
     {
         $name = new UUID()->uuidString . ".css";
@@ -170,7 +174,10 @@ final class ResourceManagerTest extends TestCase
         return new StaticResourceDisposition($shouldHandle, false, $allowEmptyResponse, $cacheable, $isProtectedContentAvailable);
     }
 
-    /** @return list<string> */
+    /**
+     * @param ResourceManager $manager
+     * @return list<string>
+     */
     private function allowedMethods(ResourceManager $manager): array
     {
         /** @var list<string> */
@@ -183,7 +190,10 @@ final class ResourceManagerTest extends TestCase
         return new ReflectionProperty(ResourceManager::class, "resourceURL")->getValue($manager);
     }
 
-    /** @return Set<string> */
+    /**
+     * @param ResourceManager $manager
+     * @return Set<string>
+     */
     private function transformers(ResourceManager $manager): Set
     {
         /** @var Set<string> */

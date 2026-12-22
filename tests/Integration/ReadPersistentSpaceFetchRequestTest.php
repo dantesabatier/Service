@@ -151,8 +151,12 @@ final class ReadPersistentSpaceFetchRequestTest extends TestCase
     }
 
     /**
+     * @param string $requestURI
      * @param class-string<ManagedObject> $className
+     * @param bool $isSecurityEnabled
      * @param list<string> $ownScopedEntityNames
+     * @param string ...$roleNames
+     * @return FetchRequest
      * @throws Exception
      */
     private function fetchRequest(string $requestURI, string $className, bool $isSecurityEnabled, array $ownScopedEntityNames = [], string ...$roleNames): FetchRequest
@@ -174,15 +178,16 @@ final class ReadPersistentSpaceFetchRequestTest extends TestCase
     {
         $roles = new Set(new ArrayClass($roleNames)->map($this->role(...))->array);
         return new class ($roles) implements Authorizable {
-            public function __construct(private readonly Set $userRoles)
-            {
-            }
-
             public string $username { get => "ada"; }
             public ?string $password { get => null; }
             public bool $isEnabled { get => true; }
             public int $refreshTokenVersion { get => 1; set {} }
             public Set $roles { get => $this->userRoles; }
+
+            /** @param Set<AuthorizableRole> $userRoles */
+            public function __construct(private readonly Set $userRoles)
+            {
+            }
 
             #[Override]
             public function isEqual(mixed $other): bool
@@ -201,12 +206,13 @@ final class ReadPersistentSpaceFetchRequestTest extends TestCase
     private function role(string $name): AuthorizableRole
     {
         return new class ($name) implements AuthorizableRole {
+            public string $name { get => $this->roleName; }
+            public Set $authorizations { get => new Set(); }
+
+            /** @param string $roleName */
             public function __construct(private readonly string $roleName)
             {
             }
-
-            public string $name { get => $this->roleName; }
-            public Set $authorizations { get => new Set(); }
         };
     }
 }

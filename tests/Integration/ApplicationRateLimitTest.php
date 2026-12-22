@@ -62,7 +62,7 @@ final class ApplicationRateLimitTest extends TestCase
     {
         [$application, $store] = $this->application(new RateLimitPolicy(enabled: false));
         $this->enforce($application);
-        $this->assertSame([], $store->counts);
+        $this->assertTrue($store->counts->isEmpty);
         $this->assertNull($application->rateLimitInfo);
     }
 
@@ -72,7 +72,7 @@ final class ApplicationRateLimitTest extends TestCase
     {
         [$application, $store] = $this->application();
         $this->enforce($application);
-        $this->assertSame(["rate_limit:ip:203.0.113.7:anonymous"], array_keys($store->counts));
+        $this->assertSame(["rate_limit:ip:203.0.113.7:anonymous"], $store->counts->keys->array);
     }
 
     /** @throws ReflectionException */
@@ -82,7 +82,7 @@ final class ApplicationRateLimitTest extends TestCase
         unset($_SERVER["REMOTE_ADDR"]);
         [$application, $store] = $this->application();
         $this->enforce($application);
-        $this->assertSame(["rate_limit:ip:unknown:anonymous"], array_keys($store->counts));
+        $this->assertSame(["rate_limit:ip:unknown:anonymous"], $store->counts->keys->array);
     }
 
     /** @throws ReflectionException */
@@ -187,7 +187,7 @@ final class ApplicationRateLimitTest extends TestCase
     {
         [$application, $store] = $this->application(username: "ada");
         $this->enforce($application);
-        $this->assertSame(["rate_limit:ip:203.0.113.7", "rate_limit:ip:203.0.113.7:user:ada"], array_keys($store->counts));
+        $this->assertSame(["rate_limit:ip:203.0.113.7", "rate_limit:ip:203.0.113.7:user:ada"], $store->counts->keys->array);
     }
 
     /** @throws ReflectionException */
@@ -255,6 +255,7 @@ final class ApplicationRateLimitTest extends TestCase
     private function serveStatically(Application $application, StaticResourceDisposition $disposition): void
     {
         $policy = new readonly class ($disposition) implements StaticResourcePolicy {
+            /** @param StaticResourceDisposition $disposition */
             public function __construct(private StaticResourceDisposition $disposition)
             {
             }
@@ -273,24 +274,36 @@ final class ApplicationRateLimitTest extends TestCase
         new ReflectionProperty(Application::class, "rateLimitInfo")->setValue($application, null);
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param Application $application
+     * @throws ReflectionException
+     */
     private function enforce(Application $application): void
     {
         new ReflectionMethod(Application::class, "enforceRateLimitIfNeeded")->invoke($application);
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param string|null $username
+     * @return Authentication
+     * @throws ReflectionException
+     */
     private function authentication(?string $username): Authentication
     {
         return new class (new ReflectionClass(AuthenticationContext::class)->newInstanceWithoutConstructor(), new Dictionary(), $username) extends Authentication {
+            public AuthenticationScheme $scheme { get => AuthenticationScheme::basic; }
+            public ?URLCredential $credential { get => $this->user === null ? null : new URLCredential($this->user); }
+            public bool $isValid { get => $this->user !== null; }
+
+            /**
+             * @param AuthenticationContext $context
+             * @param Dictionary<string> $environment
+             * @param string|null $user
+             */
             public function __construct(AuthenticationContext $context, Dictionary $environment, private readonly ?string $user)
             {
                 parent::__construct($context, $environment);
             }
-
-            public AuthenticationScheme $scheme { get => AuthenticationScheme::basic; }
-            public ?URLCredential $credential { get => $this->user === null ? null : new URLCredential($this->user); }
-            public bool $isValid { get => $this->user !== null; }
 
             #[Override]
             public static function isSupported(AuthenticationScheme $scheme): bool
@@ -301,14 +314,18 @@ final class ApplicationRateLimitTest extends TestCase
     }
 
     /**
+     * @param RateLimitPolicy|null $policy
+     * @param string|null $username
      * @return array{Application, RateLimitStore}
      * @throws ReflectionException
      */
     private function application(?RateLimitPolicy $policy = null, ?string $username = null): array
     {
         $store = new class implements RateLimitStore {
-            /** @var array<string, int> */
-            public array $counts = [];
+            /** @var Dictionary<int> */
+            public Dictionary $counts {
+                get => $this->counts ??= new Dictionary();
+            }
             public int $remaining = 60;
 
             public function seed(string $key, int $count): void
@@ -319,7 +336,9 @@ final class ApplicationRateLimitTest extends TestCase
             #[Override]
             public function increment(string $key, int $windowSeconds): int
             {
-                return $this->counts[$key] = ($this->counts[$key] ?? 0) + 1;
+                /** @var int $count */
+                $count = $this->counts[$key] ?? 0;
+                return $this->counts[$key] = $count + 1;
             }
 
             #[Override]

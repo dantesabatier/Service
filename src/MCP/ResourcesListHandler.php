@@ -15,6 +15,7 @@ use Sabatier\Service\MCP\Response\ResourcesListResult;
  */
 final readonly class ResourcesListHandler
 {
+    /** @param ResourceRegistry $registry */
     public function __construct(private ResourceRegistry $registry)
     {
     }

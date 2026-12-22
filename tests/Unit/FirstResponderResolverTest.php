@@ -204,6 +204,9 @@ final class FirstResponderResolverTest extends TestCase
     }
 
     /**
+     * @param string $method
+     * @param mixed ...$arguments
+     * @return mixed
      * @throws ReflectionException
      * @noinspection PhpSameParameterValueInspection
      */
@@ -216,6 +219,8 @@ final class FirstResponderResolverTest extends TestCase
 
     /**
      * @param list<string> $fileNames
+     * @param string $name
+     * @return URL
      * @throws Exception
      */
     private function scratchDirectory(array $fileNames, string $name = "Responders"): URL
@@ -227,7 +232,12 @@ final class FirstResponderResolverTest extends TestCase
         return $directoryURL;
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param string $method
+     * @param mixed ...$arguments
+     * @return mixed
+     * @throws ReflectionException
+     */
     private function invoke(string $method, mixed ...$arguments): mixed
     {
         $resolver = new ReflectionClass(FirstResponderResolver::class)->newInstanceWithoutConstructor();

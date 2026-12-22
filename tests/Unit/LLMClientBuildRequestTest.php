@@ -237,6 +237,7 @@ final class LLMClientBuildRequestTest extends TestCase
     /**
      * @param LLMClient $client The provider whose JSON object is inspected without losing empty object/list distinctions.
      * @param ArrayClass<LLMMessage> $messages The messages to format.
+     * @return stdClass
      * @throws JsonException
      * @throws ReflectionException
      */

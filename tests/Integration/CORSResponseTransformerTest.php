@@ -60,8 +60,6 @@ final class CORSResponseTransformerTest extends TestCase
         return new CORSResponseTransformer($response, new ResponseTransformerContext(request: $request, corsPolicy: $policy))->response;
     }
 
-    // --- Sin política / sin Origin ---
-
     #[Test]
     public function noCORSHeadersWhenNoPolicyConfigured(): void
     {
@@ -86,8 +84,6 @@ final class CORSResponseTransformerTest extends TestCase
         $this->assertNull($response->allHeaderFields["Access-Control-Allow-Origin"]);
     }
 
-    // --- Wildcard ---
-
     #[Test]
     public function wildcardPolicyEmitsStarOriginWithoutVary(): void
     {
@@ -109,8 +105,6 @@ final class CORSResponseTransformerTest extends TestCase
         $this->assertSame("true", $headers["Access-Control-Allow-Credentials"]);
     }
 
-    // --- Origen exacto ---
-
     #[Test]
     public function exactOriginPolicyReflectsOriginAndAddsVary(): void
     {
@@ -120,8 +114,6 @@ final class CORSResponseTransformerTest extends TestCase
         $this->assertSame("https://example.com", $headers["Access-Control-Allow-Origin"]);
         $this->assertSame("Origin", $headers["Vary"]);
     }
-
-    // --- Credenciales ---
 
     #[Test]
     public function credentialsHeaderEmittedWhenEnabled(): void
@@ -138,8 +130,6 @@ final class CORSResponseTransformerTest extends TestCase
         $response = $this->transform($this->response(), $policy, $this->request("https://example.com"));
         $this->assertNull($response->allHeaderFields["Access-Control-Allow-Credentials"]);
     }
-
-    // --- Métodos ---
 
     #[Test]
     public function allowedMethodsHeaderEmitted(): void
@@ -158,8 +148,6 @@ final class CORSResponseTransformerTest extends TestCase
         $response = $this->transform($this->response(), $policy, $this->request("https://example.com"));
         $this->assertNull($response->allHeaderFields["Access-Control-Allow-Methods"]);
     }
-
-    // --- Headers ---
 
     #[Test]
     public function allowedHeadersReflectIntersectionWithRequested(): void
@@ -186,8 +174,6 @@ final class CORSResponseTransformerTest extends TestCase
         $response = $this->transform($this->response(), $policy, $this->request("https://example.com"));
         $this->assertNull($response->allHeaderFields["Access-Control-Allow-Headers"]);
     }
-
-    // --- Exposed headers ---
 
     #[Test]
     public function exposedHeadersEmittedWhenConfigured(): void

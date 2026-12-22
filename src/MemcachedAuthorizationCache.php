@@ -29,6 +29,11 @@ final readonly class MemcachedAuthorizationCache implements AuthorizationCache
 {
     private Memcached $memcached;
 
+    /**
+     * @param string $host The Memcached server host.
+     * @param int $port The Memcached server port.
+     * @param int $ttl Seconds an entry lives before it is resolved again.
+     */
     public function __construct(string $host = "127.0.0.1", int $port = 11211, private int $ttl = 3600)
     {
         $this->memcached = new Memcached();

@@ -12,6 +12,10 @@ use Override;
  */
 final readonly class ContentItem implements JsonSerializable
 {
+    /**
+     * @param string $type The MCP content type, such as `text`.
+     * @param string $text The content itself.
+     */
     public function __construct(public string $type, public string $text)
     {
     }

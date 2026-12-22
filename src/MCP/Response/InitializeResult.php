@@ -13,6 +13,12 @@ use const Sabatier\Service\MCPServerVersionDefault;
 /** @internal */
 final readonly class InitializeResult implements JsonSerializable
 {
+    /**
+     * @param ServerCapabilities $capabilities
+     * @param string $instructions
+     * @param ServerInfo $serverInfo
+     * @param string $protocolVersion
+     */
     public function __construct(public ServerCapabilities $capabilities, public string $instructions, public ServerInfo $serverInfo = new ServerInfo(MCPServerNameDefault, MCPServerVersionDefault), public string $protocolVersion = MCPProtocolVersionLegacy)
     {
     }

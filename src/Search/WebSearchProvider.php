@@ -68,20 +68,20 @@ abstract class WebSearchProvider
         };
     }
 
-    /**
-     * @throws InternalInconsistencyException
-     */
     abstract protected function buildRequest(string $query, int $maxResults): URLRequest;
 
     /**
-     * @throws InternalInconsistencyException
+     * @param Dictionary<mixed> $body
+     * @return WebSearchResult
      */
     abstract protected function parse(Dictionary $body): WebSearchResult;
 
     /**
      * Runs one search and returns the normalized result.
      *
-     * @throws InternalInconsistencyException
+     * @param string $query What to search for.
+     * @param int $maxResults The most results to ask the provider for.
+     * @return WebSearchResult The normalized result.
      */
     public function search(string $query, int $maxResults): WebSearchResult
     {
@@ -89,10 +89,8 @@ abstract class WebSearchProvider
     }
 
     /**
-     * Sends one request and returns the response body as a Dictionary — the same URLSession
-     * transport `LLMClient::send()` uses.
-     *
-     * @throws InternalInconsistencyException
+     * @param URLRequest $request
+     * @return Dictionary<mixed>
      */
     protected function send(URLRequest $request): Dictionary
     {

@@ -23,8 +23,6 @@ final class ContentTypeTransformerTest extends TestCase
         return new ContentTypeTransformer($response, new ResponseTransformerContext())->response;
     }
 
-    // --- Detección por extensión ---
-
     #[Test]
     public function setsApplicationJsonForJsonExtension(): void
     {
@@ -74,8 +72,6 @@ final class ContentTypeTransformerTest extends TestCase
         $this->assertSame("text/csv", $result->allHeaderFields["Content-Type"]);
     }
 
-    // --- Sin extensión conocida ---
-
     #[Test]
     public function noContentTypeForUnknownExtension(): void
     {
@@ -89,8 +85,6 @@ final class ContentTypeTransformerTest extends TestCase
         $result = $this->transform($this->response("http://localhost/api/users"));
         $this->assertNull($result->allHeaderFields["Content-Type"]);
     }
-
-    // --- No sobreescribe Content-Type existente ---
 
     #[Test]
     public function doesNotOverwriteExistingContentType(): void

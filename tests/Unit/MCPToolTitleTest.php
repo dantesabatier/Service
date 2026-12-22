@@ -11,6 +11,7 @@ use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use ReflectionException;
 use Sabatier\Foundation\ArrayClass;
+use Sabatier\Foundation\FileManager;
 use Sabatier\Service\MCP\ToolResolver;
 use Sabatier\Service\MCP\Tools\AbstractTool;
 use Sabatier\Service\MCP\Tools\ToolRegistry;
@@ -40,7 +41,7 @@ final class MCPToolTitleTest extends TestCase
         $names = new ArrayClass($classes)->map(fn(string $class): string => new ReflectionClass($class)->newInstanceWithoutConstructor()->name);
         foreach (["en", "es"] as $language) {
             $path = dirname(__DIR__, 2) . "/Resources/$language/mcp_vocabulary.json";
-            $tools = json_decode((string)file_get_contents($path), true, flags: JSON_THROW_ON_ERROR)["tools"];
+            $tools = json_decode((string)FileManager::default()->contents($path), true, flags: JSON_THROW_ON_ERROR)["tools"];
             foreach ($names as $name) {
                 $this->assertNotEmpty($tools[$name]["title"] ?? null, "$name has no title in the $language MCP vocabulary.");
             }

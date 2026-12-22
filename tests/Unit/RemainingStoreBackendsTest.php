@@ -106,9 +106,9 @@ final class RemainingStoreBackendsTest extends TestCase
     {
         [$store, $redis] = $this->redisRateLimit();
         $store->increment("ip:1.2.3.4", 60);
-        $redis->lifetimes = [];
+        $redis->lifetimes->removeAll();
         $this->assertSame(2, $store->increment("ip:1.2.3.4", 60));
-        $this->assertSame([], $redis->lifetimes);
+        $this->assertTrue($redis->lifetimes->isEmpty);
     }
 
     /** @throws ReflectionException */
@@ -298,6 +298,8 @@ final class RemainingStoreBackendsTest extends TestCase
 
     /**
      * @param class-string $storeClass
+     * @param Redis $redis
+     * @return object
      * @throws ReflectionException
      */
     private function withRedis(string $storeClass, Redis $redis): object
@@ -335,10 +337,14 @@ final class RemainingStoreBackendsTest extends TestCase
     private function redis(): Redis
     {
         return new class extends Redis {
-            /** @var array<string, mixed> */
-            public array $entries = [];
-            /** @var array<string, int> */
-            public array $lifetimes = [];
+            /** @var Dictionary<mixed> */
+            public Dictionary $entries {
+                get => $this->entries ??= new Dictionary();
+            }
+            /** @var Dictionary<int> */
+            public Dictionary $lifetimes {
+                get => $this->lifetimes ??= new Dictionary();
+            }
             public int $remainingTTL = 0;
 
             #[Override]
@@ -386,8 +392,10 @@ final class RemainingStoreBackendsTest extends TestCase
     private function memcached(): Memcached
     {
         return new class extends Memcached {
-            /** @var array<string, mixed> */
-            public array $entries = [];
+            /** @var Dictionary<mixed> */
+            public Dictionary $entries {
+                get => $this->entries ??= new Dictionary();
+            }
 
             #[Override]
             public function get($key, $cache_cb = null, $flags = 0): mixed
@@ -414,15 +422,16 @@ final class RemainingStoreBackendsTest extends TestCase
     private function user(string $username): Authorizable
     {
         return new class ($username) implements Authorizable {
-            public function __construct(private readonly string $name)
-            {
-            }
-
             public string $username { get => $this->name; }
             public ?string $password { get => null; }
             public bool $isEnabled { get => true; }
             public int $refreshTokenVersion { get => 1; set {} }
             public Set $roles { get => new Set(); }
+
+            /** @param string $name */
+            public function __construct(private readonly string $name)
+            {
+            }
 
             #[Override]
             public function isEqual(mixed $other): bool

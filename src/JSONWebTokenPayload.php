@@ -65,8 +65,8 @@ final class JSONWebTokenPayload implements JsonSerializable
      * Constructor
      *
      * @param string|null $issuer Issuer
-     * @param string|null $subject Subject
      * @param bool|null $isEnabled Enable
+     * @param string|null $subject Subject
      * @param string|null $audience Audience
      * @param Date|null $expirationDate Expiration
      * @param Date|null $notBefore Not before

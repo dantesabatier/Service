@@ -91,14 +91,18 @@ final class VocabularyRepositoryTest extends TestCase
     #[Test]
     public function theDefaultFilenameIsTheOneReadWhenTheEnvironmentNamesNone(): void
     {
-        // The shipped vocabulary lives under that exact name, so reading it back is what shows the
-        // default was used rather than some other file happening to be found.
+        // The shipped vocabulary lives under that exact name, so reading it back is what shows the default was used rather than some other file happening to be found.
         $this->resetProcessInfo();
         $shipped = FileManager::default()->contents((Bundle::main()->resourceURL ?? Bundle::main()->bundleURL)->appendingPathComponent("en")->appendingPathComponent(MCPVocabularyFilenameDefault)->path);
         $this->assertSame(json_decode((string)$shipped, true), new VocabularyRepository()->load());
     }
 
-    /** @throws Exception */
+    /**
+     * @param string $filename
+     * @param string $contents
+     * @param string|null $localization
+     * @throws Exception
+     */
     private function writeVocabulary(string $filename, string $contents, ?string $localization = null): void
     {
         $directoryURL = Bundle::main()->resourceURL ?? Bundle::main()->bundleURL;
@@ -111,7 +115,10 @@ final class VocabularyRepositoryTest extends TestCase
         $this->useFilename($filename);
     }
 
-    /** @throws Exception */
+    /**
+     * @param string $filename
+     * @throws Exception
+     */
     private function useFilename(string $filename): void
     {
         $key = MCPVocabularyFilenameKey;

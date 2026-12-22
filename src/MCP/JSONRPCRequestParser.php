@@ -10,6 +10,7 @@ use Sabatier\Service\Request;
 /** @internal */
 final readonly class JSONRPCRequestParser
 {
+    /** @param JSONRPCRequestPruner $pruner */
     public function __construct(private JSONRPCRequestPruner $pruner = new JSONRPCRequestPruner())
     {
     }

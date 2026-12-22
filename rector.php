@@ -43,6 +43,7 @@ try {
             RemoveNonExistingVarAnnotationRector::class => [
                 __DIR__ . "/src/FirstResponderResolver.php",
                 __DIR__ . "/src/PersistentSpaceOperation.php",
+                __DIR__ . "/src/PrivateResourceGuard.php",
                 __DIR__ . "/src/LLM/AnthropicClient.php",
                 __DIR__ . "/src/MCP/Tools/AbstractTool.php",
                 __DIR__ . "/src/MCP/MCPClient.php",

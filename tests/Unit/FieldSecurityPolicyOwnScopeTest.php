@@ -49,7 +49,10 @@ final class FieldSecurityPolicyOwnScopeTest extends TestCase
         $this->assertFalse($this->policy(new ArrayClass(["Order:read:own", "Order:any:all"]))->hasOwnScopeFor("Order", AuthorizationType::read));
     }
 
-    /** @param ArrayClass<string> $scopes */
+    /**
+     * @param ArrayClass<string> $scopes
+     * @return FieldLevelSecurityPolicy
+     */
     private function policy(ArrayClass $scopes): FieldLevelSecurityPolicy
     {
         return new FieldLevelSecurityPolicy(new AuthorizationContext($this->user(), $scopes, true));

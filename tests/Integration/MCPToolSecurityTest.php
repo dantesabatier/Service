@@ -72,6 +72,11 @@ final class SecurityProbeTool extends AbstractTool
         get => new AuthorizationService(new ReflectionClass(AuthorizationResolver::class)->newInstanceWithoutConstructor(), new InMemoryAuthorizationCache());
     }
 
+    /**
+     * @param ManagedObjectContext $context
+     * @param ModelDescriptor $descriptor
+     * @param FieldSecurityPolicy $fieldSecurityPolicy
+     */
     public function __construct(ManagedObjectContext $context, ModelDescriptor $descriptor, FieldSecurityPolicy $fieldSecurityPolicy)
     {
         parent::__construct($context, $descriptor);
@@ -84,7 +89,11 @@ final class SecurityProbeTool extends AbstractTool
         return $this->textResult("ok");
     }
 
-    /** @throws Exception */
+    /**
+     * @param string $resource
+     * @param AuthorizationType $action
+     * @throws Exception
+     */
     public function exposedEnforceEntityAuthorization(string $resource, AuthorizationType $action): void
     {
         $this->enforceEntityAuthorization($resource, $action);
@@ -96,14 +105,16 @@ final class MCPToolSecurityTest extends TestCase
     private function makeRole(string $name): AuthorizableRole
     {
         return new class($name) implements AuthorizableRole {
-            public function __construct(private readonly string $_name)
-            {
-            }
             public string $name {
                 get => $this->_name;
             }
             public Set $authorizations {
                 get => new Set();
+            }
+
+            /** @param string $_name */
+            public function __construct(private readonly string $_name)
+            {
             }
         };
     }
@@ -112,9 +123,6 @@ final class MCPToolSecurityTest extends TestCase
     {
         $roles = new Set(new ArrayClass($roleNames)->map($this->makeRole(...))->array);
         return new class($roles) implements Authorizable {
-            public function __construct(private readonly Set $userRoles)
-            {
-            }
             public string $username {
                 get => "user";
             }
@@ -132,6 +140,11 @@ final class MCPToolSecurityTest extends TestCase
             public Set $roles {
                 get => $this->userRoles;
             }
+
+            /** @param Set<AuthorizableRole> $userRoles */
+            public function __construct(private readonly Set $userRoles)
+            {
+            }
             #[Override]
             public function isEqual(mixed $other): bool
             {
@@ -145,7 +158,13 @@ final class MCPToolSecurityTest extends TestCase
         };
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param Authorizable|null $user
+     * @param ArrayClass<string> $scopes
+     * @param bool $isSecurityEnabled
+     * @return SecurityProbeTool
+     * @throws ReflectionException
+     */
     private function makeTool(?Authorizable $user, ArrayClass $scopes, bool $isSecurityEnabled = true): SecurityProbeTool
     {
         return $this->makeToolWithPolicy($this->makePolicy($user, $scopes, $isSecurityEnabled));
@@ -156,7 +175,11 @@ final class MCPToolSecurityTest extends TestCase
         return new FieldLevelSecurityPolicy(new AuthorizationContext($user, $scopes, $isSecurityEnabled));
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param FieldSecurityPolicy $policy
+     * @return SecurityProbeTool
+     * @throws ReflectionException
+     */
     private function makeToolWithPolicy(FieldSecurityPolicy $policy): SecurityProbeTool
     {
         $context = new ReflectionClass(ManagedObjectContext::class)->newInstanceWithoutConstructor();
@@ -165,7 +188,9 @@ final class MCPToolSecurityTest extends TestCase
     }
 
     /**
+     * @param string $name
      * @param class-string<ManagedObject>|null $managedObjectClassName
+     * @return EntityDescription
      * @throws ReflectionException
      */
     private function makeEntity(string $name, ?string $managedObjectClassName): EntityDescription
@@ -176,7 +201,11 @@ final class MCPToolSecurityTest extends TestCase
         return $entity;
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param Authorizable|null $owner
+     * @return OwnedToolEntityFixture
+     * @throws ReflectionException
+     */
     private function makeOwnedResource(?Authorizable $owner): OwnedToolEntityFixture
     {
         /** @var OwnedToolEntityFixture $resource */
@@ -257,7 +286,9 @@ final class MCPToolSecurityTest extends TestCase
     }
 
     /**
+     * @param string $entityName
      * @param class-string<ManagedObject> $className
+     * @return FetchRequest
      * @throws ReflectionException
      */
     private function makeObjectIDRequest(string $entityName, string $className): FetchRequest

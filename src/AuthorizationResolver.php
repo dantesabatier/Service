@@ -29,6 +29,7 @@ final class AuthorizationResolver
         get => $this->authorizationClass ??= $this->implementorResolver->resolve(Authorization::class);
     }
 
+    /** @param ManagedObjectModel $managedObjectModel The model that declares the authorizable and authorization entities. */
     public function __construct(private readonly ManagedObjectModel $managedObjectModel)
     {
     }

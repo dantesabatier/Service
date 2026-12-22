@@ -172,7 +172,10 @@ final class JobsTest extends TestCase
         return new ReflectionProperty(JobRunner::class, "registry")->getValue($runner);
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @return ManagedObjectContext
+     * @throws ReflectionException
+     */
     private function context(): ManagedObjectContext
     {
         return new ReflectionClass(ManagedObjectContext::class)->newInstanceWithoutConstructor();
@@ -181,6 +184,8 @@ final class JobsTest extends TestCase
     /**
      * error_log writes to the SAPI logger, so the destination is redirected to a file for the call
      * and restored afterwards; there is no way to observe the default channel from inside the process.
+     * @param callable $body
+     * @return string
      * @throws Exception
      */
     private function captureErrorLog(callable $body): string
@@ -195,10 +200,7 @@ final class JobsTest extends TestCase
         }
         $contents = (string)FileManager::default()->contents($url->path);
         FileManager::default()->removeItem($url);
-        // Writing to a file makes error_log prepend its own "[06-Oct-2026 21:33:19 UTC] " stamp,
-        // which is the logger's and not the line the framework composed. The zone is whatever the
-        // machine runs in — a region name, an abbreviation or an offset — so the stamp is matched
-        // by its fixed date shape rather than by what follows the time.
+        // Writing to a file makes error_log prepend its own "[06-Oct-2026 21:33:19 UTC] " stamp, which is the logger's and not the line the framework composed. The zone is whatever the machine runs in — a region name, an abbreviation or an offset — so the stamp is matched by its fixed date shape rather than by what follows the time.
         return (string)preg_replace("/^\\[\\d{2}-[A-Za-z]{3}-\\d{4} \\d{2}:\\d{2}:\\d{2} [^]]+] /", "", trim($contents));
     }
 }

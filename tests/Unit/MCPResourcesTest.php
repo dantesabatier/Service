@@ -97,7 +97,11 @@ final class MCPResourcesTest extends TestCase
         return new ResourceRegistry(new ArrayClass([new ProbeResource()]));
     }
 
-    /** @param array<string, mixed> $params */
+    /**
+     * @param string $method
+     * @param array<string, mixed> $params
+     * @return RPCMessage
+     */
     private function message(string $method, array $params = []): RPCMessage
     {
         return new RPCMessage(1, $method, new Dictionary($params));

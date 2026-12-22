@@ -25,34 +25,30 @@ use Sabatier\Service\ForbiddenException;
 use Sabatier\Service\Owner;
 use Sabatier\Service\Writable;
 
-// --- Fixtures ---
-
-class UnguardedWriteFixture extends ManagedObject
+final class UnguardedWriteFixture extends ManagedObject
 {
     #[Owner]
     public ?Authorizable $createdBy = null;
 }
 
 #[Writable(["Finance"])]
-class RoleGuardedWriteFixture extends ManagedObject
+final class RoleGuardedWriteFixture extends ManagedObject
 {
     #[Owner]
     public ?Authorizable $createdBy = null;
 }
 
 #[Writable(["Finance"], AuthorizationScope::own)]
-class OwnScopedWriteFixture extends ManagedObject
+final class OwnScopedWriteFixture extends ManagedObject
 {
     #[Owner]
     public ?Authorizable $createdBy = null;
 }
 
 #[Writable(["Finance"], AuthorizationScope::own)]
-class OwnScopedWriteWithoutOwnerFieldFixture extends ManagedObject
+final class OwnScopedWriteWithoutOwnerFieldFixture extends ManagedObject
 {
 }
-
-// --- Tests ---
 
 /**
  * Covers the resource-level write rule declared by a class-level `#[Writable]`: role membership
@@ -65,22 +61,26 @@ final class ResourceWriteAccessTest extends TestCase
     private function makeRole(string $name): AuthorizableRole
     {
         return new class($name) implements AuthorizableRole {
-            public function __construct(private readonly string $roleName) {}
             public string $name { get => $this->roleName; }
             public Set $authorizations { get => new Set(); }
+
+            /** @param string $roleName */
+            public function __construct(private readonly string $roleName) {}
         };
     }
 
     private function makeUser(string ...$roleNames): Authorizable
     {
-        $roles = new Set(array_map(fn(string $name): AuthorizableRole => $this->makeRole($name), $roleNames));
+        $roles = new Set($roleNames)->map(fn(string $name): AuthorizableRole => $this->makeRole($name));
         return new class($roles) implements Authorizable {
-            public function __construct(private readonly Set $userRoles) {}
             public string $username { get => "user"; }
             public ?string $password { get => null; }
             public bool $isEnabled { get => true; }
             public int $refreshTokenVersion { get => 1; set {} }
             public Set $roles { get => $this->userRoles; }
+
+            /** @param Set<AuthorizableRole> $userRoles */
+            public function __construct(private readonly Set $userRoles) {}
             #[Override]
             public function isEqual(mixed $other): bool { return $this === $other; }
             #[Override]
@@ -96,6 +96,7 @@ final class ResourceWriteAccessTest extends TestCase
     /**
      * @template T of ManagedObject
      * @param class-string<T> $fixtureClass
+     * @param Authorizable|null $owner
      * @return T
      * @throws ReflectionException
      * @noinspection PhpIncompatibleReturnTypeInspection
@@ -145,8 +146,6 @@ final class ResourceWriteAccessTest extends TestCase
         $this->expectException(ForbiddenException::class);
         $this->makePolicy($this->makeUser("Sales"))->enforceResourceAccess($this->makeResource(RoleGuardedWriteFixture::class));
     }
-
-    // --- scope ---
 
     /** @throws Exception */
     #[Test]

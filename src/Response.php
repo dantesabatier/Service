@@ -39,6 +39,12 @@ class Response extends HTTPURLResponse
     }
     public mixed $body;
 
+    /**
+     * @param URL $url The URL of the request it answers.
+     * @param int $statusCode The HTTP status code.
+     * @param Dictionary<mixed> $headerFields The response headers.
+     * @param mixed $body The content, or `null` for a response without a body.
+     */
     public function __construct(URL $url, #[ExpectedValues(valuesFromClass: HTTPStatusCode::class)] int $statusCode = HTTPStatusCode::ok, Dictionary $headerFields = new Dictionary(), mixed $body = null)
     {
         parent::__construct($url, $statusCode, headerFields: $headerFields);

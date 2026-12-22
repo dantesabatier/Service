@@ -96,13 +96,21 @@ final class AuthenticationAuthorizationScopesTest extends TestCase
         new InMemoryAuthorizationCache()->setAuthorizableAuthorizations($user, new ArrayClass($authorizations));
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @return AuthorizationService
+     * @throws ReflectionException
+     */
     private function service(): AuthorizationService
     {
         return new AuthorizationService(new ReflectionClass(AuthorizationResolver::class)->newInstanceWithoutConstructor(), new InMemoryAuthorizationCache());
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param string $header
+     * @param AuthorizationService|null $authorizationService
+     * @return AuthenticationContext
+     * @throws ReflectionException
+     */
     private function context(string $header, ?AuthorizationService $authorizationService): AuthenticationContext
     {
         return new AuthenticationContext(new AuthorizationHeader($header), HTTPRequestMethod::get, new ReflectionClass(ManagedObjectContext::class)->newInstanceWithoutConstructor(), null, new ReflectionClass(AuthenticationService::class)->newInstanceWithoutConstructor(), $authorizationService);
@@ -111,6 +119,7 @@ final class AuthenticationAuthorizationScopesTest extends TestCase
     /**
      * @template T of Authentication
      * @param T $authentication
+     * @param Authorizable|null $user
      * @return T
      */
     private function withUser(Authentication $authentication, ?Authorizable $user): Authentication

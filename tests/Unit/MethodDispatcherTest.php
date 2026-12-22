@@ -32,7 +32,10 @@ final class MethodDispatcherTest extends TestCase
         yield "the initialized notification" => ["notifications/initialized"];
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param string $method
+     * @throws ReflectionException
+     */
     #[Test]
     #[DataProvider("acknowledgedMethodProvider")]
     public function aMethodThatOnlyNeedsAcknowledgingAnswersWithNothing(string $method): void
@@ -100,7 +103,10 @@ final class MethodDispatcherTest extends TestCase
         yield "the initialized notification" => ["notifications/initialized"];
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param string $method
+     * @throws ReflectionException
+     */
     #[Test]
     #[DataProvider("handshakeLifecycleMethodProvider")]
     public function theStatelessRevisionHasNoHandshakeLifecycle(string $method): void
@@ -116,7 +122,11 @@ final class MethodDispatcherTest extends TestCase
         return new RPCMessage(1, $method, new Dictionary());
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param bool $isStateless
+     * @return MethodDispatcher
+     * @throws ReflectionException
+     */
     private function dispatcher(bool $isStateless = false): MethodDispatcher
     {
         return new MethodDispatcher(

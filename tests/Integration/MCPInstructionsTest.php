@@ -123,7 +123,12 @@ final class MCPInstructionsTest extends TestCase
         $this->assertStringStartsWith("First reading.", $provider->build());
     }
 
-    /** @throws Exception */
+    /**
+     * @param string $filename
+     * @param string $contents
+     * @param string|null $localization
+     * @throws Exception
+     */
     private function writeInstructions(string $filename, string $contents, ?string $localization = null): void
     {
         $directoryURL = Bundle::main()->resourceURL ?? Bundle::main()->bundleURL;

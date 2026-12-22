@@ -41,6 +41,7 @@ final class ResourceRule
 
     /**
      * @param Set<string> $userRoles
+     * @return bool
      */
     public function allowsRoles(Set $userRoles): bool
     {
@@ -52,6 +53,7 @@ final class ResourceRule
      *
      * @param class-string<ManagedObject> $className
      * @param class-string<Writable|Readable> $attributeClass
+     * @return ResourceRule|null
      * @throws Exception
      */
     public static function resolve(string $className, string $attributeClass): ?ResourceRule

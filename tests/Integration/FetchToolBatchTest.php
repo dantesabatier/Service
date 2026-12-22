@@ -94,7 +94,10 @@ final class FetchToolBatchTest extends TestCase
         return $model;
     }
 
-    /** @throws Exception */
+    /**
+     * @return ManagedObjectContext
+     * @throws Exception
+     */
     private function context(): ManagedObjectContext
     {
         $coordinator = new PersistentStoreCoordinator(self::model());
@@ -105,8 +108,7 @@ final class FetchToolBatchTest extends TestCase
     }
 
     /**
-     * Seeds $count rows numbered 0..$count-1, from a context of their own.
-     *
+     * @param int $count
      * @throws Exception
      */
     private function seed(int $count): void
@@ -120,7 +122,10 @@ final class FetchToolBatchTest extends TestCase
         $context->save();
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @return ModelDescriptor
+     * @throws ReflectionException
+     */
     private function descriptor(): ModelDescriptor
     {
         $attributes = new Dictionary([
@@ -134,7 +139,11 @@ final class FetchToolBatchTest extends TestCase
         return $descriptor;
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param ManagedObjectContext $context
+     * @return FetchTool
+     * @throws ReflectionException
+     */
     private function tool(ManagedObjectContext $context): FetchTool
     {
         $tool = new FetchTool($context, $this->descriptor());
@@ -144,6 +153,7 @@ final class FetchToolBatchTest extends TestCase
     }
 
     /**
+     * @param ManagedObjectContext $context
      * @return array<string, mixed>
      * @throws Exception
      * @throws JsonException

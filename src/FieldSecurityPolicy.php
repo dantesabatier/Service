@@ -57,6 +57,7 @@ abstract readonly class FieldSecurityPolicy
      * @param string $where The predicate format string.
      * @param list<mixed> $arguments Positional arguments for the format placeholders.
      * @param ManagedObject $object The managed object to evaluate the condition against.
+     * @return bool
      */
     public function evaluateCondition(string $where, array $arguments, ManagedObject $object): bool
     {
@@ -83,6 +84,7 @@ abstract readonly class FieldSecurityPolicy
      * `#[Readable]`, or the subject's roles satisfy a rule that declares neither `where` nor `own`.
      *
      * @param class-string<ManagedObject> $className The managed object class backing the resource.
+     * @return Predicate|null
      * @throws Exception
      */
     public function resourceReadPredicate(string $className): ?Predicate
@@ -116,6 +118,7 @@ abstract readonly class FieldSecurityPolicy
      * be applied must not read as no restriction at all, so it closes rather than opens.
      *
      * @param class-string<ManagedObject> $className The managed object class backing the resource.
+     * @return Predicate
      * @throws Exception
      */
     private function resourceOwnershipPredicate(string $className): Predicate
@@ -152,8 +155,7 @@ abstract readonly class FieldSecurityPolicy
         if (!$rule) {
             return;
         }
-        $rule->allowsRoles($this->userRoles) && $rule->where === null && !$rule->requiresOwner
-            ?: throw new ForbiddenException(sprintf(localized_string("You don't have permission to read \"%s\"."), $keyPath));
+        $rule->allowsRoles($this->userRoles) && $rule->where === null && !$rule->requiresOwner ?: throw new ForbiddenException(sprintf(localized_string("You don't have permission to read \"%s\"."), $keyPath));
     }
 
     /**
@@ -188,6 +190,7 @@ abstract readonly class FieldSecurityPolicy
      * declares none, is not owned by anybody and so fails a scope that explicitly demands ownership.
      *
      * @param ManagedObject $object The managed object being written.
+     * @return bool
      * @throws Exception
      */
     private function ownsResource(ManagedObject $object): bool
@@ -200,6 +203,7 @@ abstract readonly class FieldSecurityPolicy
      * Returns whether the authorization scopes restrict an action on the given entity to the user's own rows; a scope granting it on all rows wins.
      * @param string $entityName The entity name to check ownership scope for.
      * @param AuthorizationType $action The action being performed.
+     * @return bool
      */
     public function hasOwnScopeFor(string $entityName, AuthorizationType $action): bool
     {
@@ -236,6 +240,7 @@ abstract readonly class FieldSecurityPolicy
     /**
      * Returns the predicate narrowing a read of the entity to the subject's own rows when an `own` read scope applies, or null when there is nothing to narrow.
      * @param EntityDescription $entity The entity being read.
+     * @return Predicate|null
      * @throws Exception
      */
     public function ownReadPredicate(EntityDescription $entity): ?Predicate

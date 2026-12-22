@@ -62,6 +62,8 @@ final class DefaultStaticResourcePolicy implements StaticResourcePolicy
     }
 
     /**
+     * @param URL $resourceURL
+     * @return StaticResourceDisposition
      * @throws Exception
      */
     #[Override]

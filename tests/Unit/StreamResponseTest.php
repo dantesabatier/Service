@@ -119,6 +119,8 @@ final class StreamResponseTest extends TestCase
 
     /**
      * @param ArrayClass<mixed> $body
+     * @param int $chunkSize
+     * @param callable|null $transform
      * @return list<string>
      */
     private function chunks(ArrayClass $body, int $chunkSize, ?callable $transform = null): array
@@ -126,7 +128,12 @@ final class StreamResponseTest extends TestCase
         return iterator_to_array($this->response($body, $chunkSize, $transform)->getIterator(), false);
     }
 
-    /** @param ArrayClass<mixed> $body */
+    /**
+     * @param ArrayClass<mixed> $body
+     * @param int $chunkSize
+     * @param callable|null $transform
+     * @return StreamResponse
+     */
     private function response(ArrayClass $body, int $chunkSize, ?callable $transform = null): StreamResponse
     {
         return new StreamResponse(new URL("http://localhost/orders"), $body, $chunkSize, $transform === null ? null : $transform(...));

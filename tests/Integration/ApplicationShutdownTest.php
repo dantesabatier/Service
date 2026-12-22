@@ -123,7 +123,10 @@ final class ApplicationShutdownTest extends TestCase
         }
     }
 
-    /** @throws ReflectionException */
+    /**
+     * @param Application $application
+     * @throws ReflectionException
+     */
     private function shutDown(Application $application): void
     {
         new ReflectionMethod(Application::class, "handleShutdown")->invoke($application);

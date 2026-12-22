@@ -133,8 +133,8 @@ final class InvalidatorPermissionFixture extends ManagedObject implements Author
 final class AuthorizableTokenInvalidatorTest extends TestCase
 {
     private URL $storeURL;
-    /** @var list<ObjectProtocol> */
-    private array $observers = [];
+    /** @var ArrayClass<ObjectProtocol> */
+    private ArrayClass $observers;
     private ManagedObjectContext $context;
     private InvalidatorRoleFixture $sales;
     private InvalidatorRoleFixture $finance;
@@ -163,8 +163,10 @@ final class AuthorizableTokenInvalidatorTest extends TestCase
     }
 
     /**
+     * @param string $name
      * @param class-string<ManagedObject> $class
      * @param list<AttributeDescription|RelationshipDescription> $properties
+     * @return EntityDescription
      */
     private static function entity(string $name, string $class, array $properties): EntityDescription
     {
@@ -199,10 +201,10 @@ final class AuthorizableTokenInvalidatorTest extends TestCase
         $this->context->persistentStoreCoordinator = $coordinator;
 
         $invalidator = new AuthorizableTokenInvalidator($model);
-        $this->observers = [
+        $this->observers = new ArrayClass([
             NotificationCenter::default()->addObserverForName(ManagedObjectContextWillSave, $this->context, fn(Notification $notification) => $invalidator->prepare($this->context)),
             NotificationCenter::default()->addObserverForName(ManagedObjectContextDidSave, $this->context, fn(Notification $notification) => $invalidator->invalidate($this->context)),
-        ];
+        ]);
 
         $this->sales = new InvalidatorRoleFixture($this->context);
         $this->sales->name = "Sales";

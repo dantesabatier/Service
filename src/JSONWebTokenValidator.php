@@ -11,6 +11,10 @@ use function Sabatier\Foundation\localized_string;
  */
 final readonly class JSONWebTokenValidator
 {
+    /**
+     * @param string $issuer The issuer expected in a token that declares one, or an empty string to accept any.
+     * @param string $algorithm The algorithm a token must declare.
+     */
     public function __construct(private string $issuer, private string $algorithm)
     {
     }

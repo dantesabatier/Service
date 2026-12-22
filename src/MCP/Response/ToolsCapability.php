@@ -10,6 +10,7 @@ use Override;
 /** @internal */
 final readonly class ToolsCapability implements JsonSerializable
 {
+    /** @param bool $listChanged */
     public function __construct(public bool $listChanged)
     {
     }

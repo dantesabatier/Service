@@ -63,6 +63,7 @@ class FetchTool extends AbstractTool
      * It is placed last in the result, after the rows, deliberately: a model attends most to the beginning and the end of what it is given, and the summary is where the "this is the whole answer, do not run the same query again" instruction lives. Ahead of the rows it lands in the middle — the one position that gets read least, and precisely where a long result set buries it.
      *
      * @param int $rowCount How many rows came back.
+     * @return string
      */
     protected function summary(int $rowCount): string
     {

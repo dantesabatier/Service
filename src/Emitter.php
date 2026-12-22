@@ -12,6 +12,14 @@ use function Sabatier\Foundation\human_readable_value;
  */
 class Emitter
 {
+    /**
+     * Sends the response to the client and ends the process.
+     *
+     * @param Response $response The response whose status and body are sent.
+     * @param Dictionary<mixed> $headers The headers to send.
+     * @param string|null $content The body already serialized, or `null` for none.
+     * @param bool $useCompression Whether the body may be compressed when the client accepts it.
+     */
     public function emit(Response $response, Dictionary $headers, ?string $content = null, bool $useCompression = true): never
     {
         $content ??= "";

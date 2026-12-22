@@ -28,8 +28,6 @@ abstract class JSONWebTokenEncoderStrategy extends JSONWebTokenCoderStrategy
     }
 
     /**
-     * Signs the provided input string and returns a signed string.
-     *
      * @param string $unsigned The input string to be signed.
      * @return string The signed string.
      */

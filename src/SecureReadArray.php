@@ -50,6 +50,8 @@ final class SecureReadArray extends ArrayClass implements Materializable
     }
 
     /**
+     * @param mixed $element
+     * @return mixed
      * @throws Exception
      */
     #[Override]
@@ -59,6 +61,7 @@ final class SecureReadArray extends ArrayClass implements Materializable
     }
 
     /**
+     * @return mixed
      * @throws Exception
      */
     #[Override]
@@ -98,6 +101,8 @@ final class SecureReadArray extends ArrayClass implements Materializable
     }
 
     /**
+     * @param mixed $offset
+     * @return mixed
      * @throws Exception
      */
     #[Override]

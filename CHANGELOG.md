@@ -7,6 +7,8 @@ onward.
 
 ## [Unreleased]
 
+## [1.17.0] - 2026-12-22
+
 ### Added
 
 - `#[Owner]` on a relationship to another resource takes the owner from it: a message belongs to whoever owns its conversation. The chain is followed until it reaches the user, on the `own` authorization scope and on the resource rules alike. Such a class also inherits the `own` scope of the resource it hangs from, so a private resource declares it once.

@@ -23,28 +23,17 @@ final class FileTransferComponent
     private const int maximumLength = 255;
     /** @var list<string> The sequences that would let a component reach outside the directory it belongs to: either separator, and the byte that truncates a name on the way to the filesystem. */
     private const array reservedSequences = ["/", "\\", "\0"];
-
-    /** @var string The component as it arrived, trimmed of surrounding whitespace and never otherwise altered. */
-    private(set) string $value {
-        set => trim($value);
-    }
     /** @var bool Whether the component can only name something inside the directory it belongs to. */
     public bool $isValid {
-        get {
-            if (isset($this->isValid)) {
-                return $this->isValid;
-            }
-            $value = $this->value;
-            return $this->isValid = $value !== ""
-                && mb_strlen($value) <= self::maximumLength
-                && !str_starts_with($value, ".")
-                && !new ArrayClass(self::reservedSequences)->contains(fn(string $sequence): bool => str_contains($value, $sequence));
-        }
+        get => $this->isValid ??= $this->value !== "" && mb_strlen($this->value) <= self::maximumLength && !str_starts_with($this->value, ".") && !new ArrayClass(self::reservedSequences)->contains(fn(string $sequence): bool => str_contains($this->value, $sequence));
     }
 
     /** @param string $value The name as it arrived from the request, unchecked. */
-    public function __construct(string $value)
+    public function __construct(private(set) string $value {
+        set {
+            $this->value = trim($value);
+        }
+    })
     {
-        $this->value = $value;
     }
 }

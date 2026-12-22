@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Sabatier\Service;
 
-/** @var string Environment variable key for the comma-separated list of subdirectories that accept uploads and serve downloads. Unset means every syntactically valid single component is accepted. */
+/** @var string Environment variable key for the comma-separated list of subdirectories that accept uploads and serve downloads. Unset means the shared public directory alone. */
 const FileTransferDirectoriesKey = "FILE_TRANSFER_DIRECTORIES";
 /** @var string Environment variable key for the comma-separated list of accepted upload file extensions, without the leading dot. Unset means the extension is not restricted. */
 const FileTransferAllowedExtensionsKey = "FILE_TRANSFER_ALLOWED_EXTENSIONS";

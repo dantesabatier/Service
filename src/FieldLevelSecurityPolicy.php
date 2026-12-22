@@ -21,13 +21,21 @@ final readonly class FieldLevelSecurityPolicy extends FieldSecurityPolicy
     public function applySecureUpdate(ManagedObject $object, Dictionary $body): void
     {
         $this->securePassword($object, $body);
-        $object->updateFromSnapshot($this->applySecureWrite($object, $body));
+        $values = $this->applySecureWrite($object, $body);
+        if ($this->isSecurityEnabled) {
+            new PrivateResourceGuard($this->user)->enforceWrite($object, $values);
+        }
+        $object->updateFromSnapshot($values);
     }
 
     #[Override]
     public function applySecureRead(ManagedObject $object, Dictionary $data): Dictionary
     {
-        return $this->isSecurityEnabled ? new FieldSecurityFilter($object, $this->user ?? fatal_error(), $this->conditionResolver)->filterRead($data) : $data;
+        if (!$this->isSecurityEnabled) {
+            return $data;
+        }
+        $readable = new FieldSecurityFilter($object, $this->user ?? fatal_error(), $this->conditionResolver)->filterRead($data);
+        return new PrivateResourceGuard($this->user)->filterRead($object, $readable);
     }
 
     /**

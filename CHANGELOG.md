@@ -7,6 +7,19 @@ onward.
 
 ## [Unreleased]
 
+### Added
+
+- `#[Owner]` on a relationship to another resource takes the owner from it: a message belongs to whoever owns its conversation. The chain is followed until it reaches the user, on the `own` authorization scope and on the resource rules alike. Such a class also inherits the `own` scope of the resource it hangs from, so a private resource declares it once.
+
+### Changed
+
+- `POST /upload` without a `directory` stores the files in the shared public directory (`Public`) instead of answering `400`.
+
+### Security
+
+- With `FILE_TRANSFER_DIRECTORIES` unset, `/upload` and `/download` accepted any subdirectory of the document root: a role entitled to upload could replace a file of `src`, and one entitled to download could read it. Unset now means the shared public directory (`Public`) alone. An application that transfers through any other must declare it, `Public` included: `FILE_TRANSFER_DIRECTORIES=Public,Downloads`.
+- A resource rule scoped to `own` was enforced only on the entity a request named, and its rows were reachable through any other. A nested `Serialization` returned them, values nested in a write edited, detached or created them, and a predicate, sort, projection or grouping could read them through a key path. Now a nested read leaves them out, or answers null for a to-one; a nested write that reaches a row of another owner is refused with `403` before anything is applied; and a request whose key paths cross into a private resource from outside is refused with `403`. Only classes declaring `AuthorizationScope::own`, or hanging from one that does, are affected.
+
 ## [1.16.1] - 2026-12-21
 
 ### Fixed

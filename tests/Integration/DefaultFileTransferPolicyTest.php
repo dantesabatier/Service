@@ -31,7 +31,13 @@ final class DefaultFileTransferPolicyTest extends TestCase
 
     protected function setUp(): void
     {
+        ProcessInfo::processInfo()->environment[FileTransferDirectoriesKey] = "uploads";
         $this->policy = new DefaultFileTransferPolicy();
+    }
+
+    protected function tearDown(): void
+    {
+        unset(ProcessInfo::processInfo()->environment[FileTransferDirectoriesKey]);
     }
 
     /** @return list<array{string}> */
@@ -188,12 +194,28 @@ final class DefaultFileTransferPolicyTest extends TestCase
         }
     }
 
-    /** Unset, the list accepts any name the shape check passes — the framework does not presume which subdirectories an application has. */
+    /**
+     * Unset or empty, the list is the shared public directory alone — a request never gets to pick a directory nobody declared, the one holding the code least of all.
+     */
     #[Test]
-    public function anUnsetDirectoryListAcceptsAnyPlainName(): void
+    public function anUnsetDirectoryListAcceptsOnlyTheSharedPublicDirectory(): void
     {
-        $this->assertNotNull($this->policy->directoryURL("anything"));
-        $this->assertNotNull($this->policy->directoryURL("something-else_2"));
+        $environment = ProcessInfo::processInfo()->environment;
+        foreach ([null, "", " , "] as $configured) {
+            if ($configured === null) {
+                unset($environment[FileTransferDirectoriesKey]);
+            } else {
+                $environment[FileTransferDirectoriesKey] = $configured;
+            }
+            $policy = new DefaultFileTransferPolicy();
+            $this->assertNotNull($policy->directoryURL("Public"));
+            $this->assertTrue($policy->evaluateUpload("Public", "photo.png", 10)->isAllowed);
+            foreach (["src", "Library", "vendor", "Downloads", "public"] as $directory) {
+                $this->assertNull($policy->directoryURL($directory), "\"$directory\" was never declared.");
+                $this->assertFalse($policy->evaluateUpload($directory, "Delegate.php", 10)->isAllowed);
+                $this->assertFalse($policy->evaluateDownload($directory, "Delegate.php")->isAllowed);
+            }
+        }
     }
 
     /** The ceiling is compared against the size the transport reported, and a file exactly at it is still accepted. */

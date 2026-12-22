@@ -120,8 +120,7 @@ abstract readonly class FieldSecurityPolicy
      */
     private function resourceOwnershipPredicate(string $className): Predicate
     {
-        $ownerKey = OwnerResolver::getOwnerFieldName($className);
-        if (!$this->user || $ownerKey === null) {
+        if (!$this->user || !($ownerKey = OwnerResolver::getOwnerKeyPath($className))) {
             error_log("Readable on $className is scoped to own but the restriction cannot be expressed; the fetch is narrowed to no rows.");
             return Predicate::value(false);
         }
@@ -211,13 +210,19 @@ abstract readonly class FieldSecurityPolicy
 
     /**
      * Narrows a fetch by every row-level rule that applies to the subject, AND-combining with the predicate it already has: the `own` read scope and the resource-level `#[Readable]`.
+     *
+     * A request that reads a private resource through a key path of another entity is refused: its answer would carry what the rows hold without ever naming them.
      * @param FetchRequest $request The fetch request to narrow.
+     * @throws ForbiddenException When a key path of the request crosses into a private resource.
      * @throws Exception
      */
     public function applyReadScope(FetchRequest $request): void
     {
         if (!($entity = $request->entity)) {
             return;
+        }
+        if ($this->isSecurityEnabled) {
+            new PrivateResourceGuard($this->user)->enforceKeyPaths($request);
         }
         /** @var class-string<ManagedObject> $className */
         $className = $entity->managedObjectClassName ?? $entity->name;
@@ -237,7 +242,7 @@ abstract readonly class FieldSecurityPolicy
     {
         /** @var class-string<ManagedObject> $className */
         $className = $entity->managedObjectClassName ?? $entity->name;
-        if ($this->isSecurityEnabled && $this->hasOwnScopeFor($entity->name, AuthorizationType::read) && class_exists($className) && ($ownerKey = OwnerResolver::getOwnerFieldName($className))) {
+        if ($this->isSecurityEnabled && $this->hasOwnScopeFor($entity->name, AuthorizationType::read) && class_exists($className) && ($ownerKey = OwnerResolver::getOwnerKeyPath($className))) {
             return new ComparisonPredicate(Expression::expressionForKeyPath($ownerKey), Expression::expressionForConstantValue($this->user));
         }
         return null;

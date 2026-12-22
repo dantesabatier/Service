@@ -186,7 +186,7 @@ The shape drives the fetch itself, not just the output: relationships named in i
 
 Field-level security applies to the **top level** of the response. `#[Readable]` removes restricted attributes of the entity being fetched, and ownership scoping narrows which of its records are returned, regardless of what the shape asks for — the header narrows the projection, never the permissions. Attributes reached through a nested relationship are **not** filtered by `#[Readable]`: the shape returns them as named.
 
-Two things still hold at any depth. An attribute marked **sensitive in the model** never serialises its value anywhere in the graph — it is replaced by a description of its type — so that flag, not `#[Readable]`, is what protects a field a client may reach through a relationship. And the walk is bounded: a cycle terminates, and an object reached twice emits the union of what both branches asked for.
+Three things still hold at any depth. The rows of a **private resource** — a class whose `#[Readable]` or `#[Writable]` is scoped to `own`, or that hangs from one through `#[Owner]` — are never returned to anyone but their owner: a to-many leaves them out and a to-one answers `null`. An attribute marked **sensitive in the model** never serialises its value anywhere in the graph — it is replaced by a description of its type — so that flag, not `#[Readable]`, is what protects a field a client may reach through a relationship. And the walk is bounded: a cycle terminates, and an object reached twice emits the union of what both branches asked for.
 
 A key the entity does not define is dropped silently. A shape whose keys are *all* unknown leaves the object with its default representation, so a misspelled shape returns more than was asked for, not less.
 
@@ -200,7 +200,7 @@ Set `fetchBatchSize` to a positive integer to receive results as a streaming HTT
 
 ## Mutating entities
 
-All mutations go to the same `/<EntityName>` path. Use `POST` to create, `PATCH` to update, and `DELETE` to delete. Each operation applies field-level write security (`#[Writable]`) and, for updates and deletes, enforces ownership before making any change.
+All mutations go to the same `/<EntityName>` path. Use `POST` to create, `PATCH` to update, and `DELETE` to delete. Values nested in a write cannot reach a private row that belongs to somebody else, nor create one for them: the request is refused with `403` before anything is applied. Each operation applies field-level write security (`#[Writable]`) and, for updates and deletes, enforces ownership before making any change.
 
 ### Create
 
@@ -297,7 +297,7 @@ Content-Type: multipart/form-data
 <file fields>
 ```
 
-`directory` must be an alphanumeric slug (`[A-Za-z0-9_-]`). Files are written under `<document-root>/<directory>/`. Response: `200 OK` with a JSON array of uploaded file names:
+`directory` is one of the subdirectories declared in `FILE_TRANSFER_DIRECTORIES`, or `Public` alone when the variable is unset; any other is rejected with `400`. Omitted, it is `Public`. Files are written under `<document-root>/<directory>/`. Response: `200 OK` with a JSON array of uploaded file names:
 
 ```json
 [{ "name": "photo.jpg" }, { "name": "resume.pdf" }]

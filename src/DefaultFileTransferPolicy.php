@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Sabatier\Service;
 
+use Exception;
 use Override;
 use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\Dictionary;
 use Sabatier\Foundation\FileAttributeKey;
 use Sabatier\Foundation\FileManager;
 use Sabatier\Foundation\ProcessInfo;
+use Sabatier\Foundation\SearchPathDirectory;
 use Sabatier\Foundation\Set;
 use Sabatier\Foundation\URL;
 use function Sabatier\Foundation\string_split_trimmed;
@@ -17,14 +19,17 @@ use function Sabatier\Foundation\string_split_trimmed;
 /** @internal */
 final class DefaultFileTransferPolicy implements FileTransferPolicy
 {
-    /** @var Set<string>|null Subdirectories declared through FILE_TRANSFER_DIRECTORIES, or `null` when the variable is unset and any valid component is accepted. */
-    private ?Set $allowedDirectories {
+    /** @var Set<string> Subdirectories declared through FILE_TRANSFER_DIRECTORIES, or the shared public directory alone when the variable is unset. */
+    private Set $allowedDirectories {
+        /**
+         * @throws Exception
+         */
         get {
             if (isset($this->allowedDirectories)) {
                 return $this->allowedDirectories;
             }
             $configured = string_split_trimmed((string)ProcessInfo::processInfo()->environment[FileTransferDirectoriesKey]);
-            return $this->allowedDirectories = $configured === [] ? null : new Set($configured);
+            return $this->allowedDirectories = new Set($configured === [] ? [FileManager::default()->url(SearchPathDirectory::sharedPublicDirectory)->lastPathComponent] : $configured);
         }
     }
     /** @var Set<string>|null Extensions declared through FILE_TRANSFER_ALLOWED_EXTENSIONS, lowercased, or `null` when the variable is unset and the extension is not restricted. */
@@ -103,8 +108,7 @@ final class DefaultFileTransferPolicy implements FileTransferPolicy
         if (!$component->isValid) {
             return null;
         }
-        $allowed = $this->allowedDirectories;
-        if ($allowed !== null && !$allowed->contains(fn(string $configured): bool => $configured === $component->value)) {
+        if (!$this->allowedDirectories->contains(fn(string $allowed): bool => $allowed === $component->value)) {
             return null;
         }
         return FileManager::default()->documentRootDirectory->appendingPathComponent($component->value);

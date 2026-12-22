@@ -14,6 +14,9 @@ use Sabatier\Foundation\Set;
  * managed object class. Unlike {@see FieldRule}, which gates a single field within an
  * already-authorized row, a resource rule gates the row as a whole.
  *
+ * A class whose `#[Owner]` names another resource inherits the `own` scope of that resource's rule:
+ * what hangs from a private row is as private as the row. Its roles and its condition are not inherited.
+ *
  * @psalm-type RuleCache = ResourceRule|null
  *
  * @internal
@@ -56,13 +59,17 @@ final class ResourceRule
         if (array_key_exists($attributeClass, self::$cache[$className] ?? [])) {
             return self::$cache[$className][$attributeClass];
         }
+        // Set before following the owner, so a chain that comes back to this class ends instead of recursing.
+        self::$cache[$className][$attributeClass] = null;
         $rule = null;
         foreach (new ReflectionClass($className)->getAttributes($attributeClass) as $attribute) {
             /** @var Writable|Readable $securityAttribute */
             $securityAttribute = $attribute->newInstance();
             $rule = new ResourceRule(new Set($securityAttribute->by), $securityAttribute->scope, $securityAttribute->where, $securityAttribute->arguments);
         }
-        self::$cache[$className] ??= [];
+        if (!$rule?->requiresOwner && ($ownerClassName = OwnerResolver::getOwnerClassName($className)) && self::resolve($ownerClassName, $attributeClass)?->requiresOwner) {
+            $rule = new ResourceRule($rule->roles ?? new Set(), AuthorizationScope::own, $rule?->where, $rule->arguments ?? []);
+        }
         return self::$cache[$className][$attributeClass] = $rule;
     }
 }

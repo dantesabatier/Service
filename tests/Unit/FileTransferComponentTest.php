@@ -34,7 +34,7 @@ final class FileTransferComponentTest extends TestCase
     /** @return list<array{string}> */
     public static function plainNames(): array
     {
-        return [["invoice.pdf"], ["invoice"], ["report-2026.csv"], ["a_b-c.TXT"], ["uploads"], ["9"], ["RAYA DOM_EL PALACIO DE HIERRO_6074_4519192040.csv"], ["Diseño.csv"], ["respaldo.tar.gz"], ["a..b"], ["a.b.c"], ["invoice . pdf"]];
+        return [["invoice.pdf"], ["invoice"], ["report-2026.csv"], ["a_b-c.TXT"], ["uploads"], ["9"], ["0"], ["RAYA DOM_EL PALACIO DE HIERRO_6074_4519192040.csv"], ["Diseño.csv"], ["respaldo.tar.gz"], ["a..b"], ["a.b.c"], ["invoice . pdf"]];
     }
 
     #[Test]

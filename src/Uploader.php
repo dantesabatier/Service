@@ -8,7 +8,9 @@ use Exception;
 use Override;
 use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\Dictionary;
+use Sabatier\Foundation\FileManager;
 use Sabatier\Foundation\Networking\HTTPRequestMethod;
+use Sabatier\Foundation\SearchPathDirectory;
 use Sabatier\Foundation\Set;
 use Sabatier\Foundation\URLResourceKey;
 
@@ -22,7 +24,7 @@ final class Uploader extends Responder
     }
 
     /**
-     * Stores the uploaded files under the subdirectory the request names.
+     * Stores the uploaded files under the subdirectory the request names, or under the shared public one when it names none.
      *
      * The request chooses a subdirectory, never a path: {@see FileTransferPolicy} resolves where each file lands and under what name, so nothing arriving from the client can describe a location outside it. The filename needs settling there as much as the directory does — it comes from `$_FILES` and a write never passes through the gate that guards reads.
      *
@@ -33,7 +35,7 @@ final class Uploader extends Responder
     {
         $parameters = $this->request->parameters;
         /** @var string $directory */
-        $directory = $parameters["directory"] ?? throw new BadRequestException();
+        $directory = $parameters["directory"] ?? FileManager::default()->url(SearchPathDirectory::sharedPublicDirectory)->lastPathComponent;
         $keys = new Set([URLResourceKey::nameKey]);
         $enumerator = new UploadsEnumerator($directory, $keys);
         !$enumerator->isEmpty ?: throw new BadRequestException();

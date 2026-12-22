@@ -7,6 +7,8 @@ onward.
 
 ## [Unreleased]
 
+## [1.16.0] - 2026-12-21
+
 ### Added
 
 - `JWT_REFRESH_VALIDITY_TIME_INTERVAL` issues the refresh token apart from the access token. When it is set, `/login` and `/refresh` return a token that only opens the API and store the refresh token in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie; `/refresh` accepts that cookie alone, never the `Authorization` header, and rejects it once it expires; `/logout` clears it. These responses are not kept for idempotent replay, and a `401` challenges with `Bearer` instead of `Basic`, so the browser does not open its own sign-in dialog. Without the variable nothing changes: a single token carries both scopes. A cross-origin client must send credentials on those three requests and be served from the same site as the API. ML-DSA tokens do not fit in a cookie, so they cannot be used with it.

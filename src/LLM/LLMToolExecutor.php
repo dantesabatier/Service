@@ -41,12 +41,12 @@ interface LLMToolExecutor
     public function isCacheable(LLMToolCall $call): bool;
 
     /**
-     * Executes one invocation that already passed the agent's approval and budget checks.
+     * Executes one invocation that already passed the agent's approval and budget checks. A result obtained after the deadline is still returned, because its effect already happened; the run stops once it is recorded.
      *
      * @param LLMToolCall $call The invocation to execute.
      * @param LLMExecutionDeadline|null $deadline The shared run deadline, or `null` outside an agent run.
      * @return LLMToolExecutionResult Text to feed back to the model and whether it describes a correctable failure.
-     * @throws LLMDeadlineExceededException The executor could not return a usable result before the deadline.
+     * @throws LLMDeadlineExceededException The deadline expired before the invocation produced a result.
      * @throws LLMToolProviderException An external provider failed before returning a tool result.
      * @throws Throwable A fatal executor or tool fault the model cannot correct.
      */

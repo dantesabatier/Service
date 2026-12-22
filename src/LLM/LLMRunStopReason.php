@@ -22,4 +22,17 @@ enum LLMRunStopReason: string
     case writeApprovalRequired = "writeApprovalRequired";
     case contextLimit = "contextLimit";
     case verificationFailed = "verificationFailed";
+
+    /**
+     * Whether a run that stops for this reason still has the means to say what it found: it ran out of turns or calls, not of tokens, time or context.
+     *
+     * @return bool
+     */
+    public function allowsClosingAnswer(): bool
+    {
+        return match ($this) {
+            self::iterationCap, self::toolCallLimit, self::subagentCallLimit => true,
+            self::done, self::deadline, self::providerFailure, self::toolProviderFailure, self::outputLimit, self::refusal, self::inputTokenLimit, self::outputTokenLimit, self::totalTokenLimit, self::writeApprovalRequired, self::contextLimit, self::verificationFailed => false,
+        };
+    }
 }

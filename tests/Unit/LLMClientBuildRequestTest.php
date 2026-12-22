@@ -17,6 +17,7 @@ use Sabatier\Service\LLM\LLMClient;
 use Sabatier\Service\LLM\LLMMessage;
 use Sabatier\Service\LLM\LLMMessageRole;
 use Sabatier\Service\LLM\LLMToolCall;
+use Sabatier\Service\LLM\LLMTurn;
 use Sabatier\Service\LLM\OllamaClient;
 use Sabatier\Service\LLM\StandardLLMClient;
 use Sabatier\Service\MCP\Response\ToolDescriptor;
@@ -193,6 +194,68 @@ final class LLMClientBuildRequestTest extends TestCase
         $body = $this->buildRequestBody(new AnthropicClient(endpoint: new URL("https://example.test/v1/messages")), $messages);
 
         $this->assertSame([["role" => "user", "content" => "first"], ["role" => "user", "content" => "second"]], $body["messages"]);
+    }
+
+    /**
+     * Anthropic checks each thinking block against what stood around it when it was written, so a turn that interleaves thinking has to go back as it came.
+     *
+     * @throws JsonException
+     * @throws ReflectionException
+     */
+    #[Test]
+    public function anthropicSendsATurnThatThoughtBackAsItCame(): void
+    {
+        $client = new AnthropicClient(endpoint: new URL("https://example.test/v1/messages"));
+        $content = [
+            ["type" => "thinking", "thinking" => "first", "signature" => "s1"],
+            ["type" => "text", "text" => "Let me look."],
+            ["type" => "redacted_thinking", "data" => "opaque"],
+            ["type" => "thinking", "thinking" => "", "signature" => "s2"],
+            ["type" => "tool_use", "id" => "tu_1", "name" => "probe", "input" => new stdClass()],
+        ];
+        $json = json_encode(["stop_reason" => "tool_use", "content" => $content], JSON_THROW_ON_ERROR);
+        /** @var LLMTurn $turn */
+        $turn = new ReflectionMethod($client, "parse")->invoke($client, Dictionary::dictionaryWithArray(json_decode($json), false));
+
+        $messages = new ArrayClass([new LLMMessage(LLMMessageRole::assistant, $turn->text, $turn->toolCalls, thinkingBlocks: $turn->thinkingBlocks, contentBlocks: $turn->contentBlocks)]);
+
+        $this->assertSame(3, $turn->thinkingBlocks?->count);
+        $this->assertSame(json_encode($content, JSON_THROW_ON_ERROR), json_encode($this->buildRequestObject($client, $messages)->messages[0]->content, JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * @throws JsonException
+     * @throws ReflectionException
+     */
+    #[Test]
+    public function aMessageWithoutThinkingIsSentWithEverythingElseInItsPlace(): void
+    {
+        $client = new AnthropicClient(endpoint: new URL("https://example.test/v1/messages"));
+        $text = ["type" => "text", "text" => "Let me look."];
+        $toolUse = ["type" => "tool_use", "id" => "tu_1", "name" => "probe", "input" => new stdClass()];
+        $content = [["type" => "thinking", "thinking" => "", "signature" => "s1"], $text, ["type" => "redacted_thinking", "data" => "opaque"], $toolUse];
+        /** @var LLMTurn $turn */
+        $turn = new ReflectionMethod($client, "parse")->invoke($client, Dictionary::dictionaryWithArray(json_decode(json_encode(["stop_reason" => "tool_use", "content" => $content], JSON_THROW_ON_ERROR)), false));
+
+        $message = new LLMMessage(LLMMessageRole::assistant, $turn->text, $turn->toolCalls, thinkingBlocks: $turn->thinkingBlocks, contentBlocks: $turn->contentBlocks)->withoutThinking();
+
+        $this->assertNull($message->thinkingBlocks);
+        $this->assertSame(json_encode([$text, $toolUse], JSON_THROW_ON_ERROR), json_encode($this->buildRequestObject($client, new ArrayClass([$message]))->messages[0]->content, JSON_THROW_ON_ERROR));
+    }
+
+    #[Test]
+    public function onlyAnthropicWithoutAManualThinkingBudgetBindsThinkingToItsTools(): void
+    {
+        $adaptive = new AnthropicClient();
+        $adaptive->extraBody["thinking"] = ["type" => "adaptive"];
+        $manual = new AnthropicClient();
+        $manual->extraBody["thinking"] = ["type" => "enabled", "budget_tokens" => 1024];
+
+        $this->assertTrue(new AnthropicClient()->bindsThinkingToTools);
+        $this->assertTrue($adaptive->bindsThinkingToTools);
+        $this->assertFalse($manual->bindsThinkingToTools);
+        $this->assertFalse(new StandardLLMClient()->bindsThinkingToTools);
+        $this->assertFalse(new OllamaClient()->bindsThinkingToTools);
     }
 
     /**

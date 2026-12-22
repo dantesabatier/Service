@@ -23,6 +23,8 @@ use function Sabatier\Foundation\fatal_error;
  * An assistant message that says nothing — the turn spent its output limit thinking, or was refused — is left out of the request: the API rejects an empty one anywhere but at the end, and a stored history carrying it could never be continued.
  *
  * A response may carry several `text` blocks — interleaved with `thinking` or `tool_use` ones — and all of them are the model's answer, so they are concatenated rather than overwritten. The turn's text stays `null` when no `text` block arrives at all, which is different from an empty one.
+ *
+ * A turn that carries thinking is sent back exactly as it arrived, redacted blocks included: the API rejects or drops thinking whose surroundings changed. An agent run that changes its tools leaves the earlier thinking out for the same reason.
  */
 final class AnthropicClient extends LLMClient
 {
@@ -32,6 +34,14 @@ final class AnthropicClient extends LLMClient
     public int $maxTokens = 8192;
     /** @var bool Opts into five-minute cache breakpoints on generated tools and non-empty system text, never on messages. Explicit extraBody fields still override the generated body. */
     public bool $cachePromptPrefix = false;
+    /** @var bool Whether earlier thinking is left out when the tools change. Not with a manual thinking budget: those models do not check it, and require it in the turn whose tool results are being sent. */
+    #[Override]
+    public bool $bindsThinkingToTools {
+        get {
+            $thinking = $this->extraBody["thinking"];
+            return ($thinking instanceof Dictionary || is_array($thinking) ? $thinking["type"] : null) !== "enabled";
+        }
+    }
 
     /**
      * @param ArrayClass<LLMMessage> $messages
@@ -89,6 +99,10 @@ final class AnthropicClient extends LLMClient
             if ($pendingToolResults !== []) {
                 $result[] = ["role" => "user", "content" => $pendingToolResults];
                 $pendingToolResults = [];
+            }
+            if ($message->contentBlocks && !$message->contentBlocks->isEmpty && $message->role === LLMMessageRole::assistant) {
+                $result[] = ["role" => "assistant", "content" => $message->contentBlocks->map($this->toolArguments(...))->array];
+                continue;
             }
             $toolCalls = $message->toolCalls;
             if ($toolCalls && !$toolCalls->isEmpty && $message->role === LLMMessageRole::assistant) {
@@ -174,9 +188,11 @@ final class AnthropicClient extends LLMClient
                 "text" => $text = ($text ?? "") . $block["text"],
                 "tool_use" => $toolCalls->append($this->toolCallParser->parseObject($block["id"], $block["name"], $block["input"])),
                 "thinking" => $thinkingBlocks->append(new Dictionary(["type" => "thinking", "thinking" => (string)$block["thinking"], "signature" => (string)$block["signature"]])),
+                "redacted_thinking" => $thinkingBlocks->append($block),
                 default => null,
             };
         }
+        $contentBlocks = $thinkingBlocks->isEmpty ? null : $content->filter(fn(Dictionary $block): bool => $block["type"] !== "text" || trim((string)$block["text"]) !== "");
         /** @var Dictionary<mixed> $usage */
         $usage = $body["usage"] ?? new Dictionary();
         /** @var int<0, max> $cacheCreationInputTokens */
@@ -189,7 +205,7 @@ final class AnthropicClient extends LLMClient
         /** @var int<0, max> $outputTokens */
         $outputTokens = (int)($usage["output_tokens"] ?? 0);
         $finishReason = is_string($body["stop_reason"]) ? $body["stop_reason"] : null;
-        return new LLMTurn($text, $toolCalls, $inputTokens, $outputTokens, $thinkingBlocks->isEmpty ? null : $thinkingBlocks, stopReason: $this->stopReason($finishReason, $text, $toolCalls), cacheCreationInputTokens: $cacheCreationInputTokens, cacheReadInputTokens: $cacheReadInputTokens);
+        return new LLMTurn($text, $toolCalls, $inputTokens, $outputTokens, $thinkingBlocks->isEmpty ? null : $thinkingBlocks, stopReason: $this->stopReason($finishReason, $text, $toolCalls), cacheCreationInputTokens: $cacheCreationInputTokens, cacheReadInputTokens: $cacheReadInputTokens, contentBlocks: $contentBlocks);
     }
 
     /**

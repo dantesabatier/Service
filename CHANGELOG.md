@@ -7,15 +7,31 @@ onward.
 
 ## [Unreleased]
 
+### Added
+
+- `LLMToolCall::$argumentsError` says why the arguments a model wrote could not be read. A custom loop sees it on a call that carries no arguments; the runtime answers that call with this text and never executes it.
+- `LLMRun::$closingAnswer` is what the model could answer when the run used up its turns, tool calls or subagent launches. `LLMRunStopReason::allowsClosingAnswer()` tells which endings may have one.
+- `LLMClient::$bindsThinkingToTools` tells an agent run that the provider rejects earlier thinking once the tools change, and `LLMMessage::withoutThinking()` returns a message without it. Only `AnthropicClient` declares it.
+- `LLMTurn::$contentBlocks` and `LLMMessage::$contentBlocks` keep what Anthropic sent in a turn that carries thinking, in its order.
+
 ### Changed
 
+- **Breaking.** A run stopped by `iterationCap`, `toolCallLimit` or `subagentCallLimit` takes one more turn to answer with what it found, instead of ending on a tool result. The stop reason is the same and `isComplete` is still `false`, but the last message is now an answer: an application that retries by sending the stored history again must not do so when `closingAnswer` is present. The turn does not count toward `maxIterations`; it does spend the token budgets and the deadline.
+- A subagent that reaches one of those limits hands the agent that launched it what it had found, marked as unfinished, instead of an error with no content.
+- A tool call left without a result, as when the run stopped before reaching it, is sent to the provider with one that says no result was received. An application that appends `LLMRun::$messages` to its history can continue the conversation without closing those calls itself. `LLMRun::$toolCallResults` still reports them with a `null` content.
 - The predicate guide `describe_model` returns says that `NOT` goes before the whole comparison, `NOT %K IN %@`, with an example. Models wrote SQL's `%K NOT IN %@`, which is rejected.
 - The same guide says that an attribute with no value is matched with `%K = nil`, never `IS NULL`, and that a negated comparison leaves those rows out, with an example of each.
 - The same guide no longer recommends `BETWEEN` for dates. A date without a time is midnight, so the range left out the rest of its last day; the guide now asks for `>=` the first day and `<` the day after the last one.
+- `RetrievalAugmentedLLMContextAssembler` marks the same documents with the same boundary token on every turn, so retrieving them again no longer changes the prompt. A document still cannot learn or compute its own token.
 
 ### Fixed
 
 - A tool call whose predicate or computed property had more or fewer arguments than placeholders ran anyway, ignoring the extra ones or comparing with `nil`, and answered with the wrong rows. It is now rejected with both counts, so the model can correct it.
+- An agent that read something, changed it and read it again was given the first answer and told not to ask again. A state-changing tool call now discards the answers kept by its run, and by the runs that launched it when it comes from a subagent.
+- A tool call that finished after `timeLimit` was reported to the model and the caller as failed, although its change was already saved, which invited a retry that repeated it. Its real result is now recorded and the run then stops on `deadline`. The trace reports it as `executed` or `failed`; `deadlineExceeded` is left for a call that produced no result.
+- Malformed JSON in the arguments of a tool call ended the run as a `providerFailure`. The model now receives it as an error it can correct, and so do arguments that are not an object. Empty arguments are taken as none.
+- An agent with `toolDiscovery` failed with `Invalid signature in thinking block` on recent Anthropic models when it loaded a tool after thinking. The run now leaves out the thinking written before its tools changed.
+- `AnthropicClient` moved every thinking block to the start of its turn and dropped redacted ones when sending the turn back, which the API can reject.
 
 ## [1.18.1] - 2026-12-22
 

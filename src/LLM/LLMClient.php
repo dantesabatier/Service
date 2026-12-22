@@ -21,6 +21,7 @@ use stdClass;
  */
 abstract class LLMClient extends ProviderClient
 {
+    private const string unansweredToolCall = "No result was received before the previous run stopped. Do not assume this call succeeded.";
     /** @var string API version header value sent with every request. */
     abstract public string $version {
         get;
@@ -32,6 +33,10 @@ abstract class LLMClient extends ProviderClient
     /** @var Dictionary<mixed> Per-provider request-body fields merged over the built body; opaque keys the client neither interprets nor validates, overriding its own values on collision. */
     public Dictionary $extraBody {
         get => $this->extraBody ??= new Dictionary();
+    }
+    /** @var bool Whether the provider rejects the thinking of earlier turns once the tools it was written with change. A run then sends those turns without it. */
+    public bool $bindsThinkingToTools {
+        get => false;
     }
 
     #[Override]
@@ -55,7 +60,7 @@ abstract class LLMClient extends ProviderClient
     abstract protected function parse(Dictionary $body): LLMTurn;
 
     /**
-     * Sends one request to the LLM and returns the resulting turn.
+     * Sends one request to the LLM and returns the resulting turn. A tool call the messages leave without a result is sent with one saying so, because providers reject a call nothing answers.
      *
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
@@ -68,12 +73,40 @@ abstract class LLMClient extends ProviderClient
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
     {
         $deadline?->enforce();
-        $request = $this->buildRequest($messages, $tools, $systemPrompt);
+        $request = $this->buildRequest($this->answeringEveryToolCall($messages), $tools, $systemPrompt);
         $deadline?->enforce();
         $body = $this->send($request, $deadline);
         $turn = $this->parse($body);
         $deadline?->enforce();
         return $turn;
+    }
+
+    /**
+     * @param ArrayClass<LLMMessage> $messages
+     * @return ArrayClass<LLMMessage>
+     */
+    private function answeringEveryToolCall(ArrayClass $messages): ArrayClass
+    {
+        /** @var ArrayClass<LLMMessage> $answered */
+        $answered = new ArrayClass();
+        /** @var ArrayClass<LLMToolCall> $unanswered */
+        $unanswered = new ArrayClass();
+        foreach ($messages as $message) {
+            if ($message->role === LLMMessageRole::tool) {
+                $unanswered = $unanswered->filter(fn(LLMToolCall $call): bool => $call->id !== $message->toolCallId);
+            } else {
+                $answered->appendContentsOf($unanswered->map($this->unansweredResult(...)));
+                /** @var ArrayClass<LLMToolCall> $unanswered */
+                $unanswered = $message->toolCalls ?? new ArrayClass();
+            }
+            $answered->append($message);
+        }
+        return $answered->appendingContentsOf($unanswered->map($this->unansweredResult(...)));
+    }
+
+    private function unansweredResult(LLMToolCall $call): LLMMessage
+    {
+        return new LLMMessage(LLMMessageRole::tool, self::unansweredToolCall, toolCallId: $call->id, isError: true);
     }
 
     /**

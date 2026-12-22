@@ -329,7 +329,7 @@ final class LLMRunObserverTest extends TestCase
     }
 
     #[Test]
-    public function toolCallThatCrossesTheDeadlineHasItsOwnTraceDisposition(): void
+    public function toolCallThatCrossesTheDeadlineIsTracedAsTheExecutionItWas(): void
     {
         $observer = new RecordingRunObserver();
         $clock = new MutableRunClock();
@@ -341,9 +341,9 @@ final class LLMRunObserverTest extends TestCase
         $toolEvent = $observer->eventsOf(LLMToolCallFinishedEvent::class)[0];
         $this->assertSame(LLMRunStopReason::deadline, $run->stopReason);
         $this->assertTrue($run->isRetryable);
-        $this->assertSame(LLMToolCallDisposition::deadlineExceeded, $toolEvent->disposition);
-        $this->assertTrue($run->messages[1]->isError);
-        $this->assertStringContainsString("deadline expired", (string)$run->messages[1]->content);
+        $this->assertSame(LLMToolCallDisposition::executed, $toolEvent->disposition);
+        $this->assertFalse($run->messages[1]->isError);
+        $this->assertSame("late result", $run->messages[1]->content);
         $this->assertCount(1, $observer->eventsOf(LLMRunFinishedEvent::class));
         $this->assertCount(0, $observer->eventsOf(LLMRunFailedEvent::class));
     }

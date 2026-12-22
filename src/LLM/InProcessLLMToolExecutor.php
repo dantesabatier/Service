@@ -8,7 +8,7 @@ use Override;
 use Sabatier\Foundation\ArrayClass;
 use Sabatier\Service\MCP\Tools\ToolRegistry;
 
-/** Executes agent tools synchronously through the framework's MCP registry, checking deadlines before and after calls without claiming it can interrupt arbitrary PHP code. */
+/** Executes agent tools synchronously through the framework's MCP registry, checking the deadline before each call without claiming it can interrupt arbitrary PHP code. */
 final class InProcessLLMToolExecutor implements LLMToolExecutor
 {
     #[Override]
@@ -44,7 +44,6 @@ final class InProcessLLMToolExecutor implements LLMToolExecutor
     {
         $deadline?->enforce();
         $result = $this->registry->call($call->name, $call->arguments);
-        $deadline?->enforce();
         return new LLMToolExecutionResult($result->text, $result->isError, $result->structuredContent);
     }
 }

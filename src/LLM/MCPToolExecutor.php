@@ -65,7 +65,6 @@ final class MCPToolExecutor implements LLMToolExecutor
             $deadline?->enforce();
             throw new LLMToolProviderException($exception->getMessage(), $exception->isTransient, $exception);
         }
-        $deadline?->enforce();
         return new LLMToolExecutionResult($result->text, $result->isError, $result->structuredContent);
     }
 }

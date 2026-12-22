@@ -23,7 +23,7 @@ final readonly class LLMExecutionPolicy
      * @param int|null $maxOutputTokens Maximum cumulative provider output tokens, or `null` for no limit.
      * @param int|null $maxTotalTokens Maximum cumulative input plus output tokens, or `null` for no limit.
      * @param Closure(LLMToolCall): bool|null $writeApproval Returns true only for a state-changing call the user approved. Null denies every write.
-     * @param int $maxSubagentIterations Maximum model turns any one child run may open.
+     * @param int $maxSubagentIterations Maximum model turns any one child run may open, besides the one that closes it at a limit.
      */
     public function __construct(public ?int $maxToolCalls = 64, public ?int $maxSubagentCalls = 8, public ?int $maxInputTokens = null, public ?int $maxOutputTokens = null, public ?int $maxTotalTokens = null, private ?Closure $writeApproval = null, public int $maxSubagentIterations = 8)
     {

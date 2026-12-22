@@ -208,7 +208,10 @@ final class StandardLLMClient extends LLMClient
             $calls = $message["tool_calls"] ?? new ArrayClass();
             foreach ($calls as $tc) {
                 try {
-                    $toolCalls->append($this->toolCall($tc));
+                    $call = $this->toolCall($tc);
+                    if ($call->argumentsError === null || !$this->isOutputLimit($finishReason)) {
+                        $toolCalls->append($call);
+                    }
                 } catch (LLMProviderException $exception) {
                     // The output limit cuts the arguments of the call being written, which is the limit's doing and not a malformed response.
                     $this->isOutputLimit($finishReason) ?: throw $exception;
@@ -239,7 +242,7 @@ final class StandardLLMClient extends LLMClient
         $function = $envelope["function"] ?? new Dictionary();
         $call = $this->toolCallParser->parseEncoded($envelope["id"], $function["name"], $function["arguments"]);
         $extraContent = $envelope["extra_content"];
-        return $extraContent instanceof Dictionary ? new LLMToolCall($call->id, $call->name, $call->arguments, $extraContent) : $call;
+        return $extraContent instanceof Dictionary ? new LLMToolCall($call->id, $call->name, $call->arguments, $extraContent, $call->argumentsError) : $call;
     }
 
     private function isOutputLimit(?string $finishReason): bool

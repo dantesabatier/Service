@@ -22,6 +22,7 @@ use Sabatier\Service\LLM\LLMMessage;
 use Sabatier\Service\LLM\LLMMessageRole;
 use Sabatier\Service\LLM\LLMRunStopReason;
 use Sabatier\Service\LLM\LLMToolCall;
+use Sabatier\Service\LLM\LLMToolCallResult;
 use Sabatier\Service\LLM\LLMToolDiscovery;
 use Sabatier\Service\LLM\LLMTurn;
 use Sabatier\Service\LLM\PlanExecuteLLMAgentLoop;
@@ -146,6 +147,43 @@ final class LLMAgentToolDiscoveryTest extends TestCase
         $this->assertSame([["core_tool", "load_tools", "submit_plan"], ["core_tool", "load_tools", "submit_plan"]], $client->toolNamesByCall->array);
     }
 
+    #[Test]
+    public function loadingAToolLeavesOutTheThinkingWrittenBeforeIt(): void
+    {
+        $client = new ScriptedDiscoveryClient([
+            $this->thinkingTurn(new LLMToolCall("1", "core_tool", new Dictionary())),
+            $this->thinkingTurn($this->load("2", ["deferred_tool"])),
+            $this->thinkingTurn(new LLMToolCall("3", "deferred_tool", new Dictionary())),
+            new LLMTurn("done", new ArrayClass(), 1, 1),
+        ], true);
+
+        $run = $this->agent($client)->run($this->task());
+
+        $this->assertSame([[], ["1"], [], ["3"]], $client->thinkingByCall->array);
+        $this->assertSame(["3"], ScriptedDiscoveryClient::thinkingSignatures($run->messages));
+        $this->assertSame(["1", "2", "3"], $run->toolCallResults->map(fn(LLMToolCallResult $result): string => $result->call->id)->array);
+    }
+
+    #[Test]
+    public function aProviderThatDoesNotBindThinkingToToolsKeepsReceivingIt(): void
+    {
+        $client = new ScriptedDiscoveryClient([
+            $this->thinkingTurn($this->load("1", ["deferred_tool"])),
+            new LLMTurn("done", new ArrayClass(), 1, 1),
+        ]);
+
+        $run = $this->agent($client)->run($this->task());
+
+        $this->assertSame([[], ["1"]], $client->thinkingByCall->array);
+        $this->assertSame(["1"], ScriptedDiscoveryClient::thinkingSignatures($run->messages));
+    }
+
+    private function thinkingTurn(LLMToolCall $call): LLMTurn
+    {
+        $thinking = new Dictionary(["type" => "thinking", "thinking" => "", "signature" => $call->id]);
+        return new LLMTurn(null, new ArrayClass([$call]), 1, 1, new ArrayClass([$thinking]), contentBlocks: new ArrayClass([$thinking, new Dictionary(["type" => "tool_use", "id" => $call->id])]));
+    }
+
     private function agent(ScriptedDiscoveryClient $client): LLMAgent
     {
         return new LLMAgent($client, $this->registry(), canSpawnSubagents: false, toolDiscovery: new LLMToolDiscovery(new ArrayClass(["core_tool"])));
@@ -197,12 +235,32 @@ final class ScriptedDiscoveryClient extends LLMClient
     public ArrayClass $toolNamesByCall {
         get => $this->toolNamesByCall ??= new ArrayClass();
     }
+    /** @var ArrayClass<list<string>> */
+    public ArrayClass $thinkingByCall {
+        get => $this->thinkingByCall ??= new ArrayClass();
+    }
+    #[Override]
+    public bool $bindsThinkingToTools {
+        get => $this->isThinkingBound;
+    }
     private int $call = 0;
 
-    /** @param list<LLMTurn> $turns */
-    public function __construct(private readonly array $turns)
+    /**
+     * @param list<LLMTurn> $turns
+     * @param bool $isThinkingBound
+     */
+    public function __construct(private readonly array $turns, private readonly bool $isThinkingBound = false)
     {
         parent::__construct();
+    }
+
+    /**
+     * @param ArrayClass<LLMMessage> $messages
+     * @return list<string>
+     */
+    public static function thinkingSignatures(ArrayClass $messages): array
+    {
+        return $messages->flatMap(fn(LLMMessage $message): ArrayClass => $message->contentBlocks ?? new ArrayClass())->compactMap(fn(Dictionary $block): ?string => $block["signature"])->array;
     }
 
     /**
@@ -216,6 +274,7 @@ final class ScriptedDiscoveryClient extends LLMClient
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
     {
         $this->toolNamesByCall->append($tools->map(fn(ToolDescriptor $tool): string => $tool->name)->array);
+        $this->thinkingByCall->append(self::thinkingSignatures($messages));
         return $this->turns[$this->call++] ?? fatal_error("Unexpected LLM call.");
     }
 

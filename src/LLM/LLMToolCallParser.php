@@ -12,28 +12,28 @@ use stdClass;
 final class LLMToolCallParser
 {
     /**
-     * Parses a tool call whose arguments arrive as JSON text.
+     * Parses a tool call whose arguments arrive as JSON text. Empty text means the call takes no arguments.
      *
      * @param mixed $id The provider-assigned call identifier.
      * @param mixed $name The requested tool name.
      * @param mixed $arguments The JSON-encoded argument object.
      * @return LLMToolCall
-     * @throws LLMProviderException The call has no usable identity or its arguments are malformed.
+     * @throws LLMProviderException The call has no usable identity or its arguments are not encoded as text.
      */
     public function parseEncoded(mixed $id, mixed $name, mixed $arguments): LLMToolCall
     {
         if (!is_string($arguments)) {
             throw new LLMProviderException("The LLM provider returned tool arguments that are not encoded as JSON.");
         }
+        if (trim($arguments) === "") {
+            return $this->parseObject($id, $name, new Dictionary());
+        }
         try {
             $decoded = json_decode($arguments, flags: JSON_THROW_ON_ERROR);
         } catch (JsonException $exception) {
-            throw new LLMProviderException("The LLM provider returned malformed JSON tool arguments: {$exception->getMessage()}");
+            return $this->unreadableCall($id, $name, "are malformed JSON ({$exception->getMessage()})");
         }
-        if (!$decoded instanceof stdClass) {
-            throw new LLMProviderException("The LLM provider returned tool arguments that are not an object.");
-        }
-        return $this->parseObject($id, $name, Dictionary::dictionaryWithArray($decoded, false));
+        return $this->parseObject($id, $name, $decoded instanceof stdClass ? Dictionary::dictionaryWithArray($decoded, false) : $decoded);
     }
 
     /**
@@ -43,11 +43,16 @@ final class LLMToolCallParser
      * @param mixed $name The requested tool name.
      * @param mixed $arguments The decoded argument object.
      * @return LLMToolCall
-     * @throws LLMProviderException The call has no usable identity or its arguments are not an object.
+     * @throws LLMProviderException The call has no usable identity.
      */
     public function parseObject(mixed $id, mixed $name, mixed $arguments): LLMToolCall
     {
-        return new LLMToolCall($this->identity($id, "id"), $this->identity($name, "name"), $arguments instanceof Dictionary ? $arguments : throw new LLMProviderException("The LLM provider returned tool arguments that are not an object."));
+        return $arguments instanceof Dictionary ? new LLMToolCall($this->identity($id, "id"), $this->identity($name, "name"), $arguments) : $this->unreadableCall($id, $name, "are not a JSON object");
+    }
+
+    private function unreadableCall(mixed $id, mixed $name, string $problem): LLMToolCall
+    {
+        return new LLMToolCall($this->identity($id, "id"), $this->identity($name, "name"), new Dictionary(), argumentsError: "The arguments of this call $problem, so it was not executed. Call the tool again with its arguments as a JSON object.");
     }
 
     private function identity(mixed $value, string $field): string

@@ -23,8 +23,9 @@ final readonly class LLMTurn
      * @param LLMTurnStopReason|null $stopReason Why the provider ended the turn. Tool calls imply `toolUse` unless the provider cut the turn short: under `outputLimit` or `refusal` their arguments may be incomplete, so they are kept for the record but must not run. A turn without calls defaults to `completed` for custom clients that do not expose a provider reason.
      * @param int<0, max> $cacheCreationInputTokens The part of `$inputTokens` the provider wrote to its prompt cache.
      * @param int<0, max> $cacheReadInputTokens The part of `$inputTokens` the provider read from its prompt cache.
+     * @param ArrayClass<Dictionary<mixed>>|null $contentBlocks Everything the provider sent in the turn, in its order, when the turn carries thinking. Anthropic accepts its thinking back only where it stood among the other blocks.
      */
-    public function __construct(public ?string $text, public ArrayClass $toolCalls, public int $inputTokens = 0, public int $outputTokens = 0, public ?ArrayClass $thinkingBlocks = null, public ?string $reasoningContent = null, ?LLMTurnStopReason $stopReason = null, public int $cacheCreationInputTokens = 0, public int $cacheReadInputTokens = 0)
+    public function __construct(public ?string $text, public ArrayClass $toolCalls, public int $inputTokens = 0, public int $outputTokens = 0, public ?ArrayClass $thinkingBlocks = null, public ?string $reasoningContent = null, ?LLMTurnStopReason $stopReason = null, public int $cacheCreationInputTokens = 0, public int $cacheReadInputTokens = 0, public ?ArrayClass $contentBlocks = null)
     {
         $this->stopReason = match (true) {
             $stopReason === LLMTurnStopReason::outputLimit, $stopReason === LLMTurnStopReason::refusal => $stopReason,

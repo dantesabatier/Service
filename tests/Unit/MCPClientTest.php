@@ -474,6 +474,22 @@ final class MCPClientTest extends TestCase
     }
 
     #[Test]
+    public function remoteExecutorReturnsAResultReceivedAfterTheDeadline(): void
+    {
+        $clock = new MutableMCPClock();
+        $transport = new LateMCPTransport(new RecordingMCPTransport(new ArrayClass([
+            $this->response(1, ["protocolVersion" => "2025-11-25"], new Dictionary([MCPSessionHeader => "session-7"])),
+            new MCPClientResponse(202),
+            $this->response(2, ["content" => [["type" => "text", "text" => "late result"]]]),
+        ])), $clock);
+        $executor = new MCPToolExecutor(new MCPClient($transport, requestedProtocolVersion: MCPProtocolVersionLatestStable));
+
+        $result = $executor->execute(new LLMToolCall("call-late", "search", new Dictionary()), new LLMExecutionDeadline($clock, 5.0));
+
+        $this->assertSame("late result", $result->text);
+    }
+
+    #[Test]
     public function remoteExecutorNormalizesTransportFailureForTheAgentLoop(): void
     {
         $transportError = new Error("MCPTransportTestDomain", 1);
@@ -935,6 +951,26 @@ final class MutableMCPClock implements LLMClock
     #[Override]
     public float $monotonicTime {
         get => $this->time;
+    }
+}
+
+final readonly class LateMCPTransport implements MCPTransport
+{
+    /**
+     * @param MCPTransport $transport The transport that answers.
+     * @param MutableMCPClock $clock The clock each `tools/call` advances past the deadline.
+     */
+    public function __construct(private MCPTransport $transport, private MutableMCPClock $clock)
+    {
+    }
+
+    #[Override]
+    public function send(Dictionary $message, Dictionary $headers, ?float $timeout = null): MCPClientResponse
+    {
+        if ($message["method"] === "tools/call") {
+            $this->clock->time = 10.0;
+        }
+        return $this->transport->send($message, $headers, $timeout);
     }
 }
 

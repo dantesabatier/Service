@@ -185,7 +185,8 @@ final class LLMAgentTest extends TestCase
         $run = $agent->run(new ArrayClass([new LLMMessage(LLMMessageRole::user, "task")]));
 
         $this->assertFalse($run->isComplete);
-        $this->assertSame(3, $client->calls);
+        $this->assertNull($run->closingAnswer);
+        $this->assertSame(4, $client->calls);
         $this->assertSame(LLMMessageRole::tool, $run->messages->last->role);
     }
 
@@ -223,7 +224,7 @@ final class LLMAgentTest extends TestCase
 
         $run = $agent->run(new ArrayClass([new LLMMessage(LLMMessageRole::user, "parent task")]));
 
-        $this->assertSame(3, $client->calls);
+        $this->assertSame(4, $client->calls);
         $this->assertSame("The subagent ran out of iterations before finishing. Narrow the task and try again.", $run->messages[1]->content);
         $this->assertTrue($run->messages[1]->isError);
     }
@@ -523,7 +524,7 @@ final class LLMAgentTest extends TestCase
         $run = $agent->run(new ArrayClass([new LLMMessage(LLMMessageRole::user, "task")]));
 
         $this->assertSame(LLMRunStopReason::iterationCap, $run->stopReason);
-        $this->assertSame(3, $client->calls);
+        $this->assertSame(4, $client->calls);
     }
 
     #[Test]
@@ -566,7 +567,8 @@ final class LLMAgentTest extends TestCase
 
         $this->assertSame(1, LLMAgentCountingTool::$calls);
         $this->assertSame(LLMRunStopReason::toolCallLimit, $run->stopReason);
-        $this->assertTrue($run->messages->last->isError);
+        $this->assertTrue($run->messages[3]->isError);
+        $this->assertSame("done", $run->closingAnswer);
     }
 
     #[Test]
@@ -579,7 +581,8 @@ final class LLMAgentTest extends TestCase
         $run = $agent->run(new ArrayClass([new LLMMessage(LLMMessageRole::user, "task")]));
 
         $this->assertSame(LLMRunStopReason::subagentCallLimit, $run->stopReason);
-        $this->assertCount(1, $client->toolNamesByCall);
+        $this->assertTrue($run->messages[1]->isError);
+        $this->assertSame("The shared subagent budget is exhausted.", $run->messages[1]->content);
     }
 
     #[Test]
@@ -1070,7 +1073,7 @@ final class ScriptedExhaustedSubagentClient extends LLMClient
         if ($call === 1) {
             return new LLMTurn("partial finding, still working", new ArrayClass([new LLMToolCall("sub-1", "probe_tool", new Dictionary(["n" => 1]))]));
         }
-        if ($call <= 8) {
+        if ($call <= 9) {
             return new LLMTurn(null, new ArrayClass([new LLMToolCall("sub-$call", "probe_tool", new Dictionary(["n" => $call]))]));
         }
         return new LLMTurn("parent done", new ArrayClass());

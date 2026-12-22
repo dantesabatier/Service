@@ -126,22 +126,32 @@ final class LLMClientParseTest extends TestCase
 
     /** @throws ReflectionException */
     #[Test]
-    public function standardClientRejectsMalformedJSONToolArguments(): void
+    public function standardClientMarksMalformedJSONToolArgumentsForCorrection(): void
     {
-        $this->expectException(LLMProviderException::class);
-        $this->expectExceptionMessageIsOrContains("malformed JSON tool arguments");
+        $call = $this->parse(new StandardLLMClient(), "{\"choices\":[{\"message\":{\"tool_calls\":[{\"id\":\"call_1\",\"function\":{\"name\":\"probe_tool\",\"arguments\":\"{\"}}]}}]}")->toolCalls[0];
 
-        $this->parse(new StandardLLMClient(), "{\"choices\":[{\"message\":{\"tool_calls\":[{\"id\":\"call_1\",\"function\":{\"name\":\"probe_tool\",\"arguments\":\"{\"}}]}}]}");
+        $this->assertStringContainsString("malformed JSON", (string)$call->argumentsError);
+        $this->assertTrue($call->arguments->isEmpty);
     }
 
     /** @throws ReflectionException */
     #[Test]
-    public function standardClientRejectsToolArgumentsThatDecodeAsAList(): void
+    public function standardClientTakesEmptyArgumentsForACallWithoutArguments(): void
     {
-        $this->expectException(LLMProviderException::class);
-        $this->expectExceptionMessageIsOrContains("tool arguments that are not an object");
+        $call = $this->parse(new StandardLLMClient(), "{\"choices\":[{\"message\":{\"tool_calls\":[{\"id\":\"call_1\",\"function\":{\"name\":\"probe_tool\",\"arguments\":\"\"}}]}}]}")->toolCalls[0];
 
-        $this->parse(new StandardLLMClient(), "{\"choices\":[{\"message\":{\"tool_calls\":[{\"id\":\"call_1\",\"function\":{\"name\":\"probe_tool\",\"arguments\":\"[]\"}}]}}]}");
+        $this->assertNull($call->argumentsError);
+        $this->assertTrue($call->arguments->isEmpty);
+    }
+
+    /** @throws ReflectionException */
+    #[Test]
+    public function standardClientMarksToolArgumentsThatDecodeAsAListForCorrection(): void
+    {
+        $call = $this->parse(new StandardLLMClient(), "{\"choices\":[{\"message\":{\"tool_calls\":[{\"id\":\"call_1\",\"function\":{\"name\":\"probe_tool\",\"arguments\":\"[]\"}}]}}]}")->toolCalls[0];
+
+        $this->assertStringContainsString("not a JSON object", (string)$call->argumentsError);
+        $this->assertTrue($call->arguments->isEmpty);
     }
 
     /** @throws ReflectionException */
@@ -178,12 +188,12 @@ final class LLMClientParseTest extends TestCase
 
     /** @throws ReflectionException */
     #[Test]
-    public function anthropicClientRejectsToolInputThatIsAList(): void
+    public function anthropicClientMarksToolInputThatIsAListForCorrection(): void
     {
-        $this->expectException(LLMProviderException::class);
-        $this->expectExceptionMessageIsOrContains("tool arguments that are not an object");
+        $call = $this->parse(new AnthropicClient(), "{\"content\":[{\"type\":\"tool_use\",\"id\":\"tu_1\",\"name\":\"probe_tool\",\"input\":[]}]}")->toolCalls[0];
 
-        $this->parse(new AnthropicClient(), "{\"content\":[{\"type\":\"tool_use\",\"id\":\"tu_1\",\"name\":\"probe_tool\",\"input\":[]}]}");
+        $this->assertStringContainsString("not a JSON object", (string)$call->argumentsError);
+        $this->assertTrue($call->arguments->isEmpty);
     }
 
     /** @throws ReflectionException */
@@ -294,12 +304,12 @@ final class LLMClientParseTest extends TestCase
 
     /** @throws ReflectionException */
     #[Test]
-    public function ollamaClientRejectsToolArgumentsThatAreAList(): void
+    public function ollamaClientMarksToolArgumentsThatAreAListForCorrection(): void
     {
-        $this->expectException(LLMProviderException::class);
-        $this->expectExceptionMessageIsOrContains("tool arguments that are not an object");
+        $call = $this->parse(new OllamaClient(), "{\"message\":{\"tool_calls\":[{\"function\":{\"name\":\"probe_tool\",\"arguments\":[]}}]}}")->toolCalls[0];
 
-        $this->parse(new OllamaClient(), "{\"message\":{\"tool_calls\":[{\"function\":{\"name\":\"probe_tool\",\"arguments\":[]}}]}}");
+        $this->assertStringContainsString("not a JSON object", (string)$call->argumentsError);
+        $this->assertTrue($call->arguments->isEmpty);
     }
 
     /** @throws ReflectionException */

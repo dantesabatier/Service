@@ -24,6 +24,8 @@ final class LLMRun
 {
     /** @var bool Whether the model concluded the run with a complete assistant response. */
     public readonly bool $isComplete;
+    /** @var string|null What the model answered in the turn that closes a run stopped by `iterationCap`, `toolCallLimit` or `subagentCallLimit`, with what it had found until then; `null` when the run ended otherwise or that turn gave no answer. It is also the last of `$messages`, and it is not a completed answer. */
+    public readonly ?string $closingAnswer;
     /** @var ArrayClass<LLMToolCallResult> Every tool call the model made, rejoined with the result that came back for it, in the order the calls were made. The run stores the two apart, as the wire format does: a call rides on an assistant message and its result arrives later as a `tool` message keyed by `toolCallId`. A call the run stopped before answering keeps a `null` content rather than being left out, so the caller sees that it was made. */
     public ArrayClass $toolCallResults {
         get {
@@ -52,6 +54,8 @@ final class LLMRun
     public function __construct(public readonly ArrayClass $messages, public readonly int $inputTokens = 0, public readonly int $outputTokens = 0, public readonly LLMRunStopReason $stopReason = LLMRunStopReason::done, public readonly ?bool $isRetryable = null, public readonly ?string $failureReason = null, public readonly int $cacheCreationInputTokens = 0, public readonly int $cacheReadInputTokens = 0)
     {
         $last = $this->messages->last;
-        $this->isComplete = $this->stopReason === LLMRunStopReason::done && $last !== null && $last->role === LLMMessageRole::assistant && $last->toolCalls?->isEmpty !== false;
+        $isConclusive = $last !== null && $last->role === LLMMessageRole::assistant && $last->toolCalls?->isEmpty !== false;
+        $this->isComplete = $this->stopReason === LLMRunStopReason::done && $isConclusive;
+        $this->closingAnswer = $isConclusive && $this->stopReason->allowsClosingAnswer() ? $last->content : null;
     }
 }

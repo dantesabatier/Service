@@ -17,7 +17,7 @@ final readonly class LLMAgent
     /**
      * @param LLMClient $client The provider client every model turn is sent through.
      * @param ToolRegistry|LLMToolExecutor $toolRegistry The in-process registry to adapt, or a replaceable executor that supplies and runs the model's real tools.
-     * @param int $maxIterations Turns the root loop may take before it gives up on the model concluding.
+     * @param int $maxIterations Turns the root loop may take before it gives up on the model concluding. A run that reaches it takes one more to answer with what it found.
      * @param bool $canSpawnSubagents Whether the selected loop may offer its delegation mechanism.
      * @param float|null $timeLimit Seconds the whole run may take, or `null` for no limit.
      * @param LLMExecutionPolicy|null $executionPolicy Hard limits and write approvals shared with every subagent. Null uses the secure default policy.

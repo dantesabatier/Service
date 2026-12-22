@@ -7,6 +7,8 @@ onward.
 
 ## [Unreleased]
 
+## [1.16.1] - 2026-12-21
+
 ### Fixed
 
 - A tool call in a turn the provider cut short — by its output limit, its context window or a refusal — was executed with whatever arguments had been written by then. An `update` cut off that way could replace a relationship with part of its rows. `LLMTurn` now keeps `outputLimit` and `refusal` when the turn carries tool calls, so the run ends with that stop reason and the calls stay unanswered in `toolCallResults`. A custom `LLMClient` that passes one of those reasons together with tool calls is no longer reported as `toolUse`.

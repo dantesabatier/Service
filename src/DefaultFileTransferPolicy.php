@@ -6,7 +6,6 @@ namespace Sabatier\Service;
 
 use Exception;
 use Override;
-use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\Dictionary;
 use Sabatier\Foundation\FileAttributeKey;
 use Sabatier\Foundation\FileManager;
@@ -28,18 +27,26 @@ final class DefaultFileTransferPolicy implements FileTransferPolicy
             if (isset($this->allowedDirectories)) {
                 return $this->allowedDirectories;
             }
-            $configured = string_split_trimmed((string)ProcessInfo::processInfo()->environment[FileTransferDirectoriesKey]);
-            return $this->allowedDirectories = new Set($configured === [] ? [FileManager::default()->url(SearchPathDirectory::sharedPublicDirectory)->lastPathComponent] : $configured);
+            $allowedDirectories = new Set(string_split_trimmed((string)ProcessInfo::processInfo()->environment[FileTransferDirectoriesKey]));
+            if ($allowedDirectories->isEmpty) {
+                $allowedDirectories->insert(FileManager::default()->url(SearchPathDirectory::sharedPublicDirectory)->lastPathComponent);
+            }
+            return $this->allowedDirectories = $allowedDirectories;
         }
     }
+    private bool $isAllowedExtensionsResolved = false;
     /** @var Set<string>|null Extensions declared through FILE_TRANSFER_ALLOWED_EXTENSIONS, lowercased, or `null` when the variable is unset and the extension is not restricted. */
     private ?Set $allowedExtensions {
         get {
-            if (isset($this->allowedExtensions)) {
+            if ($this->isAllowedExtensionsResolved) {
                 return $this->allowedExtensions;
             }
-            $configured = new ArrayClass(string_split_trimmed((string)ProcessInfo::processInfo()->environment[FileTransferAllowedExtensionsKey]))->map(fn(string $extension): string => mb_strtolower(ltrim($extension, ".")));
-            return $this->allowedExtensions = $configured->isEmpty ? null : new Set($configured);
+            $this->isAllowedExtensionsResolved = true;
+            $allowedExtensions = new Set(string_split_trimmed((string)ProcessInfo::processInfo()->environment[FileTransferAllowedExtensionsKey]))->map(fn(string $extension): string => mb_strtolower(ltrim($extension, ".")));
+            if ($allowedExtensions->isEmpty) {
+                return $this->allowedExtensions = null;
+            }
+            return $this->allowedExtensions = $allowedExtensions;
         }
     }
     private int $maximumSize {
@@ -54,7 +61,7 @@ final class DefaultFileTransferPolicy implements FileTransferPolicy
             if (isset($this->filePermissions)) {
                 return $this->filePermissions;
             }
-            $configured = trim((string)ProcessInfo::processInfo()->environment[FileTransferFilePermissionsKey]);
+            $configured = (string)ProcessInfo::processInfo()->environment[FileTransferFilePermissionsKey];
             return $this->filePermissions = $configured === "" ? FileTransferFilePermissionsDefault : (int)octdec($configured);
         }
     }

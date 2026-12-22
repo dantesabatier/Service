@@ -60,9 +60,13 @@ final class PredicateGuideFactoryTest extends TestCase
     public function alwaysCarriesTheBaseExamples(): void
     {
         $examples = new ArrayClass(new PredicateGuideFactory()->make()->examples);
-        $this->assertSame(8, $examples->count);
+        $this->assertSame(11, $examples->count);
         $this->assertNotNull($examples->first(fn(string $example): bool => str_contains($example, "BETWEEN")));
         $this->assertNotNull($examples->first(fn(string $example): bool => str_contains($example, "IN list")));
+        $this->assertNotNull($examples->first(fn(string $example): bool => str_contains($example, "NOT %K IN %@")));
+        $this->assertNotNull($examples->first(fn(string $example): bool => str_contains($example, "predicate=\"%K = nil\"")));
+        $this->assertNotNull($examples->first(fn(string $example): bool => str_contains($example, "(%K = nil OR NOT %K IN %@)")));
+        $this->assertNull($examples->first(fn(string $example): bool => str_contains($example, "BETWEEN") && str_contains($example, "Date")));
     }
 
     #[Test]
@@ -71,6 +75,9 @@ final class PredicateGuideFactoryTest extends TestCase
         $rules = new ArrayClass(new PredicateGuideFactory()->make()->rules);
         $this->assertNotNull($rules->first(fn(string $rule): bool => str_contains($rule, "one element per placeholder")));
         $this->assertNotNull($rules->first(fn(string $rule): bool => str_contains($rule, "transient")));
+        $this->assertNotNull($rules->first(fn(string $rule): bool => str_contains($rule, "never \"%K NOT IN %@\"")));
+        $this->assertNotNull($rules->first(fn(string $rule): bool => str_contains($rule, "never with SQL's IS NULL")));
+        $this->assertNotNull($rules->first(fn(string $rule): bool => str_contains($rule, "the day after the last one")));
         $this->assertNotNull($rules->first(fn(string $rule): bool => str_contains($rule, "\$WEEK_START")));
     }
 
@@ -86,7 +93,7 @@ final class PredicateGuideFactoryTest extends TestCase
     {
         $this->writeExamples("predicate_guide_fixture.json", "[\"Fixture: predicate=\\\"%K = %s\\\"\"]");
         $examples = new ArrayClass(new PredicateGuideFactory()->make()->examples);
-        $this->assertSame(9, $examples->count);
+        $this->assertSame(12, $examples->count);
         $this->assertStringContainsString("Fixture:", (string)$examples->last);
     }
 
@@ -95,7 +102,7 @@ final class PredicateGuideFactoryTest extends TestCase
     public function fallsBackToTheBaseExamplesWhenTheResourceIsAbsent(): void
     {
         $this->useExamplesFilename("predicate_guide_absent.json");
-        $this->assertSame(8, new ArrayClass(new PredicateGuideFactory()->make()->examples)->count);
+        $this->assertSame(11, new ArrayClass(new PredicateGuideFactory()->make()->examples)->count);
     }
 
     /** @throws Exception */
@@ -103,7 +110,7 @@ final class PredicateGuideFactoryTest extends TestCase
     public function fallsBackToTheBaseExamplesWhenTheResourceIsEmpty(): void
     {
         $this->writeExamples("predicate_guide_empty.json", "");
-        $this->assertSame(8, new ArrayClass(new PredicateGuideFactory()->make()->examples)->count);
+        $this->assertSame(11, new ArrayClass(new PredicateGuideFactory()->make()->examples)->count);
     }
 
     /** @throws Exception */
@@ -111,7 +118,7 @@ final class PredicateGuideFactoryTest extends TestCase
     public function fallsBackToTheBaseExamplesWhenTheResourceIsNotValidJSON(): void
     {
         $this->writeExamples("predicate_guide_broken.json", "{not json");
-        $this->assertSame(8, new ArrayClass(new PredicateGuideFactory()->make()->examples)->count);
+        $this->assertSame(11, new ArrayClass(new PredicateGuideFactory()->make()->examples)->count);
     }
 
     /** @throws Exception */
@@ -123,7 +130,7 @@ final class PredicateGuideFactoryTest extends TestCase
         $this->writtenURLs->append($url);
         $this->resetProcessInfo();
         $examples = new ArrayClass(new PredicateGuideFactory()->make()->examples);
-        $this->assertSame(9, $examples->count);
+        $this->assertSame(12, $examples->count);
         $this->assertStringContainsString("Default filename copy", (string)$examples->last);
     }
 

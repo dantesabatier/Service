@@ -26,7 +26,7 @@ final readonly class PredicateGuideFactory
         return new PredicateGuide(
             [
                 "%K" => "Key path — use dot notation to traverse relationships (e.g. \"area.name\", \"category.name\")",
-                "%s" => "String, boolean, string enum value, or array (for IN and BETWEEN). For BETWEEN pass a two-element array: predicate=\"%K BETWEEN %s\", arguments=[\"creationDate\", [\"2025-01-01\", \"2025-01-31\"]]",
+                "%s" => "String, boolean, string enum value, or array (for IN and BETWEEN). For BETWEEN pass a two-element array: predicate=\"%K BETWEEN %s\", arguments=[\"total\", [100, 500]]",
                 "%@" => "Alias of %s (object placeholder retained for format-string compatibility).",
                 "%d" => "Integer or integer enum value",
                 "%f" => "Float",
@@ -47,14 +47,16 @@ final readonly class PredicateGuideFactory
     private function rules(): array
     {
         return [
-            "The number of arguments must equal the number of placeholders exactly — one element per placeholder, in the same order. %K counts as a placeholder: if %K appears twice, the key path must appear twice in arguments.",
+            "The number of arguments must equal the number of placeholders exactly — one element per placeholder, in the same order. %K counts as a placeholder: if %K appears twice, the key path must appear twice in arguments. A key path or value written in the format itself takes no argument.",
             "Match the placeholder to the attribute type: string, boolean, mixed, array (for IN and BETWEEN) and string enum value → %s; integer, objectID and integer enum value → %d; float → %f.",
             "For an enum attribute, the schema's \"cases\" map gives each case name its value. Pass the value, never the case name: with {\"completed\": 2}, pass 2 with %d, not \"completed\" with %s.",
             "Use dot paths to filter across relationships (\"customer.name\"). For partial text search use CONTAINS[cd], never LIKE[cd] with wildcards.",
-            "Pass dates as ISO 8601 strings (\"2025-01-01\").",
+            "NOT goes before the whole comparison, unlike in SQL: \"NOT %K IN %@\", never \"%K NOT IN %@\". The same holds for CONTAINS and LIKE.",
+            "An attribute or to-one relationship with no value is matched with \"%K = nil\" and one that has a value with \"%K != nil\", never with SQL's IS NULL. An empty string is a value, not nil. A negated comparison (!= or NOT) leaves out the rows with no value: add \"%K = nil OR\" to keep them.",
+            "Pass dates as ISO 8601 strings (\"2025-01-01\"). A date without a time is midnight, the start of that day, so BETWEEN and <= leave out the rest of the last day. For a range of whole days use \"%K >= %s AND %K < %s\", where the second date is the day after the last one.",
             "An attribute the schema marks \"transient\": true has no column behind it, so a predicate or sort descriptor that references one cannot be evaluated: fetch the candidate rows with a persistent predicate and filter or sort the transient value from the results yourself.",
             "Each sort descriptor needs a non-empty \"key\" and an optional \"ascending\" boolean (default true): [{\"key\": \"creationDate\", \"ascending\": false}].",
-            "Temporal variables can stand for an argument and are resolved server-side before the placeholders are evaluated: \$TODAY and \$NOW (Y-m-d\\TH:i:s), \$WEEK_START and \$WEEK_END (Monday and Sunday), \$MONTH_START and \$MONTH_END, \$YEAR_START and \$YEAR_END, all Y-m-d except \$NOW. Example: predicate=\"%K BETWEEN %s\", arguments=[\"creationDate\", [\"\$WEEK_START\", \"\$WEEK_END\"]].",
+            "Temporal variables can stand for an argument and are resolved server-side before the placeholders are evaluated: \$TODAY and \$NOW (Y-m-d\\TH:i:s), \$WEEK_START and \$WEEK_END (Monday and Sunday), \$MONTH_START and \$MONTH_END, \$YEAR_START and \$YEAR_END, all Y-m-d except \$NOW. Example, this week so far: predicate=\"%K >= %s\", arguments=[\"creationDate\", \"\$WEEK_START\"]. The variables ending in _END are the start of that last day: for a range that includes it, pass the day after as a date.",
         ];
     }
 
@@ -68,10 +70,13 @@ final readonly class PredicateGuideFactory
             "Equality (integer enum — pass the mapped value, never the case name): predicate=\"%K = %d\", arguments=[\"status\", 2]",
             "Equality (string enum — pass the mapped value, never the case name): predicate=\"%K = %s\", arguments=[\"status\", \"active\"]",
             "Comparison: predicate=\"%K > %d\", arguments=[\"total\", 1000]",
-            "Date range with BETWEEN (preferred — key path appears once): predicate=\"%K BETWEEN %@\", arguments=[\"creationDate\", [\"2025-01-01\", \"2025-01-31\"]]",
-            "Date range with AND (key path must be repeated for each %K): predicate=\"%K >= %s AND %K < %s\", arguments=[\"creationDate\", \"2025-01-01\", \"creationDate\", \"2025-02-01\"]",
+            "Numeric range with BETWEEN (both ends included): predicate=\"%K BETWEEN %@\", arguments=[\"total\", [100, 500]]",
+            "Date range, all of January (the second date is the day after the last one): predicate=\"%K >= %s AND %K < %s\", arguments=[\"creationDate\", \"2025-01-01\", \"creationDate\", \"2025-02-01\"]",
             "Relationship: predicate=\"%K = %s\", arguments=[\"customer.name\", \"Acme\"]",
             "IN list: predicate=\"%K IN %@\", arguments=[\"status\", [\"active\", \"pending\"]]",
+            "Excluding a list: predicate=\"NOT %K IN %@\", arguments=[\"status\", [\"canceled\", \"delivered\"]]",
+            "No value: predicate=\"%K = nil\", arguments=[\"approvalDate\"]",
+            "Excluding a list but keeping the rows with no value: predicate=\"(%K = nil OR NOT %K IN %@)\", arguments=[\"category.name\", \"category.name\", [\"Samples\", \"Repairs\"]]",
         ];
     }
 

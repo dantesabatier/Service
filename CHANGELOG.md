@@ -7,6 +7,16 @@ onward.
 
 ## [Unreleased]
 
+### Changed
+
+- The predicate guide `describe_model` returns says that `NOT` goes before the whole comparison, `NOT %K IN %@`, with an example. Models wrote SQL's `%K NOT IN %@`, which is rejected.
+- The same guide says that an attribute with no value is matched with `%K = nil`, never `IS NULL`, and that a negated comparison leaves those rows out, with an example of each.
+- The same guide no longer recommends `BETWEEN` for dates. A date without a time is midnight, so the range left out the rest of its last day; the guide now asks for `>=` the first day and `<` the day after the last one.
+
+### Fixed
+
+- A tool call whose predicate or computed property had more or fewer arguments than placeholders ran anyway, ignoring the extra ones or comparing with `nil`, and answered with the wrong rows. It is now rejected with both counts, so the model can correct it.
+
 ## [1.18.1] - 2026-12-22
 
 ### Fixed

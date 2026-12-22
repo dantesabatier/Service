@@ -27,6 +27,9 @@ use const Sabatier\Service\MCPPredicateArgumentKey;
  */
 final class ToolCallToFetchRequestAdapter
 {
+    /** @var string Every placeholder the predicate parser takes an argument for, skipping the ones inside a quoted string. */
+    private const string placeholderPattern = "/(?:\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*')(*SKIP)(*F)|%(?:[K@scCdDioOuUxXeEfgG]|h[iu]|q[iuxX])/";
+
     public FetchRequest $fetchRequest {
         /** @throws Exception */
         get => $this->fetchRequest ??= $this->build();
@@ -76,7 +79,7 @@ final class ToolCallToFetchRequestAdapter
         }
         /** @var ArrayClass<mixed> $arguments */
         $arguments = $predicate["arguments"] ?? new ArrayClass();
-        return Predicate::format($format, $this->resolveVariables($arguments)) ?? fatal_error("Invalid predicate: \"$format\"");
+        return Predicate::format($format, $this->resolvedArguments($format, $arguments)) ?? fatal_error("Invalid predicate: \"$format\"");
     }
 
     /**
@@ -122,9 +125,21 @@ final class ToolCallToFetchRequestAdapter
         $description = new ExpressionDescription();
         $description->entity = $entity;
         $description->name = (string)($property["name"] ?? fatal_error("A computed property requires a \"name\"."));
-        $description->expression = Expression::expressionWithFormat($format, $this->resolveVariables($arguments));
+        $description->expression = Expression::expressionWithFormat($format, $this->resolvedArguments($format, $arguments));
         $description->resultType = AttributeType::tryFrom((int)$property["resultType"]) ?? AttributeType::double;
         return $description;
+    }
+
+    /**
+     * @param string $format
+     * @param ArrayClass<mixed> $arguments
+     * @return ArrayClass<mixed>
+     */
+    private function resolvedArguments(string $format, ArrayClass $arguments): ArrayClass
+    {
+        $numberOfPlaceholders = preg_match_all(self::placeholderPattern, $format);
+        $arguments->count === $numberOfPlaceholders ?: fatal_error("The number of arguments ($arguments->count) does not match the number of placeholders ($numberOfPlaceholders) in \"$format\". Pass one argument per placeholder, in the same order; a key path or value written in the format itself takes none.");
+        return $this->resolveVariables($arguments);
     }
 
     /**

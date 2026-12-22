@@ -9,6 +9,7 @@ namespace Sabatier\Service\Tests\Unit;
 
 use Override;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use ReflectionMethod;
@@ -171,7 +172,7 @@ final class LLMAgentTest extends TestCase
 
         $run = $agent->run(new ArrayClass([new LLMMessage(LLMMessageRole::user, "parent task")]), "system");
 
-        $this->assertSame("The subagent produced no answer.", $run->messages[1]->content);
+        $this->assertSame("The model provider gave the subagent no answer. Retrying may work.", $run->messages[1]->content);
         $this->assertTrue($run->messages[1]->isError);
     }
 
@@ -325,6 +326,37 @@ final class LLMAgentTest extends TestCase
         $this->assertSame("The LLM provider returned HTTP 503", $run->failureReason);
     }
 
+    #[Test]
+    #[TestWith([null])]
+    #[TestWith([""])]
+    #[TestWith([" \n"])]
+    public function aTurnWithoutTextOrToolCallsIsNotAnAnswer(?string $text): void
+    {
+        $call = new LLMToolCall("call-1", "probe_tool", new Dictionary());
+        $client = new ReviewScriptedClient(new ArrayClass([new LLMTurn(null, new ArrayClass([$call]), 9, 4), new LLMTurn($text, new ArrayClass(), 7, 3)]));
+        $agent = new LLMAgent($client, new ToolRegistry(new ArrayClass([$this->tool()])), canSpawnSubagents: false);
+
+        $run = $agent->run(new ArrayClass([new LLMMessage(LLMMessageRole::user, "task")]));
+
+        $this->assertSame(LLMRunStopReason::providerFailure, $run->stopReason);
+        $this->assertFalse($run->isComplete);
+        $this->assertTrue($run->isRetryable);
+        $this->assertSame("The model ended its turn without an answer or a tool call.", $run->failureReason);
+        $this->assertSame([LLMMessageRole::assistant, LLMMessageRole::tool], $run->messages->map(fn(LLMMessage $message): LLMMessageRole => $message->role)->array);
+        $this->assertSame(16, $run->inputTokens);
+        $this->assertSame(7, $run->outputTokens);
+    }
+
+    #[Test]
+    public function anEmptyTurnCutShortKeepsItsOwnStopReason(): void
+    {
+        $client = new ReviewScriptedClient(new ArrayClass([new LLMTurn("", new ArrayClass(), stopReason: LLMTurnStopReason::outputLimit)]));
+
+        $run = new LLMAgent($client, new ToolRegistry(new ArrayClass()), canSpawnSubagents: false)->run(new ArrayClass([new LLMMessage(LLMMessageRole::user, "task")]));
+
+        $this->assertSame(LLMRunStopReason::outputLimit, $run->stopReason);
+    }
+
     /** The stop reason says the provider failed; whether that is worth another attempt is the separate question `$isRetryable` answers. */
     #[Test]
     public function aProviderRefusalIsReportedAsNotRetryable(): void
@@ -440,7 +472,7 @@ final class LLMAgentTest extends TestCase
 
         $run = $agent->run(new ArrayClass([new LLMMessage(LLMMessageRole::user, "parent task")]), "system");
 
-        $this->assertSame("The subagent could not reach the model provider. Retrying may work.", $run->messages[1]->content);
+        $this->assertSame("The model provider gave the subagent no answer. Retrying may work.", $run->messages[1]->content);
         $this->assertTrue($run->messages[1]->isError);
     }
 

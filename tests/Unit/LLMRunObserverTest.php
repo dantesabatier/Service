@@ -298,6 +298,18 @@ final class LLMRunObserverTest extends TestCase
     }
 
     #[Test]
+    public function aTurnWithoutAnAnswerIsReportedAsFailedOnce(): void
+    {
+        $observer = new RecordingRunObserver();
+        $client = new ReviewScriptedClient(new ArrayClass([new LLMTurn("", new ArrayClass(), 7, 3)]));
+
+        new LLMAgent($client, new ToolRegistry(new ArrayClass()), canSpawnSubagents: false, observer: $observer)->run(new ArrayClass([new LLMMessage(LLMMessageRole::user, "task")]));
+
+        $this->assertCount(1, $observer->eventsOf(LLMModelTurnFailedEvent::class));
+        $this->assertCount(0, $observer->eventsOf(LLMModelTurnFinishedEvent::class));
+    }
+
+    #[Test]
     public function modelCallThatReturnsAfterTheDeadlineClosesAsATimedOutRun(): void
     {
         $observer = new RecordingRunObserver();

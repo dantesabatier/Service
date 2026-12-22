@@ -25,7 +25,7 @@ final class ReActLLMAgentLoop implements LLMAgentLoop
     private const string subagentNoAnswer = "The subagent produced no answer.";
     private const string subagentTaskRequired = "Subagent task is required.";
     private const string subagentIncomplete = "The subagent ran out of iterations before finishing. Narrow the task and try again.";
-    private const string subagentProviderFailure = "The subagent could not reach the model provider. Retrying may work.";
+    private const string subagentProviderFailure = "The model provider gave the subagent no answer. Retrying may work.";
     private const string subagentProviderRefused = "The subagent could not reach the model provider, and the failure will repeat: it needs the server's configuration fixed, not another attempt. Report it rather than retrying.";
     private const string subagentToolProviderFailure = "The subagent could not reach its tool provider. Retrying may work.";
     private const string subagentToolProviderRefused = "The subagent's tool provider rejected or could not understand the request, and retrying it unchanged will repeat the failure.";

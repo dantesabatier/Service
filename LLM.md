@@ -266,7 +266,7 @@ Budgets, the monotonic deadline and write approval are shared with every child r
 
 ## Handling run endings
 
-Treat `isComplete` as the success check and `stopReason` as the recovery instruction. Partial text from an incomplete run is not a completed answer.
+Treat `isComplete` as the success check and `stopReason` as the recovery instruction. Partial text from an incomplete run is not a completed answer. A turn with neither text nor tool calls is not an answer either: it ends the run with a retryable `providerFailure`.
 
 | Stop reason                                           | Typical caller response                                                                      |
 |-------------------------------------------------------|----------------------------------------------------------------------------------------------|

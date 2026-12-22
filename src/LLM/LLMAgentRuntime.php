@@ -296,15 +296,29 @@ final class LLMAgentRuntime implements LLMAgentSession
      */
     private function recordTurn(LLMTurn $turn, float $startedAt): void
     {
+        if ($turn->stopReason === LLMTurnStopReason::completed && trim((string)$turn->text) === "") {
+            $this->failTurn("The model ended its turn without an answer or a tool call.", true, $startedAt);
+        }
         $this->append(new LLMMessage(LLMMessageRole::assistant, $turn->text, $turn->toolCalls, outputTokens: $turn->outputTokens, thinkingBlocks: $turn->thinkingBlocks, reasoningContent: $turn->reasoningContent));
         foreach ($turn->toolCalls as $toolCall) {
             if ($this->pendingToolCalls[$toolCall->id] !== null) {
-                $exception = new LLMProviderException("The model returned duplicate tool-call identifiers.");
-                $this->emit(new LLMModelTurnFailedEvent($this->runContext, $this->environment->clock->timestamp, $this->iterations, $exception::class, $exception->getMessage(), $this->environment->clock->monotonicTime - $startedAt));
-                $this->interrupt(LLMRunStopReason::providerFailure, false, $exception->getMessage());
+                $this->failTurn("The model returned duplicate tool-call identifiers.", false, $startedAt);
             }
             $this->pendingToolCalls[$toolCall->id] = $toolCall;
         }
+    }
+
+    /**
+     * @param string $reason
+     * @param bool $isRetryable
+     * @param float $startedAt
+     * @return never
+     * @throws Throwable
+     */
+    private function failTurn(string $reason, bool $isRetryable, float $startedAt): never
+    {
+        $this->emit(new LLMModelTurnFailedEvent($this->runContext, $this->environment->clock->timestamp, $this->iterations, LLMProviderException::class, $reason, $this->environment->clock->monotonicTime - $startedAt));
+        $this->interrupt(LLMRunStopReason::providerFailure, $isRetryable, $reason);
     }
 
     /**

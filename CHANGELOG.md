@@ -7,6 +7,10 @@ onward.
 
 ## [Unreleased]
 
+### Fixed
+
+- A model turn with neither text nor tool calls ended the run as `done` with an empty answer, as when Ollama drops a malformed tool call. The run now stops on a retryable `providerFailure` that says so in `failureReason`, and the empty message stays out of `LLMRun::$messages`.
+
 ## [1.18.0] - 2026-12-22
 
 ### Added

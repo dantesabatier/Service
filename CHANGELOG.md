@@ -7,6 +7,8 @@ onward.
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-12-22
+
 ### Added
 
 - `LLMToolCall::$argumentsError` says why the arguments a model wrote could not be read. A custom loop sees it on a call that carries no arguments; the runtime answers that call with this text and never executes it.

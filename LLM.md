@@ -201,7 +201,7 @@ Anthropic input usage is normalized as `input_tokens + cache_creation_input_toke
 use Sabatier\Foundation\URL;
 use Sabatier\Service\LLM\TranscriptionClient;
 
-$client = new TranscriptionClient("gpt-4o-mini-transcribe", new URL("https://api.openai.com/v1/audio/transcriptions"), $key);
+$client = new TranscriptionClient("gpt-transcribe", new URL("https://api.openai.com/v1/audio/transcriptions"), $key);
 $client->language = "es";
 $text = $client->transcribe($audio, "audio/webm;codecs=opus", "Entities: Order, Customer.");
 ```

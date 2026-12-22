@@ -7,6 +7,10 @@ onward.
 
 ## [Unreleased]
 
+### Fixed
+
+- `TranscriptionClient` sends `$language` to `gpt-transcribe` as `languages[]`, the field that model takes in place of `language`.
+
 ## [1.19.0] - 2026-12-22
 
 ### Added

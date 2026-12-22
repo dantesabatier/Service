@@ -25,7 +25,7 @@ use function Sabatier\Foundation\string_split_trimmed;
  * The endpoint reads the audio format from the file name's extension rather than from the part's content type, and accepts only some of the extensions a format goes by. The file is therefore named with the first extension `URLFileTypeMappings` lists for the recording's MIME type that the endpoint accepts, which is not always the preferred one: WebM and Ogg audio prefer `weba` and `oga`, which the endpoint rejects, and are sent as `webm` and `ogg`.
  *
  * <code>
- * $client = new TranscriptionClient("gpt-4o-mini-transcribe", new URL("https://api.openai.com/v1/audio/transcriptions"), $key);
+ * $client = new TranscriptionClient("gpt-transcribe", new URL("https://api.openai.com/v1/audio/transcriptions"), $key);
  * $client->language = "es";
  * $text = $client->transcribe($recording, "audio/webm;codecs=opus");
  * </code>
@@ -41,6 +41,10 @@ final class TranscriptionClient extends ProviderClient
     /** @var Set<string> The extensions the endpoint reads a format from, which are its own contract and not the MIME table's. */
     private Set $acceptedFileExtensions {
         get => $this->acceptedFileExtensions ??= new Set(["flac", "m4a", "mp3", "mp4", "mpeg", "mpga", "ogg", "wav", "webm"]);
+    }
+    /** @var string `gpt-transcribe` takes a list of possible languages in place of the single one every other model reads. */
+    private string $languageField {
+        get => $this->languageField ??= str_starts_with((string)$this->model, "gpt-transcribe") ? "languages[]" : "language";
     }
 
     /**
@@ -69,7 +73,7 @@ final class TranscriptionClient extends ProviderClient
     protected function buildRequest(string $audio, string $mimeType, ?string $prompt = null): URLRequest
     {
         $boundary = "Sabatier-" . new UUID()->uuidString;
-        $fields = Dictionary::dictionaryWithArray(["model" => $this->model, "language" => $this->language, "prompt" => $prompt ?: null, "response_format" => "json"], false);
+        $fields = Dictionary::dictionaryWithArray(["model" => $this->model, $this->languageField => $this->language, "prompt" => $prompt ?: null, "response_format" => "json"], false);
         $request = new URLRequest($this->endpoint ?? fatal_error("Endpoint URL must be provided for TranscriptionClient"), timeoutInterval: (float)$this->timeoutIntervalForRequest);
         $request->httpMethod = HTTPRequestMethod::post;
         $request->setValueForHttpHeaderField("multipart/form-data; boundary=$boundary", "Content-Type");

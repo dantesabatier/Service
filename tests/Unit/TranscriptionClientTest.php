@@ -86,6 +86,19 @@ final class TranscriptionClientTest extends TestCase
 
     /** @throws ReflectionException */
     #[Test]
+    public function theLanguageTravelsAsAListToTheModelThatTakesOne(): void
+    {
+        $client = new TranscriptionClient("gpt-transcribe", $this->endpoint());
+        $this->assertStringNotContainsString("name=\"language", (string)$this->buildRequest($client)->httpBody);
+        $client->language = "es";
+        $body = (string)$this->buildRequest($client)->httpBody;
+
+        $this->assertStringContainsString("name=\"languages[]\"\r\n\r\nes\r\n", $body);
+        $this->assertStringNotContainsString("name=\"language\"", $body);
+    }
+
+    /** @throws ReflectionException */
+    #[Test]
     public function whatAServerNeedingNoneWasNotGivenIsLeftOut(): void
     {
         $request = $this->buildRequest(new TranscriptionClient(endpoint: $this->endpoint(), key: ""), prompt: "");

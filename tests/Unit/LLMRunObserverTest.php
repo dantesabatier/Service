@@ -53,6 +53,7 @@ use Sabatier\Service\MCP\Response\ContentItem;
 use Sabatier\Service\MCP\Response\ToolDescriptor;
 use Sabatier\Service\MCP\Tools\AbstractTool;
 use Sabatier\Service\MCP\Tools\ToolRegistry;
+use function Sabatier\Foundation\fatal_error;
 
 final class LLMRunObserverTest extends TestCase
 {
@@ -78,7 +79,7 @@ final class LLMRunObserverTest extends TestCase
             LLMModelTurnStartedEvent::class,
             LLMModelTurnFinishedEvent::class,
             LLMRunFinishedEvent::class,
-        ], array_map(fn(LLMRunEvent $event): string => $event::class, $observer->events));
+        ], $observer->events->map(fn(LLMRunEvent $event): string => $event::class)->array);
     }
 
     #[Test]
@@ -125,7 +126,7 @@ final class LLMRunObserverTest extends TestCase
 
         $agent->run(new ArrayClass([new LLMMessage(LLMMessageRole::user, "task")]));
 
-        /** @var list<LLMToolCallFinishedEvent> $events */
+        /** @var ArrayClass<LLMToolCallFinishedEvent> $events */
         $events = $observer->eventsOf(LLMToolCallFinishedEvent::class);
         $this->assertSame(LLMToolCallDisposition::executed, $events[0]->disposition);
         $this->assertSame(LLMToolCallDisposition::cached, $events[1]->disposition);
@@ -203,7 +204,7 @@ final class LLMRunObserverTest extends TestCase
 
         $agent->run(new ArrayClass([new LLMMessage(LLMMessageRole::user, "parent task")]), "system");
 
-        /** @var list<LLMRunStartedEvent> $events */
+        /** @var ArrayClass<LLMRunStartedEvent> $events */
         $events = $observer->eventsOf(LLMRunStartedEvent::class);
         $parent = $events[0]->context;
         $child = $events[1]->context;
@@ -224,7 +225,7 @@ final class LLMRunObserverTest extends TestCase
 
         $agent->run(new ArrayClass([new LLMMessage(LLMMessageRole::user, "parent task")]), "system");
 
-        /** @var list<LLMRunFinishedEvent> $events */
+        /** @var ArrayClass<LLMRunFinishedEvent> $events */
         $events = $observer->eventsOf(LLMRunFinishedEvent::class);
         $this->assertCount(2, $events);
         $this->assertTrue($events[0]->context->isSubagent);
@@ -465,6 +466,8 @@ final class FailingObservedContextAssembler implements LLMContextAssembler
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @return LLMContext
      */
     #[Override]
     public function assemble(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null): LLMContext
@@ -487,7 +490,6 @@ final class ObservedProbeTool extends AbstractTool
     protected(set) array $inputSchema = ["type" => "object", "properties" => ["a" => ["type" => "integer"]]];
 
     /**
-     * @param Dictionary<mixed> $arguments
      * @return ArrayClass<ContentItem>
      */
     #[Override]
@@ -509,7 +511,6 @@ final class ObservedWritingTool extends AbstractTool
     protected(set) array $inputSchema = ["type" => "object", "properties" => []];
 
     /**
-     * @param Dictionary<mixed> $arguments
      * @return ArrayClass<ContentItem>
      */
     #[Override]
@@ -533,7 +534,6 @@ final class ObservedExplodingTool extends AbstractTool
     protected(set) array $inputSchema = ["type" => "object", "properties" => []];
 
     /**
-     * @param Dictionary<mixed> $arguments
      * @return ArrayClass<ContentItem>
      */
     #[Override]
@@ -559,26 +559,28 @@ final class FailingClassificationToolExecutor implements LLMToolExecutor
     #[Override]
     public function isReadOnly(LLMToolCall $call): bool
     {
-        throw new LogicException("Classification should stop at contains.");
+        fatal_error("Classification should stop at contains.");
     }
 
     #[Override]
     public function isCacheable(LLMToolCall $call): bool
     {
-        throw new LogicException("The tool should not execute.");
+        fatal_error("The tool should not execute.");
     }
 
     #[Override]
     public function execute(LLMToolCall $call, ?LLMExecutionDeadline $deadline = null): LLMToolExecutionResult
     {
-        throw new LogicException("The tool should not execute.");
+        fatal_error("The tool should not execute.");
     }
 }
 
 final class RecordingRunObserver implements LLMRunObserver
 {
-    /** @var list<LLMRunEvent> */
-    public array $events = [];
+    /** @var ArrayClass<LLMRunEvent> */
+    public ArrayClass $events {
+        get => $this->events ??= new ArrayClass();
+    }
 
     /** @param Closure(LLMRunEvent): void|null $onEvent Additional observation performed after recording, or `null` for none. */
     public function __construct(private readonly ?Closure $onEvent = null)
@@ -588,7 +590,7 @@ final class RecordingRunObserver implements LLMRunObserver
     #[Override]
     public function observe(LLMRunEvent $event): void
     {
-        $this->events[] = $event;
+        $this->events->append($event);
         if ($this->onEvent !== null) {
             ($this->onEvent)($event);
         }
@@ -596,11 +598,11 @@ final class RecordingRunObserver implements LLMRunObserver
 
     /**
      * @param class-string<LLMRunEvent> $class
-     * @return list<LLMRunEvent>
+     * @return ArrayClass<LLMRunEvent>
      */
-    public function eventsOf(string $class): array
+    public function eventsOf(string $class): ArrayClass
     {
-        return array_values(array_filter($this->events, fn(LLMRunEvent $event): bool => $event instanceof $class));
+        return $this->events->filter(fn(LLMRunEvent $event): bool => $event instanceof $class);
     }
 }
 
@@ -626,9 +628,9 @@ final class FailingOnceRunObserver implements LLMRunObserver
 
     /**
      * @param class-string<LLMRunEvent> $class
-     * @return list<LLMRunEvent>
+     * @return ArrayClass<LLMRunEvent>
      */
-    public function eventsOf(string $class): array
+    public function eventsOf(string $class): ArrayClass
     {
         return $this->recording->eventsOf($class);
     }
@@ -679,18 +681,23 @@ abstract class ScriptedObserverClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @return URLRequest
      */
     #[Override]
     protected function buildRequest(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null): URLRequest
     {
-        throw new LogicException("Scripted client does not build requests.");
+        fatal_error("Scripted client does not build requests.");
     }
 
-    /** @param Dictionary<mixed> $body */
+    /**
+     * @param Dictionary<mixed> $body
+     * @return LLMTurn
+     */
     #[Override]
     protected function parse(Dictionary $body): LLMTurn
     {
-        throw new LogicException("Scripted client does not parse responses.");
+        fatal_error("Scripted client does not parse responses.");
     }
 }
 
@@ -705,6 +712,9 @@ final class DeadlineIgnoringClient extends ScriptedObserverClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @param LLMExecutionDeadline|null $deadline
+     * @return LLMTurn
      */
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
@@ -763,6 +773,9 @@ final class ScriptedObservedClient extends ScriptedObserverClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @param LLMExecutionDeadline|null $deadline
+     * @return LLMTurn
      */
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
@@ -770,7 +783,7 @@ final class ScriptedObservedClient extends ScriptedObserverClient
         return match ($this->call++) {
             0 => new LLMTurn(null, new ArrayClass([new LLMToolCall("call-1", "probe_tool", new Dictionary())]), 5, 2),
             1 => new LLMTurn("done", new ArrayClass(), 4, 3),
-            default => throw new LogicException("Unexpected LLM call."),
+            default => fatal_error("Unexpected LLM call."),
         };
     }
 }
@@ -780,6 +793,9 @@ final class ScriptedObservedWritingClient extends ScriptedObserverClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @param LLMExecutionDeadline|null $deadline
+     * @return LLMTurn
      */
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
@@ -793,6 +809,9 @@ final class ScriptedObservedExplodingToolClient extends ScriptedObserverClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @param LLMExecutionDeadline|null $deadline
+     * @return LLMTurn
      */
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
@@ -806,6 +825,9 @@ final class ScriptedObservedProviderFailureClient extends ScriptedObserverClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @param LLMExecutionDeadline|null $deadline
+     * @return LLMTurn
      */
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
@@ -821,6 +843,9 @@ final class ScriptedRepeatingClient extends ScriptedObserverClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @param LLMExecutionDeadline|null $deadline
+     * @return LLMTurn
      */
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
@@ -829,7 +854,7 @@ final class ScriptedRepeatingClient extends ScriptedObserverClient
             0 => new LLMTurn(null, new ArrayClass([new LLMToolCall("call-1", "probe_tool", new Dictionary(["a" => 1]))]), 5, 2),
             1 => new LLMTurn(null, new ArrayClass([new LLMToolCall("call-2", "probe_tool", new Dictionary(["a" => 1]))]), 5, 2),
             2 => new LLMTurn("done", new ArrayClass(), 4, 3),
-            default => throw new LogicException("Unexpected LLM call."),
+            default => fatal_error("Unexpected LLM call."),
         };
     }
 }
@@ -841,6 +866,9 @@ final class ScriptedObservedSubagentClient extends ScriptedObserverClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @param LLMExecutionDeadline|null $deadline
+     * @return LLMTurn
      */
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
@@ -850,7 +878,7 @@ final class ScriptedObservedSubagentClient extends ScriptedObserverClient
             1 => new LLMTurn(null, new ArrayClass([new LLMToolCall("sub-tool", "probe_tool", new Dictionary())]), 7, 3),
             2 => new LLMTurn("sub answer", new ArrayClass(), 5, 4),
             3 => new LLMTurn("parent done", new ArrayClass(), 6, 1),
-            default => throw new LogicException("Unexpected LLM call."),
+            default => fatal_error("Unexpected LLM call."),
         };
     }
 }

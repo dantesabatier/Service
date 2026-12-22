@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Sabatier\Service\LLM;
 
-use InvalidArgumentException;
 use Override;
 use Sabatier\Foundation\ArrayClass;
 use Sabatier\Service\MCP\Response\ToolDescriptor;
 use Throwable;
+use function Sabatier\Foundation\fatal_error;
 use function Sabatier\Foundation\read_random;
 
 /** Decorates context assembly with bounded, explicitly untrusted external reference material. */
@@ -27,10 +27,10 @@ final readonly class RetrievalAugmentedLLMContextAssembler implements LLMContext
     public function __construct(private LLMRetriever $retriever, ?LLMContextAssembler $assembler = null, private ?int $maximumDocuments = 8, private ?int $maximumSize = 32768)
     {
         if ($maximumDocuments !== null && $maximumDocuments < 0) {
-            throw new InvalidArgumentException("maximumDocuments cannot be negative.");
+            fatal_error("maximumDocuments cannot be negative.");
         }
         if ($maximumSize !== null && $maximumSize < 0) {
-            throw new InvalidArgumentException("maximumSize cannot be negative.");
+            fatal_error("maximumSize cannot be negative.");
         }
         $this->assembler = $assembler ?? new WindowedLLMContextAssembler();
     }
@@ -41,6 +41,7 @@ final readonly class RetrievalAugmentedLLMContextAssembler implements LLMContext
      * @param ArrayClass<LLMMessage> $messages The complete conversation history available to the run.
      * @param ArrayClass<ToolDescriptor> $tools The tools advertised on this turn.
      * @param string|null $systemPrompt The inherited system prompt, or `null` for none.
+     * @return LLMContext
      * @throws Throwable
      */
     #[Override]
@@ -49,7 +50,7 @@ final readonly class RetrievalAugmentedLLMContextAssembler implements LLMContext
         if ($this->maximumDocuments === 0 || $this->maximumSize === 0) {
             return $this->assembler->assemble($messages, $tools, $systemPrompt);
         }
-        $queryIndex = $messages->lastIndex(fn(LLMMessage $message): bool => $message->role === LLMMessageRole::user && trim((string)$message->content) !== "");
+        $queryIndex = $messages->lastIndex(fn(LLMMessage $message): bool => $message->role === LLMMessageRole::user && !$message->isCorrection && trim((string)$message->content) !== "");
         if ($queryIndex === null) {
             return $this->assembler->assemble($messages, $tools, $systemPrompt);
         }
@@ -71,6 +72,7 @@ final readonly class RetrievalAugmentedLLMContextAssembler implements LLMContext
 
     /**
      * @param ArrayClass<LLMRetrievedDocument> $documents
+     * @return LLMMessage|null
      */
     private function retrievalMessage(ArrayClass $documents): ?LLMMessage
     {
@@ -125,6 +127,6 @@ final readonly class RetrievalAugmentedLLMContextAssembler implements LLMContext
     /** Collapses every run of whitespace into single spaces, so one provenance value cannot span or forge another line. */
     private static function singleLine(?string $value): string
     {
-        return trim((string)preg_replace('/\s+/u', " ", (string)$value));
+        return trim((string)preg_replace("/\s+/u", " ", (string)$value));
     }
 }

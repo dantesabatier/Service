@@ -6,7 +6,6 @@ namespace Sabatier\Service\Tests\Unit;
 
 use Exception;
 use JsonException;
-use LogicException;
 use Override;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -30,6 +29,7 @@ use Sabatier\Service\MCP\Tools\AbstractTool;
 use Sabatier\Service\MCP\Tools\ToolRegistry;
 use Sabatier\Service\MCP\ToolsCallHandler;
 use Throwable;
+use function Sabatier\Foundation\fatal_error;
 use const Sabatier\Service\MCPProtocolVersionLatestStable;
 use const Sabatier\Service\MCPProtocolVersionLegacy;
 use const Sabatier\Service\MCPProtocolVersionStable;
@@ -273,7 +273,7 @@ final class StructuredProbeCallClient extends LLMClient
         return match ($this->call++) {
             0 => new LLMTurn(null, new ArrayClass([new LLMToolCall("probe-1", "structured_probe", new Dictionary())])),
             1 => new LLMTurn("done", new ArrayClass()),
-            default => throw new LogicException("Unexpected LLM call."),
+            default => fatal_error("Unexpected LLM call."),
         };
     }
 
@@ -286,7 +286,7 @@ final class StructuredProbeCallClient extends LLMClient
     #[Override]
     protected function buildRequest(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null): URLRequest
     {
-        throw new LogicException("Scripted client does not build requests.");
+        fatal_error("Scripted client does not build requests.");
     }
 
     /**
@@ -296,6 +296,6 @@ final class StructuredProbeCallClient extends LLMClient
     #[Override]
     protected function parse(Dictionary $body): LLMTurn
     {
-        throw new LogicException("Scripted client does not parse responses.");
+        fatal_error("Scripted client does not parse responses.");
     }
 }

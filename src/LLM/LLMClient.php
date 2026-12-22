@@ -44,6 +44,7 @@ abstract class LLMClient extends ProviderClient
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
      * @param string|null $systemPrompt
+     * @return URLRequest
      */
     abstract protected function buildRequest(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null): URLRequest;
 
@@ -80,6 +81,7 @@ abstract class LLMClient extends ProviderClient
      *
      * @param string|null $content The tool result text, or `null` when the tool returned none.
      * @param bool $isError Whether the tool call this message reports failed.
+     * @return string
      */
     protected function toolResultText(?string $content, bool $isError): string
     {

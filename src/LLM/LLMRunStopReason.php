@@ -21,4 +21,5 @@ enum LLMRunStopReason: string
     case totalTokenLimit = "totalTokenLimit";
     case writeApprovalRequired = "writeApprovalRequired";
     case contextLimit = "contextLimit";
+    case verificationFailed = "verificationFailed";
 }

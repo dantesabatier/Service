@@ -7,7 +7,6 @@ declare(strict_types=1);
 
 namespace Sabatier\Service\Tests\Unit;
 
-use LogicException;
 use Override;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -30,6 +29,7 @@ use Sabatier\Service\LLM\LLMToolExecutor;
 use Sabatier\Service\LLM\LLMToolProviderException;
 use Sabatier\Service\LLM\LLMTurn;
 use Sabatier\Service\MCP\Response\ToolDescriptor;
+use function Sabatier\Foundation\fatal_error;
 
 final class LLMToolExecutorTest extends TestCase
 {
@@ -43,7 +43,7 @@ final class LLMToolExecutorTest extends TestCase
         $run = $agent->run(new ArrayClass([new LLMMessage(LLMMessageRole::user, "task")]));
 
         $this->assertSame(LLMRunStopReason::done, $run->stopReason);
-        $this->assertSame([["external_tool"], ["external_tool"]], $client->toolNamesByCall);
+        $this->assertSame([["external_tool"], ["external_tool"]], $client->toolNamesByCall->array);
         $this->assertSame("executed externally", $run->messages[1]->content);
         $this->assertSame(["external_tool"], $executor->calls->map(fn(LLMToolCall $call): string => $call->name)->array);
     }
@@ -62,7 +62,7 @@ final class LLMToolExecutorTest extends TestCase
             ["external_tool"],
             ["external_tool"],
             ["external_tool", "run_subagent"],
-        ], $client->toolNamesByCall);
+        ], $client->toolNamesByCall->array);
         $this->assertSame(1, $executor->calls->count);
         $this->assertSame(4, $client->deadlines->count);
         $this->assertSame($client->deadlines[0], $client->deadlines[1]);
@@ -112,7 +112,7 @@ final class LLMToolExecutorTest extends TestCase
         $this->assertSame(LLMRunStopReason::toolProviderFailure, $run->stopReason);
         $this->assertFalse($run->isRetryable);
         $this->assertTrue($run->messages->isEmpty);
-        $this->assertSame([], $client->toolNamesByCall);
+        $this->assertTrue($client->toolNamesByCall->isEmpty);
         $this->assertSame("catalogue unavailable", $run->failureReason);
     }
 
@@ -237,8 +237,10 @@ final class RecordingLLMToolExecutor implements LLMToolExecutor
 
 abstract class ExecutorScriptedClient extends LLMClient
 {
-    /** @var list<list<string>> */
-    public array $toolNamesByCall = [];
+    /** @var ArrayClass<list<string>> */
+    public ArrayClass $toolNamesByCall {
+        get => $this->toolNamesByCall ??= new ArrayClass();
+    }
     /** @var ArrayClass<LLMExecutionDeadline> */
     public ArrayClass $deadlines {
         get => $this->deadlines ??= new ArrayClass();
@@ -256,7 +258,7 @@ abstract class ExecutorScriptedClient extends LLMClient
     /** @param ArrayClass<ToolDescriptor> $tools */
     protected function recordTools(ArrayClass $tools): void
     {
-        $this->toolNamesByCall[] = $tools->map(fn(ToolDescriptor $tool): string => $tool->name)->array;
+        $this->toolNamesByCall->append($tools->map(fn(ToolDescriptor $tool): string => $tool->name)->array);
     }
 
     protected function recordDeadline(?LLMExecutionDeadline $deadline): void
@@ -269,18 +271,23 @@ abstract class ExecutorScriptedClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @return URLRequest
      */
     #[Override]
     protected function buildRequest(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null): URLRequest
     {
-        throw new LogicException("Scripted client does not build requests.");
+        fatal_error("Scripted client does not build requests.");
     }
 
-    /** @param Dictionary<mixed> $body */
+    /**
+     * @param Dictionary<mixed> $body
+     * @return LLMTurn
+     */
     #[Override]
     protected function parse(Dictionary $body): LLMTurn
     {
-        throw new LogicException("Scripted client does not parse responses.");
+        fatal_error("Scripted client does not parse responses.");
     }
 }
 
@@ -291,6 +298,9 @@ final class SingleExecutorCallClient extends ExecutorScriptedClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @param LLMExecutionDeadline|null $deadline
+     * @return LLMTurn
      */
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
@@ -300,7 +310,7 @@ final class SingleExecutorCallClient extends ExecutorScriptedClient
         return match ($this->call++) {
             0 => new LLMTurn(null, new ArrayClass([new LLMToolCall("external-1", "external_tool", new Dictionary())])),
             1 => new LLMTurn("done", new ArrayClass()),
-            default => throw new LogicException("Unexpected LLM call."),
+            default => fatal_error("Unexpected LLM call."),
         };
     }
 }
@@ -312,6 +322,9 @@ final class SubagentExecutorClient extends ExecutorScriptedClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @param LLMExecutionDeadline|null $deadline
+     * @return LLMTurn
      */
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
@@ -323,7 +336,7 @@ final class SubagentExecutorClient extends ExecutorScriptedClient
             1 => new LLMTurn(null, new ArrayClass([new LLMToolCall("child-external", "external_tool", new Dictionary())])),
             2 => new LLMTurn("sub answer", new ArrayClass()),
             3 => new LLMTurn("parent done", new ArrayClass()),
-            default => throw new LogicException("Unexpected LLM call."),
+            default => fatal_error("Unexpected LLM call."),
         };
     }
 }

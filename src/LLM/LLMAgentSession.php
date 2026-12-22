@@ -28,6 +28,10 @@ interface LLMAgentSession
     public ArrayClass $messages {
         get;
     }
+    /** @var LLMContext|null What the latest turn of the run sent to the model, after truncation and retrieval; `null` before the first one. */
+    public ?LLMContext $context {
+        get;
+    }
     /** @var ArrayClass<ToolDescriptor> The real provider-neutral tools available through the protected executor. */
     public ArrayClass $tools {
         get;
@@ -41,6 +45,25 @@ interface LLMAgentSession
      * @throws Throwable An unexpected context or provider fault.
      */
     public function completeTurn(?ArrayClass $syntheticTools = null): LLMTurn;
+
+    /**
+     * Performs one guarded provider turn that stays out of the history: it spends tokens and time but no iteration, and its tool calls cannot be executed.
+     *
+     * @param ArrayClass<LLMMessage> $messages The complete conversation to send, as given and without context assembly.
+     * @param ArrayClass<ToolDescriptor>|null $tools The only tools to advertise, or `null` for none.
+     * @param string|null $systemPrompt The system prompt to send instead of the run's own, or `null` for none.
+     * @return LLMTurn The normalized provider turn.
+     * @throws Throwable An unexpected provider fault.
+     */
+    public function review(ArrayClass $messages, ?ArrayClass $tools = null, ?string $systemPrompt = null): LLMTurn;
+
+    /**
+     * Sends the model's latest conclusion back to be corrected on the next turn, leaving both the conclusion and the correction out of the finished run.
+     *
+     * @param string $correction What the model should correct.
+     * @throws Throwable The run was already interrupted.
+     */
+    public function rejectConclusion(string $correction): void;
 
     /**
      * Executes one real tool through approval, budget, deadline, cache and trace policy.

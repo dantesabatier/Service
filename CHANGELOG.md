@@ -7,6 +7,21 @@ onward.
 
 ## [Unreleased]
 
+### Added
+
+- `LLMMessage::$isCorrection` marks a user message that sends a rejected answer back to the model. Context assembly keeps it in the turn it corrects: `WindowedLLMContextAssembler` never drops the question while keeping the correction, and `RetrievalAugmentedLLMContextAssembler` still retrieves for the question. It defaults to `false`.
+- `LLMAgentSession::review()` performs a provider turn that stays out of the run's history, for a loop that has the answer reviewed before accepting it. It spends the shared token budget and deadline but no iteration, and its tool calls cannot be executed. `LLMModelTurnStartedEvent`, `LLMModelTurnFinishedEvent` and `LLMModelTurnFailedEvent` report it with `isReview`.
+- `LLMAgentSession::rejectConclusion()` sends the model's latest answer back with a correction. The model sees both on its next turn; the finished `LLMRun` contains neither, though it counts their tokens.
+- `VerifyingLLMAgentLoop` has every answer of another loop reviewed before it concludes the run, and sends a rejected one back up to `maxCorrections` times. Its default `EvidenceLLMRunVerifier` asks the model whether the answer covers the request and is supported by what the run saw, with no rule per case or domain; an application replaces it with its own `LLMRunVerifier`. Nothing is reviewed unless an agent is given this loop: each review costs a provider turn.
+- `LLMAgentSession::$context` is what the latest turn sent to the model, after truncation and retrieval.
+- `LLMAgentLoopOutcome::$failureReason` lets a loop say what kept it from completing; it reaches the caller as `LLMRun::$failureReason`.
+
+### Changed
+
+- **Breaking.** `LLMRunStopReason` has a new case, `verificationFailed`, for a run whose answer never passed its review. A `match` over the enum without a `default` must add it.
+- **Breaking.** `LLMAgentSession` declares `review()`, `rejectConclusion()` and `$context`. Only a class that implements the interface has to add them; a loop that uses the session is unaffected.
+- **Breaking.** The agent reports a misuse of its API with `InternalInconsistencyException`, as the rest of the framework does, instead of `LogicException`, `InvalidArgumentException`, `RuntimeException` or `UnexpectedValueException`. The reason now reaches the response in production and a model whose tool caused it. Code that catches the previous types must be updated.
+
 ## [1.17.0] - 2026-12-22
 
 ### Added

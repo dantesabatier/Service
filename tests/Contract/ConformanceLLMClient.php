@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Sabatier\Service\Testing;
 
-use LogicException;
 use Override;
 use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\Dictionary;
@@ -15,6 +14,7 @@ use Sabatier\Service\LLM\LLMMessage;
 use Sabatier\Service\LLM\LLMToolCall;
 use Sabatier\Service\LLM\LLMTurn;
 use Sabatier\Service\MCP\Response\ToolDescriptor;
+use function Sabatier\Foundation\fatal_error;
 
 /** A deterministic client fixture that adapts to direct, ReAct and explicit-plan conformance scenarios. */
 final class ConformanceLLMClient extends LLMClient
@@ -43,6 +43,9 @@ final class ConformanceLLMClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @param LLMExecutionDeadline|null $deadline
+     * @return LLMTurn
      */
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
@@ -66,17 +69,22 @@ final class ConformanceLLMClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @return URLRequest
      */
     #[Override]
     protected function buildRequest(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null): URLRequest
     {
-        throw new LogicException("Conformance client does not build requests.");
+        fatal_error("Conformance client does not build requests.");
     }
 
-    /** @param Dictionary<mixed> $body */
+    /**
+     * @param Dictionary<mixed> $body
+     * @return LLMTurn
+     */
     #[Override]
     protected function parse(Dictionary $body): LLMTurn
     {
-        throw new LogicException("Conformance client does not parse responses.");
+        fatal_error("Conformance client does not parse responses.");
     }
 }

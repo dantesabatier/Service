@@ -16,6 +16,7 @@ interface LLMContextAssembler
      * @param ArrayClass<LLMMessage> $messages The complete conversation history available to the run.
      * @param ArrayClass<ToolDescriptor> $tools The tools advertised on this turn.
      * @param string|null $systemPrompt The inherited system prompt, or `null` for none.
+     * @return LLMContext
      */
     public function assemble(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null): LLMContext;
 }

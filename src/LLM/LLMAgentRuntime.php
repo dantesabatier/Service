@@ -6,13 +6,13 @@ namespace Sabatier\Service\LLM;
 
 use Closure;
 use JsonSerializable;
-use LogicException;
 use Override;
 use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\Dictionary;
 use Sabatier\Service\MCP\Response\ToolDescriptor;
 use stdClass;
 use Throwable;
+use function Sabatier\Foundation\fatal_error;
 
 /** Enforces one agent run's context, model, tool, budget, deadline, and trace boundaries independently of its loop strategy. */
 final class LLMAgentRuntime implements LLMAgentSession
@@ -72,6 +72,8 @@ final class LLMAgentRuntime implements LLMAgentSession
         get => clone $this->history;
     }
     #[Override]
+    private(set) ?LLMContext $context = null;
+    #[Override]
     public ArrayClass $tools {
         get => $this->environment->toolExecutor->tools;
     }
@@ -108,7 +110,7 @@ final class LLMAgentRuntime implements LLMAgentSession
     public function execute(LLMAgentLoop $loop): LLMRun
     {
         if ($this->wasExecuted) {
-            throw new LogicException("An agent runtime can only be executed once.");
+            fatal_error("An agent runtime can only be executed once.");
         }
         $this->wasExecuted = true;
         $startedAt = $this->environment->clock->monotonicTime;
@@ -142,14 +144,12 @@ final class LLMAgentRuntime implements LLMAgentSession
     {
         $this->enforceActive();
         if (!$this->pendingToolCalls->isEmpty) {
-            throw new LogicException("Every tool call from the previous model turn must receive a result before another turn begins.");
+            fatal_error("Every tool call from the previous model turn must receive a result before another turn begins.");
         }
         if ($this->iterations >= $this->maxIterations) {
             $this->interrupt(LLMRunStopReason::iterationCap, true);
         }
-        if (($stopReason = $this->executionState->tokenStopReason($this->environment->executionPolicy, true)) !== null) {
-            $this->interrupt($stopReason, true);
-        }
+        $this->enforceTokenCapacity();
         $this->enforceDeadline();
         $iteration = ++$this->iterations;
         $toolList = $this->toolList($syntheticTools);
@@ -166,44 +166,36 @@ final class LLMAgentRuntime implements LLMAgentSession
             $this->interrupt(LLMRunStopReason::contextLimit, false);
         }
         $this->enforceDeadline();
-        $this->emit(new LLMModelTurnStartedEvent($this->runContext, $this->environment->clock->timestamp, $iteration, $context->messages->count, $context->omittedMessageCount, $context->wasCompacted));
-        $turnStartedAt = $this->environment->clock->monotonicTime;
-        try {
-            $turn = $this->environment->client->complete($context->messages, $toolList, $context->systemPrompt, $this->deadline);
-            $this->deadline->enforce();
-        } catch (LLMDeadlineExceededException $exception) {
-            $this->emit(new LLMModelTurnFailedEvent($this->runContext, $this->environment->clock->timestamp, $iteration, $exception::class, $exception->getMessage(), $this->environment->clock->monotonicTime - $turnStartedAt));
-            $this->interrupt(LLMRunStopReason::deadline, true);
-        } catch (LLMProviderException $exception) {
-            $this->emit(new LLMModelTurnFailedEvent($this->runContext, $this->environment->clock->timestamp, $iteration, $exception::class, $exception->getMessage(), $this->environment->clock->monotonicTime - $turnStartedAt));
-            $this->interrupt(LLMRunStopReason::providerFailure, $exception->isTransient, $exception->getMessage());
-        } catch (Throwable $exception) {
-            $this->emit(new LLMModelTurnFailedEvent($this->runContext, $this->environment->clock->timestamp, $iteration, $exception::class, $exception->getMessage(), $this->environment->clock->monotonicTime - $turnStartedAt));
-            throw $exception;
+        $this->context = $context;
+        $turn = $this->performTurn($context, $toolList, false);
+        if ($turn->stopReason === LLMTurnStopReason::toolUse) {
+            $this->enforceTokenCapacity();
         }
-        $this->recordTokens($turn);
-        $this->append(new LLMMessage(LLMMessageRole::assistant, $turn->text, $turn->toolCalls, outputTokens: $turn->outputTokens, thinkingBlocks: $turn->thinkingBlocks, reasoningContent: $turn->reasoningContent));
-        foreach ($turn->toolCalls as $toolCall) {
-            if ($this->pendingToolCalls[$toolCall->id] !== null) {
-                $exception = new LLMProviderException("The model returned duplicate tool-call identifiers.");
-                $this->emit(new LLMModelTurnFailedEvent($this->runContext, $this->environment->clock->timestamp, $iteration, $exception::class, $exception->getMessage(), $this->environment->clock->monotonicTime - $turnStartedAt));
-                $this->interrupt(LLMRunStopReason::providerFailure, false, $exception->getMessage());
-            }
-            $this->pendingToolCalls[$toolCall->id] = $toolCall;
-        }
-        $this->emit(new LLMModelTurnFinishedEvent($this->runContext, $this->environment->clock->timestamp, $iteration, $turn->inputTokens, $turn->outputTokens, $turn->stopReason, $turn->toolCalls->count, $this->environment->clock->monotonicTime - $turnStartedAt, $turn->cacheCreationInputTokens, $turn->cacheReadInputTokens));
-        if (($stopReason = $this->executionState->tokenStopReason($this->environment->executionPolicy, false)) !== null) {
-            $this->interrupt($stopReason, true);
-        }
-        if ($turn->stopReason === LLMTurnStopReason::toolUse && ($stopReason = $this->executionState->tokenStopReason($this->environment->executionPolicy, true)) !== null) {
-            $this->interrupt($stopReason, true);
-        }
-        match ($turn->stopReason) {
-            LLMTurnStopReason::outputLimit => $this->interrupt(LLMRunStopReason::outputLimit, true),
-            LLMTurnStopReason::refusal => $this->interrupt(LLMRunStopReason::refusal, false),
-            LLMTurnStopReason::completed, LLMTurnStopReason::toolUse => null,
-        };
         return $turn;
+    }
+
+    #[Override]
+    public function review(ArrayClass $messages, ?ArrayClass $tools = null, ?string $systemPrompt = null): LLMTurn
+    {
+        $this->enforceActive();
+        $this->enforceTokenCapacity();
+        $this->enforceDeadline();
+        return $this->performTurn(new LLMContext(clone $messages, $systemPrompt), $tools ?? new ArrayClass(), true);
+    }
+
+    #[Override]
+    public function rejectConclusion(string $correction): void
+    {
+        $this->enforceActive();
+        $conclusion = $this->generatedMessages->last;
+        if ($conclusion === null || $conclusion->role !== LLMMessageRole::assistant || $conclusion->toolCalls?->isEmpty === false) {
+            fatal_error("Only a conclusion the model has just given can be rejected.");
+        }
+        if (trim($correction) === "") {
+            fatal_error("A rejected conclusion requires a correction.");
+        }
+        $this->generatedMessages->popLast();
+        $this->history->append(new LLMMessage(LLMMessageRole::user, $correction, isCorrection: true));
     }
 
     #[Override]
@@ -246,7 +238,7 @@ final class LLMAgentRuntime implements LLMAgentSession
     public function executeSubagent(LLMToolCall $call, LLMAgentRunRequest $request, LLMAgentLoop $loop, Closure $transform): LLMToolExecutionResult
     {
         if (!$this->canSpawnSubagents) {
-            throw new LogicException("This agent run cannot launch subagents.");
+            fatal_error("This agent run cannot launch subagents.");
         }
         $this->enforceSyntheticCall($call);
         return $this->performToolCall($call, true, false, function () use ($request, $loop, $transform): LLMAgentToolResult {
@@ -255,6 +247,74 @@ final class LLMAgentRuntime implements LLMAgentSession
             $this->subagentFailureReason = $run->failureReason;
             return $transform($run);
         });
+    }
+
+    /**
+     * @param LLMContext $context
+     * @param ArrayClass<ToolDescriptor> $tools
+     * @param bool $isReview
+     * @return LLMTurn
+     * @throws Throwable
+     */
+    private function performTurn(LLMContext $context, ArrayClass $tools, bool $isReview): LLMTurn
+    {
+        $this->emit(new LLMModelTurnStartedEvent($this->runContext, $this->environment->clock->timestamp, $this->iterations, $context->messages->count, $context->omittedMessageCount, $context->wasCompacted, $isReview));
+        $startedAt = $this->environment->clock->monotonicTime;
+        try {
+            $turn = $this->environment->client->complete($context->messages, $tools, $context->systemPrompt, $this->deadline);
+            $this->deadline->enforce();
+        } catch (LLMDeadlineExceededException $exception) {
+            $this->emit(new LLMModelTurnFailedEvent($this->runContext, $this->environment->clock->timestamp, $this->iterations, $exception::class, $exception->getMessage(), $this->environment->clock->monotonicTime - $startedAt, $isReview));
+            $this->interrupt(LLMRunStopReason::deadline, true);
+        } catch (LLMProviderException $exception) {
+            $this->emit(new LLMModelTurnFailedEvent($this->runContext, $this->environment->clock->timestamp, $this->iterations, $exception::class, $exception->getMessage(), $this->environment->clock->monotonicTime - $startedAt, $isReview));
+            $this->interrupt(LLMRunStopReason::providerFailure, $exception->isTransient, $exception->getMessage());
+        } catch (Throwable $exception) {
+            $this->emit(new LLMModelTurnFailedEvent($this->runContext, $this->environment->clock->timestamp, $this->iterations, $exception::class, $exception->getMessage(), $this->environment->clock->monotonicTime - $startedAt, $isReview));
+            throw $exception;
+        }
+        $this->recordTokens($turn);
+        if (!$isReview) {
+            $this->recordTurn($turn, $startedAt);
+        }
+        $this->emit(new LLMModelTurnFinishedEvent($this->runContext, $this->environment->clock->timestamp, $this->iterations, $turn->inputTokens, $turn->outputTokens, $turn->stopReason, $turn->toolCalls->count, $this->environment->clock->monotonicTime - $startedAt, $turn->cacheCreationInputTokens, $turn->cacheReadInputTokens, $isReview));
+        if (($stopReason = $this->executionState->tokenStopReason($this->environment->executionPolicy, false)) !== null) {
+            $this->interrupt($stopReason, true);
+        }
+        match ($turn->stopReason) {
+            LLMTurnStopReason::outputLimit => $this->interrupt(LLMRunStopReason::outputLimit, true),
+            LLMTurnStopReason::refusal => $this->interrupt(LLMRunStopReason::refusal, false),
+            LLMTurnStopReason::completed, LLMTurnStopReason::toolUse => null,
+        };
+        return $turn;
+    }
+
+    /**
+     * @param LLMTurn $turn
+     * @param float $startedAt
+     * @throws Throwable
+     */
+    private function recordTurn(LLMTurn $turn, float $startedAt): void
+    {
+        $this->append(new LLMMessage(LLMMessageRole::assistant, $turn->text, $turn->toolCalls, outputTokens: $turn->outputTokens, thinkingBlocks: $turn->thinkingBlocks, reasoningContent: $turn->reasoningContent));
+        foreach ($turn->toolCalls as $toolCall) {
+            if ($this->pendingToolCalls[$toolCall->id] !== null) {
+                $exception = new LLMProviderException("The model returned duplicate tool-call identifiers.");
+                $this->emit(new LLMModelTurnFailedEvent($this->runContext, $this->environment->clock->timestamp, $this->iterations, $exception::class, $exception->getMessage(), $this->environment->clock->monotonicTime - $startedAt));
+                $this->interrupt(LLMRunStopReason::providerFailure, false, $exception->getMessage());
+            }
+            $this->pendingToolCalls[$toolCall->id] = $toolCall;
+        }
+    }
+
+    /**
+     * @throws LLMRunInterruptedException
+     */
+    private function enforceTokenCapacity(): void
+    {
+        if (($stopReason = $this->executionState->tokenStopReason($this->environment->executionPolicy, true)) !== null) {
+            $this->interrupt($stopReason, true);
+        }
     }
 
     /**
@@ -271,13 +331,13 @@ final class LLMAgentRuntime implements LLMAgentSession
         $reserved = $loader === null ? $catalogue : $catalogue->appending($loader);
         $tools = $loader === null ? $this->advertisedTools : $this->advertisedTools->appending($loader);
         if ($loader !== null && $catalogue->contains(fn(ToolDescriptor $candidate): bool => $candidate->name === $loader->name)) {
-            throw new LogicException("Tool names must be unique within an agent turn: $loader->name.");
+            fatal_error("Tool names must be unique within an agent turn: $loader->name.");
         }
         /** @var Dictionary<bool> $syntheticNames */
         $syntheticNames = new Dictionary();
         foreach ($syntheticTools ?? new ArrayClass() as $tool) {
             if ($reserved->contains(fn(ToolDescriptor $candidate): bool => $candidate->name === $tool->name) || $syntheticNames[$tool->name] === true) {
-                throw new LogicException("Tool names must be unique within an agent turn: $tool->name.");
+                fatal_error("Tool names must be unique within an agent turn: $tool->name.");
             }
             $syntheticNames[$tool->name] = true;
             $tools = $tools->appending($tool);
@@ -297,7 +357,11 @@ final class LLMAgentRuntime implements LLMAgentSession
     }
 
     /**
+     * @param LLMToolCall $call
+     * @param bool $isSubagent
+     * @param bool $isRealTool
      * @param Closure(): LLMAgentToolResult $operation
+     * @return LLMToolExecutionResult
      * @throws Throwable
      */
     private function performToolCall(LLMToolCall $call, bool $isSubagent, bool $isRealTool, Closure $operation): LLMToolExecutionResult
@@ -361,6 +425,13 @@ final class LLMAgentRuntime implements LLMAgentSession
     }
 
     /**
+     * @param LLMToolCall $call
+     * @param LLMRunStopReason $stopReason
+     * @param LLMToolCallDisposition $disposition
+     * @param string $text
+     * @param bool|null $isRetryable
+     * @param float $startedAt
+     * @param bool &$didFinish
      * @throws Throwable
      */
     private function finishInterruptedToolCall(LLMToolCall $call, LLMRunStopReason $stopReason, LLMToolCallDisposition $disposition, string $text, ?bool $isRetryable, float $startedAt, bool &$didFinish): never
@@ -370,6 +441,12 @@ final class LLMAgentRuntime implements LLMAgentSession
     }
 
     /**
+     * @param LLMToolCall $call
+     * @param string $text
+     * @param bool $isError
+     * @param LLMToolCallDisposition $disposition
+     * @param float $duration
+     * @param bool $didFinish
      * @param array<array-key, mixed>|null $structuredContent
      * @throws Throwable
      */
@@ -384,7 +461,7 @@ final class LLMAgentRuntime implements LLMAgentSession
     private function enforceSyntheticCall(LLMToolCall $call): void
     {
         if ($this->advertisedSyntheticTools[$call->name] !== true) {
-            throw new LogicException("The strategy did not advertise a synthetic tool named $call->name on the latest turn.");
+            fatal_error("The strategy did not advertise a synthetic tool named $call->name on the latest turn.");
         }
     }
 
@@ -392,7 +469,7 @@ final class LLMAgentRuntime implements LLMAgentSession
     {
         $pending = $this->pendingToolCalls[$call->id];
         if ($pending === null || $pending->name !== $call->name || $this->toolCallCacheKey($pending) !== $this->toolCallCacheKey($call)) {
-            throw new LogicException("The model did not request this exact tool call in its latest turn.");
+            fatal_error("The model did not request this exact tool call in its latest turn.");
         }
     }
 
@@ -413,6 +490,9 @@ final class LLMAgentRuntime implements LLMAgentSession
     }
 
     /**
+     * @param LLMRunStopReason $stopReason
+     * @param bool|null $isRetryable
+     * @param string|null $failureReason
      * @throws LLMRunInterruptedException
      */
     private function interrupt(LLMRunStopReason $stopReason, ?bool $isRetryable, ?string $failureReason = null): never
@@ -451,20 +531,28 @@ final class LLMAgentRuntime implements LLMAgentSession
 
     private function runForOutcome(LLMAgentLoopOutcome $outcome): LLMRun
     {
-        $run = new LLMRun(clone $this->generatedMessages, $this->inputTokens, $this->outputTokens, $outcome->stopReason, $outcome->isRetryable, $this->failureReason, $this->cacheCreationInputTokens, $this->cacheReadInputTokens);
+        $run = new LLMRun(clone $this->generatedMessages, $this->inputTokens, $this->outputTokens, $outcome->stopReason, $outcome->isRetryable, $this->failureReason ?? $outcome->failureReason, $this->cacheCreationInputTokens, $this->cacheReadInputTokens);
         if ($outcome->stopReason === LLMRunStopReason::done && !$run->isComplete) {
-            throw new LogicException("An agent loop cannot complete without a conclusive assistant turn recorded by its session.");
+            fatal_error("An agent loop cannot complete without a conclusive assistant turn recorded by its session.");
         }
         return $run;
     }
 
-    /** @throws Throwable */
+    /**
+     * @param LLMRun $run
+     * @param float $startedAt
+     * @throws Throwable
+     */
     private function emitFinished(LLMRun $run, float $startedAt): void
     {
         $this->emit(new LLMRunFinishedEvent($this->runContext, $this->environment->clock->timestamp, $run->stopReason, $run->isComplete, $run->isRetryable, $run->messages->count, $run->inputTokens, $run->outputTokens, $this->environment->clock->monotonicTime - $startedAt, $run->cacheCreationInputTokens, $run->cacheReadInputTokens));
     }
 
-    /** @throws Throwable */
+    /**
+     * @param LLMRunEvent $event
+     * @param bool $honorFailurePolicy
+     * @throws Throwable
+     */
     private function emit(LLMRunEvent $event, bool $honorFailurePolicy = true): void
     {
         if ($this->environment->observer === null) {
@@ -522,7 +610,7 @@ final class LLMAgentRuntime implements LLMAgentSession
             LLMRunStopReason::inputTokenLimit => self::inputTokenLimit,
             LLMRunStopReason::outputTokenLimit => self::outputTokenLimit,
             LLMRunStopReason::totalTokenLimit => self::totalTokenLimit,
-            LLMRunStopReason::done, LLMRunStopReason::iterationCap, LLMRunStopReason::deadline, LLMRunStopReason::providerFailure, LLMRunStopReason::toolProviderFailure, LLMRunStopReason::outputLimit, LLMRunStopReason::refusal, LLMRunStopReason::writeApprovalRequired, LLMRunStopReason::contextLimit => "The agent run stopped before this tool could execute.",
+            LLMRunStopReason::done, LLMRunStopReason::iterationCap, LLMRunStopReason::deadline, LLMRunStopReason::providerFailure, LLMRunStopReason::toolProviderFailure, LLMRunStopReason::outputLimit, LLMRunStopReason::refusal, LLMRunStopReason::writeApprovalRequired, LLMRunStopReason::contextLimit, LLMRunStopReason::verificationFailed => "The agent run stopped before this tool could execute.",
         };
     }
 }

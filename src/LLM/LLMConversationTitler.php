@@ -17,6 +17,7 @@ final readonly class LLMConversationTitler
     private const string instructions = "Write a title of at most six words for this conversation, in the language the user wrote in. Reply with the title alone: no quotes, no markdown, no final period.";
     private const int maximumLength = 60;
 
+    /** @param LLMClient $client The client that writes the title. */
     public function __construct(private LLMClient $client)
     {
     }

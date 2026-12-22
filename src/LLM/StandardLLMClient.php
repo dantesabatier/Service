@@ -38,6 +38,8 @@ final class StandardLLMClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @return URLRequest
      */
     #[Override]
     protected function buildRequest(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null): URLRequest
@@ -122,6 +124,7 @@ final class StandardLLMClient extends LLMClient
     /**
      * A message without images keeps its content as a plain string, which every compatible server accepts, including those that do not implement content parts.
      *
+     * @param LLMMessage $message
      * @return string|list<array<string, mixed>>
      */
     private function messageContent(LLMMessage $message): string|array
@@ -227,6 +230,7 @@ final class StandardLLMClient extends LLMClient
 
     /**
      * @param Dictionary<mixed> $envelope
+     * @return LLMToolCall
      * @throws LLMProviderException
      */
     private function toolCall(Dictionary $envelope): LLMToolCall
@@ -246,7 +250,13 @@ final class StandardLLMClient extends LLMClient
         };
     }
 
-    /** @param ArrayClass<LLMToolCall> $toolCalls */
+    /**
+     * @param string|null $finishReason
+     * @param mixed $refusal
+     * @param string|null $text
+     * @param ArrayClass<LLMToolCall> $toolCalls
+     * @return LLMTurnStopReason
+     */
     private function stopReason(?string $finishReason, mixed $refusal, ?string $text, ArrayClass $toolCalls): LLMTurnStopReason
     {
         if ($refusal) {

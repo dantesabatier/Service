@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Sabatier\Service\LLM;
 
 use Closure;
-use InvalidArgumentException;
+use function Sabatier\Foundation\fatal_error;
 
 /**
  * Hard limits and write-approval policy applied to one agentic run and every subagent it launches.
@@ -29,7 +29,7 @@ final readonly class LLMExecutionPolicy
     {
         foreach (["maxToolCalls" => $maxToolCalls, "maxSubagentCalls" => $maxSubagentCalls, "maxInputTokens" => $maxInputTokens, "maxOutputTokens" => $maxOutputTokens, "maxTotalTokens" => $maxTotalTokens, "maxSubagentIterations" => $maxSubagentIterations] as $name => $limit) {
             if ($limit !== null && $limit < 0) {
-                throw new InvalidArgumentException("$name cannot be negative.");
+                fatal_error("$name cannot be negative.");
             }
         }
     }
@@ -38,6 +38,7 @@ final readonly class LLMExecutionPolicy
      * Whether a state-changing call is covered by the application's approval.
      *
      * @param LLMToolCall $call The concrete call requesting approval.
+     * @return bool
      */
     public function approvesWrite(LLMToolCall $call): bool
     {

@@ -7,7 +7,6 @@ declare(strict_types=1);
 
 namespace Sabatier\Service\Tests\Unit;
 
-use LogicException;
 use Override;
 use PHPUnit\Framework\Attributes\Test;
 use Sabatier\Foundation\ArrayClass;
@@ -28,6 +27,7 @@ use Sabatier\Service\LLM\PlanExecuteLLMAgentLoop;
 use Sabatier\Service\MCP\Response\ToolDescriptor;
 use Sabatier\Service\Testing\ConformanceLLMToolExecutor;
 use Sabatier\Service\Testing\LLMAgentLoopConformanceTestCase;
+use function Sabatier\Foundation\fatal_error;
 
 final class PlanExecuteLLMAgentLoopConformanceTest extends LLMAgentLoopConformanceTestCase
 {
@@ -103,6 +103,9 @@ final class PlanGateLLMClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @param LLMExecutionDeadline|null $deadline
+     * @return LLMTurn
      */
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
@@ -112,25 +115,30 @@ final class PlanGateLLMClient extends LLMClient
             1 => new LLMTurn(null, new ArrayClass([new LLMToolCall("plan", "submit_plan", Dictionary::dictionaryWithArray(["steps" => ["Inspect", "Answer"]]))])),
             2 => new LLMTurn(null, new ArrayClass([new LLMToolCall("execute", "external_tool", new Dictionary())])),
             3 => new LLMTurn("completed", new ArrayClass()),
-            default => throw new LogicException("Unexpected plan-gate turn."),
+            default => fatal_error("Unexpected plan-gate turn."),
         };
     }
 
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @return URLRequest
      */
     #[Override]
     protected function buildRequest(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null): URLRequest
     {
-        throw new LogicException("Plan-gate client does not build requests.");
+        fatal_error("Plan-gate client does not build requests.");
     }
 
-    /** @param Dictionary<mixed> $body */
+    /**
+     * @param Dictionary<mixed> $body
+     * @return LLMTurn
+     */
     #[Override]
     protected function parse(Dictionary $body): LLMTurn
     {
-        throw new LogicException("Plan-gate client does not parse responses.");
+        fatal_error("Plan-gate client does not parse responses.");
     }
 }
 
@@ -150,6 +158,9 @@ final class InvalidThenValidPlanLLMClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @param LLMExecutionDeadline|null $deadline
+     * @return LLMTurn
      */
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
@@ -158,24 +169,29 @@ final class InvalidThenValidPlanLLMClient extends LLMClient
             0 => new LLMTurn(null, new ArrayClass([new LLMToolCall("invalid-plan", "submit_plan", Dictionary::dictionaryWithArray(["steps" => ["  "]]))])),
             1 => new LLMTurn(null, new ArrayClass([new LLMToolCall("valid-plan", "submit_plan", Dictionary::dictionaryWithArray(["steps" => ["Answer"]]))])),
             2 => new LLMTurn("completed", new ArrayClass()),
-            default => throw new LogicException("Unexpected plan-validation turn."),
+            default => fatal_error("Unexpected plan-validation turn."),
         };
     }
 
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @return URLRequest
      */
     #[Override]
     protected function buildRequest(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null): URLRequest
     {
-        throw new LogicException("Plan-validation client does not build requests.");
+        fatal_error("Plan-validation client does not build requests.");
     }
 
-    /** @param Dictionary<mixed> $body */
+    /**
+     * @param Dictionary<mixed> $body
+     * @return LLMTurn
+     */
     #[Override]
     protected function parse(Dictionary $body): LLMTurn
     {
-        throw new LogicException("Plan-validation client does not parse responses.");
+        fatal_error("Plan-validation client does not parse responses.");
     }
 }

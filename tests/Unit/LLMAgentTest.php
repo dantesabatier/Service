@@ -7,7 +7,6 @@ declare(strict_types=1);
 
 namespace Sabatier\Service\Tests\Unit;
 
-use LogicException;
 use Override;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -40,6 +39,7 @@ use Sabatier\Service\MCP\Response\ToolDescriptor;
 use Sabatier\Service\MCP\Tools\AbstractTool;
 use Sabatier\Service\MCP\Tools\ToolRegistry;
 use Throwable;
+use function Sabatier\Foundation\fatal_error;
 
 final class LLMAgentTest extends TestCase
 {
@@ -57,7 +57,7 @@ final class LLMAgentTest extends TestCase
         $this->assertSame("policy", $loop->systemPrompt);
         $this->assertSame(7, $loop->maxIterations);
         $this->assertFalse($loop->canSpawnSubagents);
-        $this->assertSame(["probe_tool"], $loop->toolNames);
+        $this->assertSame(["probe_tool"], $loop->toolNames->array);
         $this->assertSame("partial", $run->messages->last->content);
         $this->assertSame(3, $run->inputTokens);
         $this->assertSame(4, $run->outputTokens);
@@ -104,7 +104,7 @@ final class LLMAgentTest extends TestCase
     {
         $agent = new LLMAgent(new ScriptedTerminalTurnClient(LLMTurnStopReason::completed), new ToolRegistry(new ArrayClass()), canSpawnSubagents: false, loop: new PrematureCompletionLoop());
 
-        $this->expectException(LogicException::class);
+        $this->expectException(InternalInconsistencyException::class);
         $this->expectExceptionMessageIsOrContains("cannot complete without a conclusive assistant turn");
 
         $agent->run(new ArrayClass([new LLMMessage(LLMMessageRole::user, "task")]));
@@ -115,7 +115,7 @@ final class LLMAgentTest extends TestCase
     {
         $agent = new LLMAgent(new ScriptedTerminalTurnClient(LLMTurnStopReason::completed), new ToolRegistry(new ArrayClass()), canSpawnSubagents: false, loop: new ReentrantAgentLoop());
 
-        $this->expectException(LogicException::class);
+        $this->expectException(InternalInconsistencyException::class);
         $this->expectExceptionMessageIsOrContains("can only be executed once");
 
         $agent->run(new ArrayClass([new LLMMessage(LLMMessageRole::user, "task")]));
@@ -126,7 +126,7 @@ final class LLMAgentTest extends TestCase
     {
         $agent = new LLMAgent(new ScriptedNeverDoneClient(), new ToolRegistry(new ArrayClass([$this->tool()])), canSpawnSubagents: false, loop: new SkippingToolResultLoop());
 
-        $this->expectException(LogicException::class);
+        $this->expectException(InternalInconsistencyException::class);
         $this->expectExceptionMessageIsOrContains("must receive a result before another turn");
 
         $agent->run(new ArrayClass([new LLMMessage(LLMMessageRole::user, "task")]));
@@ -137,7 +137,7 @@ final class LLMAgentTest extends TestCase
     {
         $agent = new LLMAgent(new ScriptedNeverDoneClient(), new ToolRegistry(new ArrayClass([$this->tool()])), canSpawnSubagents: false, loop: new FabricatingToolCallLoop());
 
-        $this->expectException(LogicException::class);
+        $this->expectException(InternalInconsistencyException::class);
         $this->expectExceptionMessageIsOrContains("did not request this exact tool call");
 
         $agent->run(new ArrayClass([new LLMMessage(LLMMessageRole::user, "task")]));
@@ -151,8 +151,8 @@ final class LLMAgentTest extends TestCase
 
         $run = $agent->run(new ArrayClass([new LLMMessage(LLMMessageRole::user, "parent task")]), "system");
 
-        $this->assertSame([["probe_tool", "run_subagent"], ["probe_tool"], ["probe_tool"], ["probe_tool", "run_subagent"]], $client->toolNamesByCall);
-        $this->assertSame(["system", "system", "system", "system"], $client->systemPromptsByCall);
+        $this->assertSame([["probe_tool", "run_subagent"], ["probe_tool"], ["probe_tool"], ["probe_tool", "run_subagent"]], $client->toolNamesByCall->array);
+        $this->assertSame(["system", "system", "system", "system"], $client->systemPromptsByCall->array);
         $this->assertSame(["task", "context"], array_keys($client->subagentInputSchema["properties"]));
         $this->assertSame(28, $run->inputTokens);
         $this->assertSame(10, $run->outputTokens);
@@ -281,13 +281,7 @@ final class LLMAgentTest extends TestCase
         $this->assertSame("counted 2", $run->messages[3]->content);
     }
 
-    /**
-     * A read-only tool that declines the cache is executed on every call.
-     *
-     * Caching asks `isCacheable`, not `isReadOnly`: a tool reading something that moves on its own
-     * writes nothing and still answers differently to the same arguments, and serving the second call
-     * from the cache would report the first answer as the current one for the rest of the run.
-     */
+    /** Caching asks `isCacheable`, not `isReadOnly`: a tool reading something that moves on its own writes nothing and still answers differently to the same arguments, and serving the second call from the cache would report the first answer as the current one for the rest of the run. */
     #[Test]
     public function aReadOnlyToolThatDeclinesTheCacheRunsEveryTime(): void
     {
@@ -627,8 +621,10 @@ final class RecordingAgentLoop implements LLMAgentLoop
     public ?string $systemPrompt = null;
     public int $maxIterations = 0;
     public bool $canSpawnSubagents = true;
-    /** @var array<string> */
-    public array $toolNames = [];
+    /** @var ArrayClass<string> */
+    public ArrayClass $toolNames {
+        get => $this->toolNames ??= new ArrayClass();
+    }
 
     #[Override]
     public function run(LLMAgentSession $session): LLMAgentLoopOutcome
@@ -638,7 +634,7 @@ final class RecordingAgentLoop implements LLMAgentLoop
         $this->systemPrompt = $session->systemPrompt;
         $this->maxIterations = $session->maxIterations;
         $this->canSpawnSubagents = $session->canSpawnSubagents;
-        $this->toolNames = $session->tools->map(fn(ToolDescriptor $tool): string => $tool->name)->array;
+        $this->toolNames = $session->tools->map(fn(ToolDescriptor $tool): string => $tool->name);
         $messages->append(new LLMMessage(LLMMessageRole::assistant, "mutated snapshot"));
         $session->completeTurn();
         return new LLMAgentLoopOutcome();
@@ -691,10 +687,10 @@ final class ReentrantAgentLoop implements LLMAgentLoop
     {
         /** @noinspection PhpConditionAlreadyCheckedInspection */
         if (!$session instanceof LLMAgentRuntime) {
-            throw new LogicException("The default agent did not supply its runtime implementation.");
+            fatal_error("The default agent did not supply its runtime implementation.");
         }
         $session->execute($this);
-        throw new LogicException("Reentrant execution unexpectedly returned.");
+        fatal_error("Reentrant execution unexpectedly returned.");
     }
 }
 
@@ -705,7 +701,7 @@ final class SkippingToolResultLoop implements LLMAgentLoop
     {
         $session->completeTurn();
         $session->completeTurn();
-        throw new LogicException("A turn with pending tool calls unexpectedly completed.");
+        fatal_error("A turn with pending tool calls unexpectedly completed.");
     }
 }
 
@@ -718,7 +714,7 @@ final class FabricatingToolCallLoop implements LLMAgentLoop
         /** @var LLMToolCall $call */
         $call = $turn->toolCalls->first;
         $session->executeTool(new LLMToolCall($call->id, $call->name, new Dictionary(["n" => 999])));
-        throw new LogicException("A fabricated tool call unexpectedly executed.");
+        fatal_error("A fabricated tool call unexpectedly executed.");
     }
 }
 
@@ -733,7 +729,10 @@ final class ScriptedTerminalTurnClient extends LLMClient
         get => 1024;
     }
 
-    /** @param ArrayClass<LLMToolCall> $toolCalls */
+    /**
+     * @param LLMTurnStopReason $turnStopReason
+     * @param ArrayClass<LLMToolCall> $toolCalls
+     */
     public function __construct(private readonly LLMTurnStopReason $turnStopReason, private readonly ArrayClass $toolCalls = new ArrayClass())
     {
         parent::__construct();
@@ -742,6 +741,9 @@ final class ScriptedTerminalTurnClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @param LLMExecutionDeadline|null $deadline
+     * @return LLMTurn
      */
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
@@ -752,18 +754,23 @@ final class ScriptedTerminalTurnClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @return URLRequest
      */
     #[Override]
     protected function buildRequest(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null): URLRequest
     {
-        throw new LogicException("Scripted client does not build requests.");
+        fatal_error("Scripted client does not build requests.");
     }
 
-    /** @param Dictionary<mixed> $body */
+    /**
+     * @param Dictionary<mixed> $body
+     * @return LLMTurn
+     */
     #[Override]
     protected function parse(Dictionary $body): LLMTurn
     {
-        throw new LogicException("Scripted client does not parse responses.");
+        fatal_error("Scripted client does not parse responses.");
     }
 }
 
@@ -778,10 +785,14 @@ final class ScriptedSubagentClient extends LLMClient
         get => 1024;
     }
 
-    /** @var list<list<string>> */
-    public array $toolNamesByCall = [];
-    /** @var list<string|null> */
-    public array $systemPromptsByCall = [];
+    /** @var ArrayClass<list<string>> */
+    public ArrayClass $toolNamesByCall {
+        get => $this->toolNamesByCall ??= new ArrayClass();
+    }
+    /** @var ArrayClass<string|null> */
+    public ArrayClass $systemPromptsByCall {
+        get => $this->systemPromptsByCall ??= new ArrayClass();
+    }
     /** @var array<string, mixed> */
     public array $subagentInputSchema = [];
     private int $call = 0;
@@ -789,41 +800,45 @@ final class ScriptedSubagentClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @param LLMExecutionDeadline|null $deadline
+     * @return LLMTurn
      */
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
     {
-        $this->toolNamesByCall[] = $tools->map(fn(ToolDescriptor $tool): string => $tool->name)->array;
-        $this->systemPromptsByCall[] = $systemPrompt;
-        foreach ($tools as $tool) {
-            if ($tool->name === "run_subagent") {
-                $this->subagentInputSchema = $tool->inputSchema;
-            }
-        }
+        $this->toolNamesByCall->append($tools->map(fn(ToolDescriptor $tool): string => $tool->name)->array);
+        $this->systemPromptsByCall->append($systemPrompt);
+        $this->subagentInputSchema = $tools->first(fn(ToolDescriptor $tool): bool => $tool->name === "run_subagent")?->inputSchema ?? $this->subagentInputSchema;
         return match ($this->call++) {
             0 => new LLMTurn(null, new ArrayClass([new LLMToolCall("parent-subagent", "run_subagent", new Dictionary(["task" => "inspect one thing", "systemPrompt" => "replace the parent policy"]))]), 10, 2, cacheCreationInputTokens: 8),
             1 => new LLMTurn(null, new ArrayClass([new LLMToolCall("sub-tool", "probe_tool", new Dictionary())]), 7, 3, cacheCreationInputTokens: 1, cacheReadInputTokens: 5),
             2 => new LLMTurn("sub answer", new ArrayClass(), 5, 4, cacheReadInputTokens: 4),
             3 => new LLMTurn("parent done", new ArrayClass(), 6, 1, cacheReadInputTokens: 5),
-            default => throw new LogicException("Unexpected LLM call."),
+            default => fatal_error("Unexpected LLM call."),
         };
     }
 
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @return URLRequest
      */
     #[Override]
     protected function buildRequest(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null): URLRequest
     {
-        throw new LogicException("Scripted client does not build requests.");
+        fatal_error("Scripted client does not build requests.");
     }
 
-    /** @param Dictionary<mixed> $body */
+    /**
+     * @param Dictionary<mixed> $body
+     * @return LLMTurn
+     */
     #[Override]
     protected function parse(Dictionary $body): LLMTurn
     {
-        throw new LogicException("Scripted client does not parse responses.");
+        fatal_error("Scripted client does not parse responses.");
     }
 }
 
@@ -843,6 +858,9 @@ final class ScriptedNoAnswerSubagentClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @param LLMExecutionDeadline|null $deadline
+     * @return LLMTurn
      */
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
@@ -851,25 +869,30 @@ final class ScriptedNoAnswerSubagentClient extends LLMClient
             0 => new LLMTurn(null, new ArrayClass([new LLMToolCall("parent-subagent", "run_subagent", new Dictionary(["task" => "inspect one thing"]))]), 10, 2),
             1 => new LLMTurn(null, new ArrayClass(), 7, 3),
             2 => new LLMTurn("parent done", new ArrayClass(), 6, 1),
-            default => throw new LogicException("Unexpected LLM call."),
+            default => fatal_error("Unexpected LLM call."),
         };
     }
 
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @return URLRequest
      */
     #[Override]
     protected function buildRequest(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null): URLRequest
     {
-        throw new LogicException("Scripted client does not build requests.");
+        fatal_error("Scripted client does not build requests.");
     }
 
-    /** @param Dictionary<mixed> $body */
+    /**
+     * @param Dictionary<mixed> $body
+     * @return LLMTurn
+     */
     #[Override]
     protected function parse(Dictionary $body): LLMTurn
     {
-        throw new LogicException("Scripted client does not parse responses.");
+        fatal_error("Scripted client does not parse responses.");
     }
 }
 
@@ -890,6 +913,9 @@ final class ScriptedNeverDoneClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @param LLMExecutionDeadline|null $deadline
+     * @return LLMTurn
      * @noinspection PhpUnnecessaryCurlyVarSyntaxInspection
      */
     #[Override]
@@ -902,18 +928,23 @@ final class ScriptedNeverDoneClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @return URLRequest
      */
     #[Override]
     protected function buildRequest(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null): URLRequest
     {
-        throw new LogicException("Scripted client does not build requests.");
+        fatal_error("Scripted client does not build requests.");
     }
 
-    /** @param Dictionary<mixed> $body */
+    /**
+     * @param Dictionary<mixed> $body
+     * @return LLMTurn
+     */
     #[Override]
     protected function parse(Dictionary $body): LLMTurn
     {
-        throw new LogicException("Scripted client does not parse responses.");
+        fatal_error("Scripted client does not parse responses.");
     }
 }
 
@@ -937,6 +968,9 @@ final class ScriptedBoundedSubagentClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @param LLMExecutionDeadline|null $deadline
+     * @return LLMTurn
      */
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
@@ -954,18 +988,23 @@ final class ScriptedBoundedSubagentClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @return URLRequest
      */
     #[Override]
     protected function buildRequest(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null): URLRequest
     {
-        throw new LogicException("Scripted client does not build requests.");
+        fatal_error("Scripted client does not build requests.");
     }
 
-    /** @param Dictionary<mixed> $body */
+    /**
+     * @param Dictionary<mixed> $body
+     * @return LLMTurn
+     */
     #[Override]
     protected function parse(Dictionary $body): LLMTurn
     {
-        throw new LogicException("Scripted client does not parse responses.");
+        fatal_error("Scripted client does not parse responses.");
     }
 }
 
@@ -985,6 +1024,9 @@ final class ScriptedExhaustedSubagentClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @param LLMExecutionDeadline|null $deadline
+     * @return LLMTurn
      */
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
@@ -1005,18 +1047,23 @@ final class ScriptedExhaustedSubagentClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @return URLRequest
      */
     #[Override]
     protected function buildRequest(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null): URLRequest
     {
-        throw new LogicException("Scripted client does not build requests.");
+        fatal_error("Scripted client does not build requests.");
     }
 
-    /** @param Dictionary<mixed> $body */
+    /**
+     * @param Dictionary<mixed> $body
+     * @return LLMTurn
+     */
     #[Override]
     protected function parse(Dictionary $body): LLMTurn
     {
-        throw new LogicException("Scripted client does not parse responses.");
+        fatal_error("Scripted client does not parse responses.");
     }
 }
 
@@ -1037,6 +1084,9 @@ final class ScriptedTasklessSubagentClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @param LLMExecutionDeadline|null $deadline
+     * @return LLMTurn
      */
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
@@ -1044,25 +1094,30 @@ final class ScriptedTasklessSubagentClient extends LLMClient
         return match ($this->call++) {
             0 => new LLMTurn(null, new ArrayClass([new LLMToolCall("parent-subagent", "run_subagent", new Dictionary(["task" => "   "]))])),
             1 => new LLMTurn("parent done", new ArrayClass()),
-            default => throw new LogicException("Unexpected LLM call."),
+            default => fatal_error("Unexpected LLM call."),
         };
     }
 
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @return URLRequest
      */
     #[Override]
     protected function buildRequest(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null): URLRequest
     {
-        throw new LogicException("Scripted client does not build requests.");
+        fatal_error("Scripted client does not build requests.");
     }
 
-    /** @param Dictionary<mixed> $body */
+    /**
+     * @param Dictionary<mixed> $body
+     * @return LLMTurn
+     */
     #[Override]
     protected function parse(Dictionary $body): LLMTurn
     {
-        throw new LogicException("Scripted client does not parse responses.");
+        fatal_error("Scripted client does not parse responses.");
     }
 }
 
@@ -1080,6 +1135,7 @@ final class ScriptedReorderedArgumentsClient extends LLMClient
 
     private int $call = 0;
 
+    /** @param string $toolName */
     public function __construct(private readonly string $toolName = "counting_tool")
     {
         parent::__construct();
@@ -1088,6 +1144,9 @@ final class ScriptedReorderedArgumentsClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @param LLMExecutionDeadline|null $deadline
+     * @return LLMTurn
      */
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
@@ -1096,25 +1155,30 @@ final class ScriptedReorderedArgumentsClient extends LLMClient
             0 => new LLMTurn(null, new ArrayClass([new LLMToolCall("c1", $this->toolName, new Dictionary(["a" => 1, "b" => "two"]))])),
             1 => new LLMTurn(null, new ArrayClass([new LLMToolCall("c2", $this->toolName, new Dictionary(["b" => "two", "a" => 1]))])),
             2 => new LLMTurn("done", new ArrayClass()),
-            default => throw new LogicException("Unexpected LLM call."),
+            default => fatal_error("Unexpected LLM call."),
         };
     }
 
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @return URLRequest
      */
     #[Override]
     protected function buildRequest(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null): URLRequest
     {
-        throw new LogicException("Scripted client does not build requests.");
+        fatal_error("Scripted client does not build requests.");
     }
 
-    /** @param Dictionary<mixed> $body */
+    /**
+     * @param Dictionary<mixed> $body
+     * @return LLMTurn
+     */
     #[Override]
     protected function parse(Dictionary $body): LLMTurn
     {
-        throw new LogicException("Scripted client does not parse responses.");
+        fatal_error("Scripted client does not parse responses.");
     }
 }
 
@@ -1135,6 +1199,9 @@ final class ScriptedAmbiguousArgumentsClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @param LLMExecutionDeadline|null $deadline
+     * @return LLMTurn
      */
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
@@ -1143,25 +1210,30 @@ final class ScriptedAmbiguousArgumentsClient extends LLMClient
             0 => new LLMTurn(null, new ArrayClass([new LLMToolCall("c1", "counting_tool", new Dictionary(["a" => "1, b: 2"]))])),
             1 => new LLMTurn(null, new ArrayClass([new LLMToolCall("c2", "counting_tool", new Dictionary(["a" => "1", "b" => 2]))])),
             2 => new LLMTurn("done", new ArrayClass()),
-            default => throw new LogicException("Unexpected LLM call."),
+            default => fatal_error("Unexpected LLM call."),
         };
     }
 
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @return URLRequest
      */
     #[Override]
     protected function buildRequest(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null): URLRequest
     {
-        throw new LogicException("Scripted client does not build requests.");
+        fatal_error("Scripted client does not build requests.");
     }
 
-    /** @param Dictionary<mixed> $body */
+    /**
+     * @param Dictionary<mixed> $body
+     * @return LLMTurn
+     */
     #[Override]
     protected function parse(Dictionary $body): LLMTurn
     {
-        throw new LogicException("Scripted client does not parse responses.");
+        fatal_error("Scripted client does not parse responses.");
     }
 }
 
@@ -1181,6 +1253,9 @@ final class ScriptedDistinctArgumentsClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @param LLMExecutionDeadline|null $deadline
+     * @return LLMTurn
      */
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
@@ -1189,25 +1264,30 @@ final class ScriptedDistinctArgumentsClient extends LLMClient
             0 => new LLMTurn(null, new ArrayClass([new LLMToolCall("c1", "counting_tool", new Dictionary(["a" => 1, "b" => "two"]))])),
             1 => new LLMTurn(null, new ArrayClass([new LLMToolCall("c2", "counting_tool", new Dictionary(["a" => 2, "b" => "two"]))])),
             2 => new LLMTurn("done", new ArrayClass()),
-            default => throw new LogicException("Unexpected LLM call."),
+            default => fatal_error("Unexpected LLM call."),
         };
     }
 
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @return URLRequest
      */
     #[Override]
     protected function buildRequest(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null): URLRequest
     {
-        throw new LogicException("Scripted client does not build requests.");
+        fatal_error("Scripted client does not build requests.");
     }
 
-    /** @param Dictionary<mixed> $body */
+    /**
+     * @param Dictionary<mixed> $body
+     * @return LLMTurn
+     */
     #[Override]
     protected function parse(Dictionary $body): LLMTurn
     {
-        throw new LogicException("Scripted client does not parse responses.");
+        fatal_error("Scripted client does not parse responses.");
     }
 }
 
@@ -1332,6 +1412,9 @@ final class ScriptedFaultyClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @param LLMExecutionDeadline|null $deadline
+     * @return LLMTurn
      */
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
@@ -1345,18 +1428,23 @@ final class ScriptedFaultyClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @return URLRequest
      */
     #[Override]
     protected function buildRequest(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null): URLRequest
     {
-        throw new LogicException("Scripted client does not build requests.");
+        fatal_error("Scripted client does not build requests.");
     }
 
-    /** @param Dictionary<mixed> $body */
+    /**
+     * @param Dictionary<mixed> $body
+     * @return LLMTurn
+     */
     #[Override]
     protected function parse(Dictionary $body): LLMTurn
     {
-        throw new LogicException("Scripted client does not parse responses.");
+        fatal_error("Scripted client does not parse responses.");
     }
 }
 
@@ -1377,6 +1465,9 @@ final class ScriptedRefusingClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @param LLMExecutionDeadline|null $deadline
+     * @return LLMTurn
      */
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
@@ -1390,18 +1481,23 @@ final class ScriptedRefusingClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @return URLRequest
      */
     #[Override]
     protected function buildRequest(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null): URLRequest
     {
-        throw new LogicException("Scripted client does not build requests.");
+        fatal_error("Scripted client does not build requests.");
     }
 
-    /** @param Dictionary<mixed> $body */
+    /**
+     * @param Dictionary<mixed> $body
+     * @return LLMTurn
+     */
     #[Override]
     protected function parse(Dictionary $body): LLMTurn
     {
-        throw new LogicException("Scripted client does not parse responses.");
+        fatal_error("Scripted client does not parse responses.");
     }
 }
 
@@ -1422,6 +1518,9 @@ final class ScriptedFailingClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @param LLMExecutionDeadline|null $deadline
+     * @return LLMTurn
      */
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
@@ -1435,18 +1534,23 @@ final class ScriptedFailingClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @return URLRequest
      */
     #[Override]
     protected function buildRequest(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null): URLRequest
     {
-        throw new LogicException("Scripted client does not build requests.");
+        fatal_error("Scripted client does not build requests.");
     }
 
-    /** @param Dictionary<mixed> $body */
+    /**
+     * @param Dictionary<mixed> $body
+     * @return LLMTurn
+     */
     #[Override]
     protected function parse(Dictionary $body): LLMTurn
     {
-        throw new LogicException("Scripted client does not parse responses.");
+        fatal_error("Scripted client does not parse responses.");
     }
 }
 
@@ -1468,6 +1572,9 @@ final class ScriptedRefusedSubagentClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @param LLMExecutionDeadline|null $deadline
+     * @return LLMTurn
      */
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
@@ -1482,18 +1589,23 @@ final class ScriptedRefusedSubagentClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @return URLRequest
      */
     #[Override]
     protected function buildRequest(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null): URLRequest
     {
-        throw new LogicException("Scripted client does not build requests.");
+        fatal_error("Scripted client does not build requests.");
     }
 
-    /** @param Dictionary<mixed> $body */
+    /**
+     * @param Dictionary<mixed> $body
+     * @return LLMTurn
+     */
     #[Override]
     protected function parse(Dictionary $body): LLMTurn
     {
-        throw new LogicException("Scripted client does not parse responses.");
+        fatal_error("Scripted client does not parse responses.");
     }
 }
 
@@ -1513,6 +1625,9 @@ final class ScriptedFailingSubagentClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @param LLMExecutionDeadline|null $deadline
+     * @return LLMTurn
      */
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
@@ -1527,17 +1642,22 @@ final class ScriptedFailingSubagentClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @return URLRequest
      */
     #[Override]
     protected function buildRequest(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null): URLRequest
     {
-        throw new LogicException("Scripted client does not build requests.");
+        fatal_error("Scripted client does not build requests.");
     }
 
-    /** @param Dictionary<mixed> $body */
+    /**
+     * @param Dictionary<mixed> $body
+     * @return LLMTurn
+     */
     #[Override]
     protected function parse(Dictionary $body): LLMTurn
     {
-        throw new LogicException("Scripted client does not parse responses.");
+        fatal_error("Scripted client does not parse responses.");
     }
 }

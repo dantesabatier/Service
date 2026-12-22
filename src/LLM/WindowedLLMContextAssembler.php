@@ -5,11 +5,10 @@ declare(strict_types=1);
 namespace Sabatier\Service\LLM;
 
 use Closure;
-use InvalidArgumentException;
 use Override;
 use Sabatier\Foundation\ArrayClass;
 use Sabatier\Service\MCP\Response\ToolDescriptor;
-use UnexpectedValueException;
+use function Sabatier\Foundation\fatal_error;
 
 /** Truncates complete conversation turns while preserving system messages and the latest turn. */
 final readonly class WindowedLLMContextAssembler implements LLMContextAssembler
@@ -25,10 +24,10 @@ final readonly class WindowedLLMContextAssembler implements LLMContextAssembler
     public function __construct(private ?int $maximumMessages = null, private ?int $maximumSize = null, private ?Closure $compressor = null, private ?Closure $measure = null)
     {
         if ($maximumMessages !== null && $maximumMessages < 0) {
-            throw new InvalidArgumentException("maximumMessages cannot be negative.");
+            fatal_error("maximumMessages cannot be negative.");
         }
         if ($maximumSize !== null && $maximumSize < 0) {
-            throw new InvalidArgumentException("maximumSize cannot be negative.");
+            fatal_error("maximumSize cannot be negative.");
         }
     }
 
@@ -50,7 +49,7 @@ final readonly class WindowedLLMContextAssembler implements LLMContextAssembler
         /** @var ArrayClass<LLMMessage> $current */
         $current = new ArrayClass();
         foreach ($messages as $message) {
-            if (!$current->isEmpty && ($message->role === LLMMessageRole::user || $message->role === LLMMessageRole::system)) {
+            if (!$current->isEmpty && !$message->isCorrection && ($message->role === LLMMessageRole::user || $message->role === LLMMessageRole::system)) {
                 $segments->append($current);
                 /** @var ArrayClass<LLMMessage> $current */
                 $current = new ArrayClass();
@@ -108,6 +107,8 @@ final readonly class WindowedLLMContextAssembler implements LLMContextAssembler
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @return bool
      */
     private function exceedsLimit(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt): bool
     {
@@ -120,7 +121,7 @@ final readonly class WindowedLLMContextAssembler implements LLMContextAssembler
         if ($this->measure !== null) {
             $size = ($this->measure)($messages, $tools, $systemPrompt);
             if ($size < 0) {
-                throw new UnexpectedValueException("The context measure cannot return a negative size.");
+                fatal_error("The context measure cannot return a negative size.");
             }
             return $size > $this->maximumSize;
         }

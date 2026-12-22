@@ -7,13 +7,13 @@ declare(strict_types=1);
 
 namespace Sabatier\Service\Tests\Unit;
 
-use LogicException;
 use Override;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\Dictionary;
+use Sabatier\Foundation\InternalInconsistencyException;
 use Sabatier\Foundation\Networking\URLRequest;
 use Sabatier\Service\LLM\LLMAgent;
 use Sabatier\Service\LLM\LLMClient;
@@ -29,6 +29,7 @@ use Sabatier\Service\MCP\Response\ContentItem;
 use Sabatier\Service\MCP\Response\ToolDescriptor;
 use Sabatier\Service\MCP\Tools\AbstractTool;
 use Sabatier\Service\MCP\Tools\ToolRegistry;
+use function Sabatier\Foundation\fatal_error;
 
 final class LLMAgentToolDiscoveryTest extends TestCase
 {
@@ -44,7 +45,7 @@ final class LLMAgentToolDiscoveryTest extends TestCase
         $run = $this->agent($client)->run($this->task());
 
         $this->assertSame(LLMRunStopReason::done, $run->stopReason);
-        $this->assertSame([["core_tool", "load_tools"], ["core_tool", "deferred_tool"], ["core_tool", "deferred_tool"]], $client->toolNamesByCall);
+        $this->assertSame([["core_tool", "load_tools"], ["core_tool", "deferred_tool"], ["core_tool", "deferred_tool"]], $client->toolNamesByCall->array);
         $this->assertSame("Loaded: deferred_tool. Call them from the next turn on.", $run->toolCallResults[0]->content);
         $this->assertSame("deferred result", $run->toolCallResults[1]->content);
     }
@@ -63,7 +64,7 @@ final class LLMAgentToolDiscoveryTest extends TestCase
 
         $this->agent($client)->run($history);
 
-        $this->assertSame([["core_tool", "deferred_tool"]], $client->toolNamesByCall);
+        $this->assertSame([["core_tool", "deferred_tool"]], $client->toolNamesByCall->array);
     }
 
     #[Test]
@@ -77,7 +78,7 @@ final class LLMAgentToolDiscoveryTest extends TestCase
         $run = $this->agent($client)->run($this->task());
 
         $this->assertSame("deferred result", $run->toolCallResults[0]->content);
-        $this->assertSame([["core_tool", "load_tools"], ["core_tool", "deferred_tool"]], $client->toolNamesByCall);
+        $this->assertSame([["core_tool", "load_tools"], ["core_tool", "deferred_tool"]], $client->toolNamesByCall->array);
     }
 
     #[Test]
@@ -91,7 +92,7 @@ final class LLMAgentToolDiscoveryTest extends TestCase
         $run = $this->agent($client)->run($this->task());
 
         $this->assertTrue($run->messages[1]->isError);
-        $this->assertSame([["core_tool", "load_tools"], ["core_tool", "load_tools"]], $client->toolNamesByCall);
+        $this->assertSame([["core_tool", "load_tools"], ["core_tool", "load_tools"]], $client->toolNamesByCall->array);
     }
 
     #[Test]
@@ -101,7 +102,7 @@ final class LLMAgentToolDiscoveryTest extends TestCase
 
         new LLMAgent($client, $this->registry(), canSpawnSubagents: false)->run($this->task());
 
-        $this->assertSame([["core_tool", "deferred_tool"]], $client->toolNamesByCall);
+        $this->assertSame([["core_tool", "deferred_tool"]], $client->toolNamesByCall->array);
     }
 
     #[Test]
@@ -110,7 +111,7 @@ final class LLMAgentToolDiscoveryTest extends TestCase
         $registry = new ToolRegistry(new ArrayClass([$this->tool(DiscoveryCoreTool::class), $this->tool(DiscoveryDeferredTool::class), $this->tool(DiscoveryLoaderNamedTool::class)]));
         $agent = new LLMAgent(new ScriptedDiscoveryClient([]), $registry, canSpawnSubagents: false, toolDiscovery: new LLMToolDiscovery(new ArrayClass(["core_tool"])));
 
-        $this->expectException(LogicException::class);
+        $this->expectException(InternalInconsistencyException::class);
         $this->expectExceptionMessageIsOrContains("Tool names must be unique within an agent turn: load_tools.");
 
         $agent->run($this->task());
@@ -128,7 +129,7 @@ final class LLMAgentToolDiscoveryTest extends TestCase
 
         new LLMAgent($client, $this->registry(), toolDiscovery: new LLMToolDiscovery(new ArrayClass(["core_tool"])))->run($this->task());
 
-        $this->assertSame([["core_tool", "load_tools", "run_subagent"], ["core_tool", "deferred_tool", "run_subagent"], ["core_tool", "deferred_tool"], ["core_tool", "deferred_tool", "run_subagent"]], $client->toolNamesByCall);
+        $this->assertSame([["core_tool", "load_tools", "run_subagent"], ["core_tool", "deferred_tool", "run_subagent"], ["core_tool", "deferred_tool"], ["core_tool", "deferred_tool", "run_subagent"]], $client->toolNamesByCall->array);
     }
 
     #[Test]
@@ -142,7 +143,7 @@ final class LLMAgentToolDiscoveryTest extends TestCase
         $run = new LLMAgent($client, $this->registry(), canSpawnSubagents: false, loop: new PlanExecuteLLMAgentLoop(), toolDiscovery: new LLMToolDiscovery(new ArrayClass(["core_tool"])))->run($this->task());
 
         $this->assertTrue($run->messages[1]->isError);
-        $this->assertSame([["core_tool", "load_tools", "submit_plan"], ["core_tool", "load_tools", "submit_plan"]], $client->toolNamesByCall);
+        $this->assertSame([["core_tool", "load_tools", "submit_plan"], ["core_tool", "load_tools", "submit_plan"]], $client->toolNamesByCall->array);
     }
 
     private function agent(ScriptedDiscoveryClient $client): LLMAgent
@@ -192,8 +193,10 @@ final class ScriptedDiscoveryClient extends LLMClient
         get => 1024;
     }
 
-    /** @var list<list<string>> */
-    public array $toolNamesByCall = [];
+    /** @var ArrayClass<list<string>> */
+    public ArrayClass $toolNamesByCall {
+        get => $this->toolNamesByCall ??= new ArrayClass();
+    }
     private int $call = 0;
 
     /** @param list<LLMTurn> $turns */
@@ -212,8 +215,8 @@ final class ScriptedDiscoveryClient extends LLMClient
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
     {
-        $this->toolNamesByCall[] = $tools->map(fn(ToolDescriptor $tool): string => $tool->name)->array;
-        return $this->turns[$this->call++] ?? throw new LogicException("Unexpected LLM call.");
+        $this->toolNamesByCall->append($tools->map(fn(ToolDescriptor $tool): string => $tool->name)->array);
+        return $this->turns[$this->call++] ?? fatal_error("Unexpected LLM call.");
     }
 
     /**
@@ -225,7 +228,7 @@ final class ScriptedDiscoveryClient extends LLMClient
     #[Override]
     protected function buildRequest(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null): URLRequest
     {
-        throw new LogicException("Scripted client does not build requests.");
+        fatal_error("Scripted client does not build requests.");
     }
 
     /**
@@ -235,7 +238,7 @@ final class ScriptedDiscoveryClient extends LLMClient
     #[Override]
     protected function parse(Dictionary $body): LLMTurn
     {
-        throw new LogicException("Scripted client does not parse responses.");
+        fatal_error("Scripted client does not parse responses.");
     }
 }
 

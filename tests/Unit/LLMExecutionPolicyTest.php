@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Sabatier\Service\Tests\Unit;
 
-use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use ReflectionException;
 use Sabatier\Foundation\Dictionary;
+use Sabatier\Foundation\InternalInconsistencyException;
 use Sabatier\Service\LLM\LLMExecutionPolicy;
 use Sabatier\Service\LLM\LLMToolCall;
 use Sabatier\Service\MCP\Tools\FetchHistoryTool;
@@ -29,7 +29,7 @@ final class LLMExecutionPolicyTest extends TestCase
     #[Test]
     public function negativeLimitsAreRejected(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InternalInconsistencyException::class);
 
         new LLMExecutionPolicy(maxToolCalls: -1);
     }
@@ -37,7 +37,7 @@ final class LLMExecutionPolicyTest extends TestCase
     #[Test]
     public function negativeSubagentIterationLimitIsRejected(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(InternalInconsistencyException::class);
 
         new LLMExecutionPolicy(maxSubagentIterations: -1);
     }

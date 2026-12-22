@@ -38,6 +38,8 @@ final class OllamaClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @return URLRequest
      * @throws JsonException
      */
     #[Override]
@@ -169,7 +171,13 @@ final class OllamaClient extends LLMClient
         return new LLMTurn($text, $toolCalls, $inputTokens, $outputTokens, stopReason: $this->stopReason($finishReason, $done, $text, $toolCalls));
     }
 
-    /** @param ArrayClass<LLMToolCall> $toolCalls */
+    /**
+     * @param string|null $finishReason
+     * @param mixed $done
+     * @param string|null $text
+     * @param ArrayClass<LLMToolCall> $toolCalls
+     * @return LLMTurnStopReason
+     */
     private function stopReason(?string $finishReason, mixed $done, ?string $text, ArrayClass $toolCalls): LLMTurnStopReason
     {
         $interruption = match ($finishReason) {

@@ -20,6 +20,7 @@ interface LLMToolExecutor
      * Whether the executor recognizes the requested tool.
      *
      * @param LLMToolCall $call The concrete invocation to look up.
+     * @return bool
      */
     public function contains(LLMToolCall $call): bool;
 
@@ -27,6 +28,7 @@ interface LLMToolExecutor
      * Whether the concrete invocation only reads state.
      *
      * @param LLMToolCall $call The invocation whose effect is being classified.
+     * @return bool
      */
     public function isReadOnly(LLMToolCall $call): bool;
 
@@ -34,6 +36,7 @@ interface LLMToolExecutor
      * Whether a successful invocation may be reused for the same arguments within one run.
      *
      * @param LLMToolCall $call The invocation whose result may be cached.
+     * @return bool
      */
     public function isCacheable(LLMToolCall $call): bool;
 

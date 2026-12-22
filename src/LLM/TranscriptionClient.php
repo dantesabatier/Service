@@ -49,6 +49,7 @@ final class TranscriptionClient extends ProviderClient
      * @param string $audio The recording's bytes.
      * @param string $mimeType The recording's MIME type, parameters included, as `MediaRecorder` reports it (`audio/webm;codecs=opus`).
      * @param string|null $prompt Text the model reads as preceding the recording, which steers how it spells names it would otherwise guess.
+     * @return string
      * @throws UnsupportedMediaTypeException The recording is in a format the endpoint does not read.
      * @throws LLMProviderException The provider failed, or answered without a transcript.
      */
@@ -59,6 +60,10 @@ final class TranscriptionClient extends ProviderClient
     }
 
     /**
+     * @param string $audio
+     * @param string $mimeType
+     * @param string|null $prompt
+     * @return URLRequest
      * @throws UnsupportedMediaTypeException
      */
     protected function buildRequest(string $audio, string $mimeType, ?string $prompt = null): URLRequest
@@ -74,6 +79,8 @@ final class TranscriptionClient extends ProviderClient
     }
 
     /**
+     * @param string $mimeType
+     * @return string
      * @throws UnsupportedMediaTypeException
      */
     private function fileExtension(string $mimeType): string

@@ -17,6 +17,7 @@ final class LLMToolCallParser
      * @param mixed $id The provider-assigned call identifier.
      * @param mixed $name The requested tool name.
      * @param mixed $arguments The JSON-encoded argument object.
+     * @return LLMToolCall
      * @throws LLMProviderException The call has no usable identity or its arguments are malformed.
      */
     public function parseEncoded(mixed $id, mixed $name, mixed $arguments): LLMToolCall
@@ -41,6 +42,7 @@ final class LLMToolCallParser
      * @param mixed $id The provider-assigned call identifier.
      * @param mixed $name The requested tool name.
      * @param mixed $arguments The decoded argument object.
+     * @return LLMToolCall
      * @throws LLMProviderException The call has no usable identity or its arguments are not an object.
      */
     public function parseObject(mixed $id, mixed $name, mixed $arguments): LLMToolCall

@@ -32,6 +32,7 @@ final class ReActLLMAgentLoop implements LLMAgentLoop
     private const string subagentDeadline = "The subagent ran out of time before finishing. Narrow the task and try again.";
     private const string subagentOutputLimit = "The subagent ran out of output tokens before finishing. Narrow the task and try again.";
     private const string subagentRefusal = "The subagent refused the task. Do not present its partial output as an answer.";
+    private const string subagentVerificationFailed = "The subagent's answer did not pass its review. Do not present it as an answer.";
     private const string writeApprovalRequired = "This tool changes state and requires explicit user approval before it can run.";
     private const string toolCallLimit = "The shared tool-call budget is exhausted.";
     private const string subagentCallLimit = "The shared subagent budget is exhausted.";
@@ -57,6 +58,8 @@ final class ReActLLMAgentLoop implements LLMAgentLoop
     }
 
     /**
+     * @param LLMAgentSession $session
+     * @return LLMAgentLoopOutcome
      * @throws Throwable
      */
     #[Override]
@@ -130,6 +133,7 @@ final class ReActLLMAgentLoop implements LLMAgentLoop
             LLMRunStopReason::totalTokenLimit => self::totalTokenLimit,
             LLMRunStopReason::writeApprovalRequired => self::writeApprovalRequired,
             LLMRunStopReason::contextLimit => self::contextLimit,
+            LLMRunStopReason::verificationFailed => self::subagentVerificationFailed,
             LLMRunStopReason::done => self::subagentNoAnswer,
         };
     }
@@ -138,7 +142,7 @@ final class ReActLLMAgentLoop implements LLMAgentLoop
     {
         return match ($stopReason) {
             LLMRunStopReason::toolCallLimit, LLMRunStopReason::subagentCallLimit, LLMRunStopReason::inputTokenLimit, LLMRunStopReason::outputTokenLimit, LLMRunStopReason::totalTokenLimit, LLMRunStopReason::writeApprovalRequired, LLMRunStopReason::contextLimit, LLMRunStopReason::deadline, LLMRunStopReason::toolProviderFailure => $stopReason,
-            LLMRunStopReason::done, LLMRunStopReason::iterationCap, LLMRunStopReason::providerFailure, LLMRunStopReason::outputLimit, LLMRunStopReason::refusal => null,
+            LLMRunStopReason::done, LLMRunStopReason::iterationCap, LLMRunStopReason::providerFailure, LLMRunStopReason::outputLimit, LLMRunStopReason::refusal, LLMRunStopReason::verificationFailed => null,
         };
     }
 }

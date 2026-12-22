@@ -65,6 +65,24 @@ final class WindowedLLMContextAssemblerTest extends TestCase
     }
 
     #[Test]
+    public function aCorrectedTurnThatCannotFitIsReportedInsteadOfLosingItsQuestion(): void
+    {
+        $messages = new ArrayClass([
+            new LLMMessage(LLMMessageRole::user, "old task"),
+            new LLMMessage(LLMMessageRole::assistant, "old answer"),
+            new LLMMessage(LLMMessageRole::user, "latest task"),
+            new LLMMessage(LLMMessageRole::assistant, "rejected answer"),
+            new LLMMessage(LLMMessageRole::user, "correction", isCorrection: true),
+        ]);
+
+        $context = new WindowedLLMContextAssembler(maximumMessages: 2)->assemble($messages, new ArrayClass());
+
+        $this->assertSame(["latest task", "rejected answer", "correction"], $context->messages->map(fn(LLMMessage $message): string => (string)$message->content)->array);
+        $this->assertSame(2, $context->omittedMessageCount);
+        $this->assertFalse($context->isWithinLimit);
+    }
+
+    #[Test]
     public function omittedTurnsMayBeCompactedIntoAUserMessageWhenTheSummaryFits(): void
     {
         $messages = new ArrayClass([

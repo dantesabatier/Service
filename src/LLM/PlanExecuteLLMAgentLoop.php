@@ -45,7 +45,11 @@ final class PlanExecuteLLMAgentLoop implements LLMAgentLoop
         );
     }
 
-    /** @throws Throwable */
+    /**
+     * @param LLMAgentSession $session
+     * @return LLMAgentLoopOutcome
+     * @throws Throwable
+     */
     #[Override]
     public function run(LLMAgentSession $session): LLMAgentLoopOutcome
     {
@@ -77,7 +81,10 @@ final class PlanExecuteLLMAgentLoop implements LLMAgentLoop
         }
     }
 
-    /** @return ArrayClass<string>|null */
+    /**
+     * @param Dictionary<mixed> $arguments
+     * @return ArrayClass<string>|null
+     */
     private function planSteps(Dictionary $arguments): ?ArrayClass
     {
         $steps = $arguments["steps"];

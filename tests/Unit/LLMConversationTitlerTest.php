@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Sabatier\Service\Tests\Unit;
 
-use LogicException;
 use Override;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -19,6 +18,7 @@ use Sabatier\Service\LLM\LLMMessageRole;
 use Sabatier\Service\LLM\LLMProviderException;
 use Sabatier\Service\LLM\LLMTurn;
 use Sabatier\Service\MCP\Response\ToolDescriptor;
+use function Sabatier\Foundation\fatal_error;
 
 final class LLMConversationTitlerTest extends TestCase
 {
@@ -99,6 +99,7 @@ final class LLMConversationTitlerClient extends LLMClient
     public ?ArrayClass $tools = null;
     public ?string $systemPrompt = null;
 
+    /** @param LLMTurn|LLMProviderException $response */
     public function __construct(private readonly LLMTurn|LLMProviderException $response)
     {
         parent::__construct();
@@ -107,6 +108,9 @@ final class LLMConversationTitlerClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @param LLMExecutionDeadline|null $deadline
+     * @return LLMTurn
      */
     #[Override]
     public function complete(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null, ?LLMExecutionDeadline $deadline = null): LLMTurn
@@ -120,17 +124,22 @@ final class LLMConversationTitlerClient extends LLMClient
     /**
      * @param ArrayClass<LLMMessage> $messages
      * @param ArrayClass<ToolDescriptor> $tools
+     * @param string|null $systemPrompt
+     * @return URLRequest
      */
     #[Override]
     protected function buildRequest(ArrayClass $messages, ArrayClass $tools, ?string $systemPrompt = null): URLRequest
     {
-        throw new LogicException("The titler client does not build requests.");
+        fatal_error("The titler client does not build requests.");
     }
 
-    /** @param Dictionary<mixed> $body */
+    /**
+     * @param Dictionary<mixed> $body
+     * @return LLMTurn
+     */
     #[Override]
     protected function parse(Dictionary $body): LLMTurn
     {
-        throw new LogicException("The titler client does not parse responses.");
+        fatal_error("The titler client does not parse responses.");
     }
 }

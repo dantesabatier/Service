@@ -59,9 +59,7 @@ final class AnthropicClient extends LLMClient
             "tools" => $this->formatTools($tools),
         ];
         if ($systemPrompt !== null) {
-            $body["system"] = $this->cachePromptPrefix && trim($systemPrompt) !== ""
-                ? [["type" => "text", "text" => $systemPrompt, "cache_control" => ["type" => "ephemeral"]]]
-                : $systemPrompt;
+            $body["system"] = $this->cachePromptPrefix && trim($systemPrompt) !== "" ? [["type" => "text", "text" => $systemPrompt, "cache_control" => ["type" => "ephemeral"]]] : $systemPrompt;
         }
         $request->httpBody = (string)json_encode([...$body, ...$this->extraBody->array]);
         return $request;
@@ -152,7 +150,10 @@ final class AnthropicClient extends LLMClient
         return $result;
     }
 
-    /** @param Dictionary<mixed> $body */
+    /**
+     * @param Dictionary<mixed> $body
+     * @return LLMTurn
+     */
     #[Override]
     protected function parse(Dictionary $body): LLMTurn
     {

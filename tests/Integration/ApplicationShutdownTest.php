@@ -141,6 +141,7 @@ final class ApplicationShutdownTest extends TestCase
         $application = new ReflectionClass(Application::class)->newInstanceWithoutConstructor();
         $delegate = new RecordingApplicationDelegate();
         new ReflectionProperty(Application::class, "delegate")->setRawValue($application, $delegate);
+        new ReflectionProperty(Application::class, "isDelegateResolved")->setRawValue($application, true);
         new ReflectionProperty(Application::class, "isTerminated")->setValue($application, false);
         return [$application, $delegate];
     }

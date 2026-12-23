@@ -72,9 +72,16 @@ use const Sabatier\Foundation\kCFBundleNameKey;
 class Application extends Responder
 {
     private static ?Application $shared = null;
+    private bool $isDelegateResolved = false;
     /** @var ApplicationDelegate|null The delegate of the app object. */
     private(set) ?ApplicationDelegate $delegate {
-        get => $this->delegate ??= $this->initializeDelegate();
+        get {
+            if ($this->isDelegateResolved) {
+                return $this->delegate;
+            }
+            $this->isDelegateResolved = true;
+            return $this->delegate = $this->initializeDelegate();
+        }
     }
     /** @var PersistentContainer The persistent container for Core Data operations. */
     private(set) PersistentContainer $persistentContainer {

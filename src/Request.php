@@ -69,9 +69,16 @@ final class Request extends URLRequest
     private(set) Dictionary $cookies {
         get => $this->cookies ??= new Dictionary($_COOKIE)->filter(fn(mixed $value): bool => is_string($value));
     }
+    private bool $isRemoteAddressResolved = false;
     /** @var string|null The TCP peer address of the connection, or null when unavailable. */
     private(set) ?string $remoteAddress {
-        get => $this->remoteAddress ??= $_SERVER["REMOTE_ADDR"] ?? null;
+        get {
+            if ($this->isRemoteAddressResolved) {
+                return $this->remoteAddress;
+            }
+            $this->isRemoteAddressResolved = true;
+            return $this->remoteAddress = $_SERVER["REMOTE_ADDR"] ?? null;
+        }
     }
     /** @var bool Returns true if this is a CORS preflight request. */
     public bool $isPreflight {

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 13:25-0600\n"
+"POT-Creation-Date: 2026-12-24 12:05-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -134,3 +134,19 @@ msgstr "No se pudo recibir el archivo."
 
 msgid "The request is missing the required object ID."
 msgstr "Falta el ID del objeto requerido en la solicitud."
+
+msgid "Header mismatch: A request header does not match the request body."
+msgstr "Cabecera no coincidente: una cabecera de la solicitud no coincide con el cuerpo."
+
+msgid "Missing required client capability: The request needs a capability the client did not declare."
+msgstr "Falta una capacidad requerida del cliente: la solicitud necesita una capacidad que el cliente no declaró."
+
+msgid "Unsupported protocol version: The server does not implement the protocol version the request states."
+msgstr "Versión de protocolo no compatible: el servidor no implementa la versión de protocolo que indica la solicitud."
+
+msgid "You must be authenticated to perform this action."
+msgstr "Debes iniciar sesión para realizar esta acción."
+
+#, php-format
+msgid "You don't have permission to %s \"%s\"."
+msgstr "No tienes permiso para la acción %s en \"%s\"."

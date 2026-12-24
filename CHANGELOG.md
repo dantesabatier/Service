@@ -7,6 +7,10 @@ onward.
 
 ## [Unreleased]
 
+### Fixed
+
+- Five messages that always came out in English are translated into Spanish: the two an MCP tool answers with when the user is not authenticated or may not act on an entity, and the protocol errors for a header mismatch, a missing client capability and an unsupported version.
+
 ## [1.19.1] - 2026-12-22
 
 ### Fixed

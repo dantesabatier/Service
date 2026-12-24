@@ -7,6 +7,8 @@ onward.
 
 ## [Unreleased]
 
+## [1.19.3] - 2026-12-24
+
 ### Changed
 
 - `describe_model` marks `"computed": true` the attributes the system writes on every save, and gives the `min`, `max`, `minLength`, `maxLength` and `pattern` a value must meet. A derived attribute is marked on its own; one that its class recalculates in `willSave()` is marked with `"computed": true` in `mcp_vocabulary.json`.

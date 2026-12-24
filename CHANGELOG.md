@@ -7,6 +7,16 @@ onward.
 
 ## [Unreleased]
 
+### Changed
+
+- `describe_model` marks `"computed": true` the attributes the system writes on every save, and gives the `min`, `max`, `minLength`, `maxLength` and `pattern` a value must meet. A derived attribute is marked on its own; one that its class recalculates in `willSave()` is marked with `"computed": true` in `mcp_vocabulary.json`.
+- `create` and `update` refuse, before anything is saved, a value for a computed attribute, a value of another type, which the store would have turned into a different one (`"1,200"` into 1, `"false"` into true), and the `objectID` of a related row that does not exist.
+- The rule that asks to confirm a write is now one, rule 5 of the base instructions, and yields to what the application's own instructions say.
+
+### Fixed
+
+- `update` no longer erases attributes that were not sent. The row was loaded with only the fields being written, so a `willSave()` that read or assigned any other found it empty and stored that over the value in the database. The related rows it changes are loaded whole too. The answer still carries only what was written.
+
 ## [1.19.2] - 2026-12-24
 
 ### Fixed

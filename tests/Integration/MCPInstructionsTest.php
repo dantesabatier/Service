@@ -53,6 +53,15 @@ final class MCPInstructionsTest extends TestCase
     }
 
     #[Test]
+    public function theConfirmationOfAWriteIsStatedOnceAndYieldsToTheApplication(): void
+    {
+        $built = new BaseInstructionsBuilder()->build(null);
+        $this->assertSame(1, preg_match_all("/confirm the write/", $built));
+        $this->assertStringContainsString("unless the instructions above these rules say otherwise", $built);
+        $this->assertStringNotContainsString("not reversible", $built);
+    }
+
+    #[Test]
     public function anEmptyStringIsTreatedAsNoDomainInstructions(): void
     {
         // Joining an empty string would still prepend the blank line that separates the two parts.

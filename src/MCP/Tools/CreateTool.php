@@ -23,7 +23,7 @@ final class CreateTool extends WriteTool
     #[Override]
     protected(set) array $inputSchema = [
         "type" => "object",
-        "properties" => [ManagedObjectEntityNameKey => self::entityNameArgument, MCPValuesArgumentKey => ["type" => "object", "description" => "Attribute name → value, and relationship name → the related object, nested to any depth: the whole graph is written in this one call. A nested object with no objectID is created; one carrying an objectID is the row that already exists, and any other fields alongside it update that row instead of duplicating it. Either form works for a to-one relationship or inside the array of a to-many: a relationship always takes the object's representation, the same object a fetch returns, never a bare objectID. E.g. {\"orderNumber\": \"A-1\", \"customer\": {\"objectID\": 42}, \"items\": [{\"sku\": \"X\", \"quantity\": 2}, {\"objectID\": 7, \"quantity\": 5}]} links an existing customer, creates one item and updates another. When the relationship targets an entity the schema marks `\"abstract\": true`, every nested object must name the concrete sub-entity to create with \"entityName\", since the abstract one cannot be instantiated. Only fields you are authorized to write are applied; the rest are discarded."]],
+        "properties" => [ManagedObjectEntityNameKey => self::entityNameArgument, MCPValuesArgumentKey => ["type" => "object", "description" => "The attributes and relationships of the new row, its related objects included: the whole graph is written in this one call. Send what the user gave. An attribute you omit takes its default — or empty, 0 or now — even when it is not nullable, which only means it refuses null. Never send one marked \"computed\", and meet its \"min\", \"max\", \"minLength\", \"maxLength\" and \"pattern\". " . self::relationshipRules . " Example: {\"number\": \"A-1\", \"customer\": {\"objectID\": 42}, \"items\": [{\"sku\": \"X\", \"quantity\": 2}]} links a customer that exists and creates one item. A field you may not write is discarded."]],
         "required" => [ManagedObjectEntityNameKey, MCPValuesArgumentKey],
     ];
     #[Override]
@@ -43,6 +43,11 @@ final class CreateTool extends WriteTool
         $values = $this->arguments[MCPValuesArgumentKey] ?? fatal_error("values is required");
         $entity = $this->entity($entityName);
         $this->assertConcreteEntity($entity);
-        return $this->jsonResult(new CreatePersistentSpaceOperation($this->context, $this->fieldSecurityPolicy, $entity, $values, $this->shapeFromValues($entityName, $values))->perform());
+        $this->assertValues($entityName, $values);
+        $relatedObjects = $this->relatedObjects($entityName, $values);
+        $shape = $this->shapeFromValues($entityName, $values);
+        $row = new CreatePersistentSpaceOperation($this->context, $this->fieldSecurityPolicy, $entity, $values, $this->loadingShape($entityName, $shape))->perform();
+        unset($relatedObjects);
+        return $this->jsonResult($this->answer($row, $shape));
     }
 }

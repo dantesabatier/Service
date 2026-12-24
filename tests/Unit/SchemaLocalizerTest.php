@@ -70,6 +70,26 @@ final class SchemaLocalizerTest extends TestCase
     }
 
     #[Test]
+    public function theVocabularyMarksWhatTheModelCannotTellIsComputed(): void
+    {
+        /** @var EntitySchema $order */
+        $order = $this->localize(["attributes" => ["Order.total" => ["computed" => true]]])["Order"];
+        $this->assertTrue($order->attributes["total"]->computed);
+        $this->assertFalse($order->attributes["status"]->computed);
+    }
+
+    #[Test]
+    public function aComputedAttributeAndItsConstraintsSurviveTheVocabulary(): void
+    {
+        $attributes = new Dictionary(["debt" => new AttributeSchema("debt", "float", false, computed: true), "code" => new AttributeSchema("code", "string", false, constraints: ["maxLength" => 6])]);
+        $order = new EntitySchema("Order", "App\\Models\\Order", "Order", [], $attributes, new Dictionary());
+        /** @var EntitySchema $order */
+        $order = new SchemaLocalizer()->apply(new Dictionary(["Order" => $order]), ["attributes" => ["Order.debt" => ["computed" => false]]])["Order"];
+        $this->assertTrue($order->attributes["debt"]->computed);
+        $this->assertSame(["maxLength" => 6], $order->attributes["code"]->constraints);
+    }
+
+    #[Test]
     public function relationshipsAreCarriedThroughUntouched(): void
     {
         /** @var EntitySchema $order */

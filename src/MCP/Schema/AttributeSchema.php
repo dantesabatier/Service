@@ -20,8 +20,10 @@ final readonly class AttributeSchema implements JsonSerializable
      * @param list<string> $aliases Other words a user may call it by.
      * @param EnumSchema|null $enum The values it accepts, or `null` when it is not an enum.
      * @param bool $transient Whether it is computed rather than stored.
+     * @param bool $computed Whether the system writes it on every save, over any value sent for it.
+     * @param array<string, int|float|string> $constraints What a value must meet to be saved: `min`, `max`, `minLength`, `maxLength` or `pattern`.
      */
-    public function __construct(public string $name, public string $type, public bool $nullable, public ?string $label = null, public array $aliases = [], public ?EnumSchema $enum = null, public bool $transient = false)
+    public function __construct(public string $name, public string $type, public bool $nullable, public ?string $label = null, public array $aliases = [], public ?EnumSchema $enum = null, public bool $transient = false, public bool $computed = false, public array $constraints = [])
     {
     }
 
@@ -33,6 +35,10 @@ final readonly class AttributeSchema implements JsonSerializable
         if ($this->transient) {
             $data["transient"] = true;
         }
+        if ($this->computed) {
+            $data["computed"] = true;
+        }
+        $data = [...$data, ...$this->constraints];
         if ($this->label !== null) {
             $data["es"] = $this->label;
         }

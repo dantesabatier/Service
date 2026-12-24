@@ -456,7 +456,7 @@ On first access, `ModelDescriptor` builds a `ModelSchema` from the Core Data mod
 
 Two files enrich the raw schema:
 
-- **`mcp_vocabulary.json`** (localised) — adds human-readable descriptions and aliases to entities and attributes. Attribute descriptions use the key `Entity.attributeName`.
+- **`mcp_vocabulary.json`** (localised) — adds human-readable descriptions and aliases to entities and attributes. Attribute descriptions use the key `Entity.attributeName`, where `"computed": true` also marks an attribute that its class recalculates in `willSave()`: the model only knows the derived ones.
 - **`mcp_predicate_examples.json`** (localised) — a list of example predicate strings included verbatim in the schema to guide the LLM. The framework ships none: the file is supplied by the application, resolved through `Bundle::main()`.
 
 **Enum detection** deserves special mention: `AttributeSchemaFactory` inspects the managed object class for a method named `validate{AttributeName}`. If such a method exists and its parameter type is a `BackedEnum`, the factory extracts all case names and values and includes them in the attribute schema. This lets the LLM know the valid values for enum fields without a database query.

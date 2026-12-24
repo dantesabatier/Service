@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Sabatier\CoreData\AttributeDescription;
 use Sabatier\CoreData\AttributeType;
+use Sabatier\CoreData\DerivedAttributeDescription;
 use Sabatier\Service\MCP\Schema\AttributeSchemaFactory;
 
 enum SchemaFactoryStatusFixture: int
@@ -162,6 +163,32 @@ final class AttributeSchemaFactoryTest extends TestCase
         $schema = new AttributeSchemaFactory()->make("App\\Models\\Nope", "status", $this->attribute(AttributeType::integer16));
         $this->assertSame("integer", $schema->type);
         $this->assertNull($schema->enum);
+    }
+
+    #[Test]
+    public function marksADerivedAttributeAsComputedAndLeavesOutItsConstraints(): void
+    {
+        $attribute = new DerivedAttributeDescription();
+        $attribute->type = AttributeType::float;
+        $attribute->minValue = 0;
+        $schema = new AttributeSchemaFactory()->make(SchemaFactorySubjectFixture::class, "total", $attribute);
+        $this->assertTrue($schema->computed);
+        $this->assertSame(["type" => "float", "nullable" => true, "computed" => true], $schema->jsonSerialize());
+    }
+
+    #[Test]
+    public function publishesTheConstraintsAValueMustMeet(): void
+    {
+        $code = $this->attribute(AttributeType::string);
+        $code->minValue = 3;
+        $code->maxValue = 6;
+        $code->regex = "^[A-Z]+$";
+        $quantity = $this->attribute(AttributeType::integer16);
+        $quantity->minValue = 0;
+        $factory = new AttributeSchemaFactory();
+        $this->assertSame(["type" => "string", "nullable" => true, "minLength" => 3, "maxLength" => 6, "pattern" => "^[A-Z]+$"], $factory->make(SchemaFactorySubjectFixture::class, "code", $code)->jsonSerialize());
+        $this->assertSame(["type" => "integer", "nullable" => true, "min" => 0], $factory->make(SchemaFactorySubjectFixture::class, "quantity", $quantity)->jsonSerialize());
+        $this->assertSame(["type" => "string", "nullable" => true], $factory->make(SchemaFactorySubjectFixture::class, "note", $this->attribute(AttributeType::string))->jsonSerialize());
     }
 
     private function attribute(AttributeType $type, bool $isOptional = true, bool $isTransient = false): AttributeDescription

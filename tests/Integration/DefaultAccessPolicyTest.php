@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Sabatier\Service\Tests\Integration;
 
+use Locale;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -38,11 +39,13 @@ final class DefaultAccessPolicyTest extends TestCase
 {
     /** @var array<string, mixed> */
     private array $server;
+    private string $locale;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->server = $_SERVER;
+        $this->locale = Locale::getDefault();
         $_SERVER["HTTP_HOST"] = "localhost";
         $_SERVER["REQUEST_URI"] = "/orders";
         $_SERVER["REQUEST_METHOD"] = HTTPRequestMethod::get;
@@ -52,6 +55,7 @@ final class DefaultAccessPolicyTest extends TestCase
     protected function tearDown(): void
     {
         $_SERVER = $this->server;
+        Locale::setDefault($this->locale);
         ObjectClass::$staticAssociatedValues = [];
         parent::tearDown();
     }
@@ -115,6 +119,19 @@ final class DefaultAccessPolicyTest extends TestCase
     {
         $this->expectException(UnauthorizedException::class);
         new DefaultAccessPolicy()->enforceAccess(new AccessProbeResponder(), $this->manager(false, new AuthenticationEvaluator()));
+    }
+
+    /** @throws ReflectionException */
+    #[Test]
+    public function theRefusalIsReadInTheLanguageOfTheApplication(): void
+    {
+        Locale::setDefault("es_MX");
+        try {
+            new DefaultAccessPolicy()->enforceAccess(new AccessProbeResponder(), $this->manager(false, new AuthenticationEvaluator()));
+            $this->fail("A rejected request must be refused.");
+        } catch (UnauthorizedException $exception) {
+            $this->assertSame("Acceso denegado: el evaluador " . AuthenticationEvaluator::class . " rechazó la solicitud.", $exception->error->localizedFailureReason);
+        }
     }
 
     /** @throws ReflectionException */

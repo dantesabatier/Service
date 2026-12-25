@@ -37,8 +37,7 @@ final class DefaultAccessPolicy extends AccessPolicy
         }
         $message = $failedEvaluator instanceof AccessEvaluator ? $failedEvaluator
                 |> human_readable_value(...)
-                |> (fn(string $x): string => sprintf("Access denied: evaluator %s rejected the request.", $x))
-                |> localized_string(...) : localized_string("Access denied: no evaluator allowed access.");
+                |> (fn(string $x): string => sprintf(localized_string("Access denied: evaluator %s rejected the request."), $x)) : localized_string("Access denied: no evaluator allowed access.");
         throw new UnauthorizedException($message);
     }
 }

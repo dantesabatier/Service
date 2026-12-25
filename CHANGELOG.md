@@ -7,6 +7,10 @@ onward.
 
 ## [Unreleased]
 
+### Fixed
+
+- The refusal that names the evaluator that rejected a request is translated. The name was put in the sentence before looking it up, so its translation was never found. It needs Foundation 1.4.1, which answers in the language of the application.
+
 ## [1.19.3] - 2026-12-24
 
 ### Changed

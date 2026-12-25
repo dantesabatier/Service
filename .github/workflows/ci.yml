@@ -21,7 +21,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: "8.5"
-          extensions: ctype, intl, mbstring, openssl, dom, curl, gettext, redis, memcached, apcu
+          extensions: ctype, intl, mbstring, openssl, dom, curl, redis, memcached, apcu
           ini-values: zend.assertions=1, apc.enable_cli=1
           coverage: none
 
@@ -46,7 +46,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: "8.5"
-          extensions: ctype, intl, mbstring, openssl, dom, curl, gettext, redis, memcached, apcu
+          extensions: ctype, intl, mbstring, openssl, dom, curl, redis, memcached, apcu
           ini-values: zend.assertions=1, apc.enable_cli=1
           coverage: none
 

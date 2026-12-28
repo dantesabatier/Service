@@ -7,6 +7,8 @@ onward.
 
 ## [Unreleased]
 
+## [1.20.3] - 2026-12-28
+
 ### Added
 
 - An application can replace the page of `/authorize` with its own. `OAuth\AuthorizationController` is no longer final: a subclass in `src/ViewControllers/`, with the same `#[Endpoint]`, is rendered from the application's `Resources/Authorize.php` and keeps the verification of the client, the sign-in and its limit of attempts, and the security headers. See *Replacing the page* in MCP.md.

@@ -161,7 +161,7 @@ final class AuthorizationController extends ViewController
             }
             parse_str((string)$this->request->url->query, $query);
             $body = $this->request->httpMethod === HTTPRequestMethod::post ? (array)$this->request->getParsedBody() : [];
-            return $this->parameters = new Dictionary([...$query, ...$body])->filter(fn(mixed $value): bool => is_string($value));
+            return $this->parameters = new Dictionary($query)->merging($body)->filter(fn(mixed $value): bool => is_string($value));
         }
     }
     private bool $isAuthorizationRequestResolved = false;
@@ -183,7 +183,7 @@ final class AuthorizationController extends ViewController
     }
     /** @var string|null Where the user is sent with the outcome, or null while there is a page to show. */
     private ?string $location = null {
-        get => $this->location ??= $this->authorizationRequest?->error === null ? null : $this->authorizationRequest->location(["error" => $this->authorizationRequest->error]);
+        get => $this->location ??= $this->authorizationRequest?->error === null ? null : $this->authorizationRequest->location(new Dictionary(["error" => $this->authorizationRequest->error]));
     }
     private ?string $retryAfter = null;
 
@@ -195,7 +195,7 @@ final class AuthorizationController extends ViewController
         if ($authorizationRequest === null || $this->location !== null) {
             return;
         }
-        $this->location = $this->parameters["decision"] === $this->denyDecision ? $authorizationRequest->location(["error" => "access_denied"]) : $this->signIn($authorizationRequest);
+        $this->location = $this->parameters["decision"] === $this->denyDecision ? $authorizationRequest->location(new Dictionary(["error" => "access_denied"])) : $this->signIn($authorizationRequest);
     }
 
     private function redirect(): string
@@ -237,6 +237,6 @@ final class AuthorizationController extends ViewController
         }
         $grant = new OAuthGrant($authorizationRequest->client->identifier, $user->username, OAuthCredentialVerifier::fingerprint($user), $authorizationRequest->resource);
         $authorization = new OAuthAuthorizationCode($grant, $authorizationRequest->redirectURI, $authorizationRequest->codeChallenge);
-        return $authorizationRequest->location(["code" => new OAuthAuthorizationCodeIssuer(Application::shared()->oauthStore)->issue($authorization)]);
+        return $authorizationRequest->location(new Dictionary(["code" => new OAuthAuthorizationCodeIssuer(Application::shared()->oauthStore)->issue($authorization)]));
     }
 }

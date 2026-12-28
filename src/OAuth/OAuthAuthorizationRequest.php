@@ -53,13 +53,12 @@ final class OAuthAuthorizationRequest
     }
 
     /**
-     * @param array<string, string> $result
+     * @param Dictionary<string> $result
      * @return string
      */
-    public function location(array $result): string
+    public function location(Dictionary $result): string
     {
-        $state = $this->parameters["state"];
-        $query = http_build_query([...$result, ...($state === null ? [] : ["state" => $state]), "iss" => $this->issuer]);
+        $query = http_build_query($result->merging($this->parameters->filter(fn(string $value, string $name): bool => $name === "state"))->merging(["iss" => $this->issuer])->array);
         return $this->redirectURI . (str_contains($this->redirectURI, "?") ? "&" : "?") . $query;
     }
 }

@@ -7,6 +7,8 @@ onward.
 
 ## [Unreleased]
 
+## [1.20.1] - 2026-12-28
+
 ### Changed
 
 - The home page and `/authorize` are light, in neutral colors that fit any application. The home page shows only what belongs to the application: its name, that it is running, its version and its copyright. It no longer describes the SDK, it answers in Spanish or English, and it leaves out what `Info.plist` does not declare. As before, a responder of the application at `/` replaces it.

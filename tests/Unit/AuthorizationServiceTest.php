@@ -128,6 +128,13 @@ final class AuthorizationServiceTest extends TestCase
 
     /** @throws Exception */
     #[Test]
+    public function aUserWithoutRolesHasNoAuthorizations(): void
+    {
+        $this->assertTrue($this->makeResolver()->resolve($this->makeUser(), $this->makeContext())->isEmpty);
+    }
+
+    /** @throws Exception */
+    #[Test]
     public function tokenScopeExactMatchGrantsAccessWithoutCacheLookup(): void
     {
         $service = $this->makeService($this->makeCache(null));

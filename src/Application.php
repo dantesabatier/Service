@@ -24,6 +24,8 @@ use Sabatier\Foundation\ObjectClass;
 use Sabatier\Foundation\ProcessInfo;
 use Sabatier\Foundation\Set;
 use Sabatier\Foundation\UserDefaults;
+use Sabatier\Service\OAuth\APCuOAuthStore;
+use Sabatier\Service\OAuth\OAuthStore;
 use Throwable;
 use function Sabatier\Foundation\fatal_error;
 use const Sabatier\CoreData\DeletedObjectsKey;
@@ -168,6 +170,10 @@ class Application extends Responder
     /** @var MCPSessionStore The storage backend used to persist MCP sessions established by the `initialize` handshake. Defaults to APCuMCPSessionStore. Override with a Redis store for multi-server deployments, where a session established on one server is otherwise unknown to the others. */
     public MCPSessionStore $mcpSessionStore {
         get => $this->mcpSessionStore ??= new APCuMCPSessionStore();
+    }
+    /** @var OAuthStore The storage backend of the authorizations granted to the clients that connect to `/mcp` through OAuth. Defaults to APCuOAuthStore. Override with a store shared by every server in multi-server deployments, where a code issued by one is otherwise unknown to the others. */
+    public OAuthStore $oauthStore {
+        get => $this->oauthStore ??= new APCuOAuthStore();
     }
     /** @var RateLimitInfo|null The rate limit state produced for the current request. Populated by enforceRateLimitIfNeeded() and consumed by RateLimitHeaderTransformer via the transformer context. */
     private(set) ?RateLimitInfo $rateLimitInfo = null;

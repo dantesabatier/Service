@@ -66,7 +66,7 @@ final class AuthenticationManagerChainTest extends TestCase
     }
 
     #[Test]
-    public function theRefreshChainIsShorterAndSkipsSessionAudienceAndAuthorization(): void
+    public function theRefreshChainIsShorterAndSkipsSessionAndAuthorization(): void
     {
         $this->assertSame([
             AuthenticationEvaluator::class,
@@ -74,6 +74,7 @@ final class AuthenticationManagerChainTest extends TestCase
             JSONWebTokenRefreshTimeEvaluator::class,
             JSONWebTokenEnabledEvaluator::class,
             JSONWebTokenVersionEvaluator::class,
+            JSONWebTokenAudienceEvaluator::class,
         ], $this->evaluatorClasses("/refresh"));
     }
 

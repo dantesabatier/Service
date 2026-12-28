@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 12:05-0600\n"
+"POT-Creation-Date: 2026-12-28 09:46-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -38,6 +38,7 @@ msgstr "El token de acceso ha expirado."
 msgid "Access token issuer is invalid."
 msgstr "El emisor del token de acceso no es válido."
 
+#, php-format
 msgid "Access denied: evaluator %s rejected the request."
 msgstr "Acceso denegado: el evaluador %s rechazó la solicitud."
 
@@ -150,3 +151,56 @@ msgstr "Debes iniciar sesión para realizar esta acción."
 #, php-format
 msgid "You don't have permission to %s \"%s\"."
 msgstr "No tienes permiso para la acción %s en \"%s\"."
+
+msgid "The connection cannot continue"
+msgstr "La conexión no puede continuar"
+
+#, php-format
+msgid "Too many attempts. Try again in %d min."
+msgstr "Demasiados intentos. Vuelve a intentarlo en %d min."
+
+msgid "The username or the password is not correct."
+msgstr "El usuario o la contraseña no son correctos."
+
+#, php-format
+msgid "%s wants to connect to %s"
+msgstr "%s quiere conectarse a %s"
+
+msgid "It will be able to see and change whatever your account can."
+msgstr "Podrá ver y cambiar todo lo que tu cuenta puede."
+
+msgid "It returns to a program on this device. Continue only if you have just started the connection from it."
+msgstr "Regresa a un programa de este dispositivo. Continúa solo si acabas de iniciar la conexión desde él."
+
+msgid "Application"
+msgstr "Aplicación"
+
+msgid "Returns to"
+msgstr "Regresa a"
+
+msgid "Username"
+msgstr "Usuario"
+
+msgid "Password"
+msgstr "Contraseña"
+
+msgid "Sign in and allow"
+msgstr "Iniciar sesión y permitir"
+
+msgid "Deny"
+msgstr "Rechazar"
+
+#, php-format
+msgid "The address to return to does not belong to %s."
+msgstr "La dirección de retorno no pertenece a %s."
+
+msgid "The application did not identify itself with a valid address."
+msgstr "La aplicación no se identificó con una dirección válida."
+
+#, php-format
+msgid "This server does not accept applications from %s."
+msgstr "Este servidor no acepta aplicaciones de %s."
+
+#, php-format
+msgid "The application could not be verified with %s. Try again in a few minutes."
+msgstr "No se pudo verificar la aplicación con %s. Inténtalo de nuevo en unos minutos."

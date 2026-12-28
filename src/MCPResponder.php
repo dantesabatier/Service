@@ -9,6 +9,7 @@ use Override;
 use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\Networking\HTTPRequestMethod;
 use Sabatier\Foundation\Networking\HTTPStatusCode;
+use Sabatier\Foundation\Set;
 use Sabatier\Service\MCP\DiscoverHandler;
 use Sabatier\Service\MCP\InitializeHandler;
 use Sabatier\Service\MCP\JSONRPCError;
@@ -34,9 +35,9 @@ use Sabatier\Service\MCP\Tools\ToolRegistry;
 use Sabatier\Service\MCP\ToolsCallHandler;
 use Sabatier\Service\MCP\ToolsListHandler;
 
-#[Endpoint("/mcp", [JSONRPCTransformer::class, JSONTransformer::class, MCPSessionTransformer::class])]
+#[Endpoint(MCPEndpointPath, [JSONRPCTransformer::class, JSONTransformer::class, MCPSessionTransformer::class])]
 /**
- * Endpoint that exposes the MCP protocol (GET/POST/DELETE).
+ * Endpoint that exposes the MCP protocol (POST/DELETE).
  *
  * Serves as the public entrypoint for MCP clients. Every request passes through
  * `MCPTransportGuard` before dispatch, which enforces the Streamable HTTP transport rules:
@@ -51,7 +52,7 @@ final class MCPResponder extends Responder
     /** @var ArrayClass<string> */
     #[Override]
     protected ArrayClass $allowedMethods {
-        get => new ArrayClass([HTTPRequestMethod::get, HTTPRequestMethod::post, HTTPRequestMethod::delete]);
+        get => new ArrayClass([HTTPRequestMethod::post, HTTPRequestMethod::delete]);
     }
     private ModelDescriptor $descriptor {
         get => $this->descriptor ??= new ModelDescriptor(new ModelSchemaExtractor($this->managedObjectContext, new AttributeSchemaFactory()), new VocabularyRepository(), new SchemaLocalizer(), new PredicateGuideFactory());
@@ -84,6 +85,14 @@ final class MCPResponder extends Responder
     protected ResponseTransformerContext $transformerContext {
         get => new ResponseTransformerContext($this->request, $this->cachePolicy, $this->corsPolicy, $this->securityHeadersPolicy, Application::shared()->rateLimitInfo, mcpSessionIdentifier: $this->initializeHandler->sessionIdentifier);
     }
+    /** @var Set<class-string<ResponseTransformer>> Read once the body is settled: an answer that carries none must not be wrapped in a JSON-RPC envelope, which a client would read as a malformed message. */
+    #[Override]
+    protected Set $transformers {
+        get => match ($this->statusCode) {
+            HTTPStatusCode::accepted, HTTPStatusCode::noContent => new Set(),
+            default => parent::$transformers::get()
+        };
+    }
     #[Override]
     protected mixed $data {
         get => $this->data ??= $this->handle();
@@ -103,6 +112,9 @@ final class MCPResponder extends Responder
         $result = $this->guard->enforce($request, $this->method()) ?? $this->dispatch($request);
         if ($result instanceof JSONRPCError && $result->statusCode !== null) {
             $this->statusCode = $result->statusCode;
+        }
+        if ($result === null && $request->httpMethod === HTTPRequestMethod::post) {
+            $this->statusCode = HTTPStatusCode::accepted;
         }
         return $result;
     }

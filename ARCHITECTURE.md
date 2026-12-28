@@ -300,10 +300,10 @@ For normal requests, the chain is:
 4. **`JSONWebTokenAccessTimeEvaluator`** — verifies `nbf ≤ now ≤ exp`.
 5. **`JSONWebTokenEnabledEvaluator`** — verifies the `enb` claim is `true`.
 6. **`JSONWebTokenVersionEvaluator`** — verifies the token's `ver` matches the user's current `refreshTokenVersion`. If the user has logged out or the token has been invalidated, this check fails.
-7. **`JSONWebTokenAudienceEvaluator`** — verifies a bearer token presented to `/mcp` carries the audience `MCP_TOKEN_AUDIENCE` names. Inert on every other path, and inert everywhere while that variable is unset.
+7. **`JSONWebTokenAudienceEvaluator`** — verifies a bearer token presented to `/mcp` carries the audience `MCP_TOKEN_AUDIENCE` names, and that one carrying it is presented nowhere else. Inert while that variable is unset.
 8. **`AuthorizationEvaluator`** — verifies the user has the required permission for the requested resource and HTTP method.
 
-For refresh requests, the chain is shorter: `AuthenticationEvaluator` → `JSONWebTokenScopeEvaluator(refresh)` → `JSONWebTokenRefreshTimeEvaluator` → `JSONWebTokenEnabledEvaluator` → `JSONWebTokenVersionEvaluator`. It accepts only a refresh-scoped token, and drops the session, audience and authorization checks — a token refresh is not a resource access and does not require a resource permission.
+For refresh requests, the chain is shorter: `AuthenticationEvaluator` → `JSONWebTokenScopeEvaluator(refresh)` → `JSONWebTokenRefreshTimeEvaluator` → `JSONWebTokenEnabledEvaluator` → `JSONWebTokenVersionEvaluator` → `JSONWebTokenAudienceEvaluator`. It accepts only a refresh-scoped token that was not issued for MCP, and drops the session and authorization checks — a token refresh is not a resource access and does not require a resource permission.
 
 `DefaultAccessPolicy` inspects which evaluator failed to decide between `401 Unauthorized` (authentication failure) and `403 Forbidden` (authorization failure). Any evaluator tagged as `AuthorizationAccessEvaluator` produces a 403; everything else produces a 401.
 
@@ -400,7 +400,7 @@ Application::shared()->securityHeadersPolicy = new SecurityHeadersPolicy(
 
 ## 12. MCP Server
 
-The MCP (Model Context Protocol) server exposes the application's data model as a JSON-RPC 2.0 tool catalogue that LLM agents can discover and invoke. It is available at `/mcp` and accepts `GET`, `POST` and `DELETE` — the three verbs the Streamable HTTP transport uses, `DELETE` being how a client ends the session its handshake established.
+The MCP (Model Context Protocol) server exposes the application's data model as a JSON-RPC 2.0 tool catalogue that LLM agents can discover and invoke. It is available at `/mcp` and accepts `POST` and `DELETE`, the latter being how a client ends the session its handshake established. `GET` is answered with `405`, because the server offers no event stream, and a notification with `202` and no body.
 
 ### Protocol
 
@@ -420,7 +420,15 @@ The session and protocol-version checks apply to handshake-era requests. A state
 
 The responder wraps every stateless result in `StatelessResult`, which adds `resultType` and the server info under `_meta`. A result marked `CacheableResult` also gets `ttlMs` and a private `cacheScope` from `MCPCacheHint`, which reads `MCP_CACHE_TTL` (seconds, default 3600).
 
-Independently of the guard, `JSONWebTokenAudienceEvaluator` in the access chain binds a token to this endpoint when `MCP_TOKEN_AUDIENCE` is set: only a bearer token carrying that audience reaches `/mcp`, so the credential a user receives by signing in to the application does not open MCP as a side effect. Note that the framework's own `/login` and `/refresh` issue tokens without an `aud` claim, so setting this variable closes `/mcp` to them — it is for deployments that mint MCP tokens through `JSONWebTokenIssuer::issue()` with an explicit audience.
+Independently of the guard, `JSONWebTokenAudienceEvaluator` in the access chain binds a token to this endpoint when `MCP_TOKEN_AUDIENCE` is set: only a bearer token carrying that audience reaches `/mcp`, so the credential a user receives by signing in to the application does not open MCP as a side effect. The binding holds the other way too: a token carrying that audience is refused by every other endpoint, `/login`, `/logout` and `/refresh` included, so a credential handed to an MCP client cannot be used on the REST API or exchanged for a general one. Note that the framework's own `/login` and `/refresh` issue tokens without an `aud` claim, so setting this variable closes `/mcp` to them — it is for deployments that mint MCP tokens through `JSONWebTokenIssuer::issue()` with an explicit audience.
+
+When that audience is the URL of the endpoint and `JWT_ISSUER` is a URL without a path, `OAuthConfiguration` enables the discovery a client needs to connect through OAuth. `ProtectedResourceMetadataResponder` serves `/.well-known/oauth-protected-resource`, also with the `/mcp` suffix (RFC 9728), and `AuthorizationServerMetadataResponder` serves `/.well-known/oauth-authorization-server` (RFC 8414), both without credentials. `ErrorResponder` answers a `401` on `/mcp` with a `Bearer` challenge carrying `resource_metadata`, plus `error="invalid_token"` when a token was presented. Clients identify themselves with a client ID metadata document; there is no `registration_endpoint`.
+
+`AuthorizationController` serves `/authorize`, the page where a user signs in and grants access, rendered from the framework's own `Resources/Authorize.php` whatever renderer the application uses. The client and its return address are settled first, and until they are, a problem is shown to the user and never sent anywhere. `OAuthClientResolver` reads the document at the `client_id`, only from a host in `MCP_OAUTH_CLIENT_HOSTS`, over HTTPS and without following redirections; `OAuthClient` accepts a return address the document registers, ignoring the port when it is the user's own device. From then on every outcome is answered at that address, with `state` and `iss`: an invalid request (`response_type`, an S256 `code_challenge` and a `resource` equal to the audience are required), a refusal, or a code. A sign-in verifies the password of an enabled account, calls `AuthenticationObserver::didLogin()` as `/login` does, and is limited to 10 attempts per address and username every 15 minutes, apart from the general rate limit and even when that one is disabled. `OAuthStore` keeps the code under its hash for 60 seconds and hands it over once; `Application::$oauthStore` defaults to APCu. The page cannot be framed.
+
+`TokenResponder` serves `/token` and `/revoke`. A code is exchanged by the client that asked for it, from the same return address and with the verifier of its challenge, for two credentials: an access token of `JWT_VALIDITY_TIME_INTERVAL` that carries the audience and the access scope alone, so it opens `/mcp` and cannot be renewed at `/refresh`, and an opaque refresh token. The refresh token renews a grant, `OAuthGrant`, that ends after 30 days without use. Each renewal replaces the token, resolves the permissions again, and ends the grant when the account is disabled, its password changed, or its client is no longer in `MCP_OAUTH_CLIENT_HOSTS`. A token already replaced ends the grant too, and so does a code presented twice: either may have been stolen. `/revoke` ends a grant by its refresh token; an access token already issued lives until it expires. `/logout` invalidates that access token but not the grant, so a connected client renews it and stays connected. Errors are those of RFC 6749.
+
+`OAuthStore` keeps grants and codes, under hashes that are of no use to whoever reads them. `APCuOAuthStore` loses them when PHP restarts, and every client has to connect again; `RedisOAuthStore` shares them between servers and keeps them as long as Redis does.
 
 Eight methods are dispatched:
 
@@ -599,7 +607,7 @@ ViewController::$rendererClass = LatteRenderer::class;
 
 The default renderer uses PHP's native `include` mechanism. Any renderer that implements the `Renderer` interface can be substituted.
 
-Templates are resolved from the `Renderer`'s associated `Bundle`. `HomeController` uses the framework's own bundle; custom `ViewController` subclasses use `Bundle::main()` by default, or a custom bundle if `$bundle` is overridden.
+Templates are resolved from the `Renderer`'s associated `Bundle`. `HomeController` and `AuthorizationController` use the framework's own bundle, and override `$renderer` because their templates are PHP whatever `$rendererClass` says; custom `ViewController` subclasses use `Bundle::main()` by default, or a custom bundle if `$bundle` is overridden.
 
 ---
 
@@ -679,7 +687,7 @@ The delegate receives four lifecycle callbacks:
 - **`applicationWillTerminate`** — called by the PHP shutdown handler on a clean exit.
 - **`applicationDidCrash`** — called when a fatal PHP error is caught by the shutdown handler, before the error response is emitted.
 
-Application-wide policies and stores — `$corsPolicy`, `$accessPolicy`, `$securityHeadersPolicy`, `$cachePolicy`, `$rateLimitPolicy`, `$idempotencyPolicy`, `$staticResourcePolicy`, `$fileTransferPolicy`, `$rateLimitStore`, `$idempotencyStore`, `$mcpSessionStore`, `$authorizationCache` and `$authorizationPersistentCache` — are public properties on `Application`. They can be reassigned in `applicationWillFinishLaunching` to replace defaults used after that callback; CORS needed by preflight is the timing exception described above.
+Application-wide policies and stores — `$corsPolicy`, `$accessPolicy`, `$securityHeadersPolicy`, `$cachePolicy`, `$rateLimitPolicy`, `$idempotencyPolicy`, `$staticResourcePolicy`, `$fileTransferPolicy`, `$rateLimitStore`, `$idempotencyStore`, `$mcpSessionStore`, `$oauthStore`, `$authorizationCache` and `$authorizationPersistentCache` — are public properties on `Application`. They can be reassigned in `applicationWillFinishLaunching` to replace defaults used after that callback; CORS needed by preflight is the timing exception described above.
 
 ---
 
@@ -734,6 +742,8 @@ The tables below name the **PHP constants** the framework declares for each sett
 |-----------------------------------|-------------------------------|-----------------------------------------------------------------|
 | `MCPServerNameKey`                | `MCP Server`                  | Server name reported in `initialize` and stateless results.     |
 | `MCPServerVersionKey`             | the framework's version       | Server version reported in `initialize` and stateless results.  |
+| `MCPTokenAudienceKey`             | —                             | Audience a token must carry to open `/mcp`; as a URL, enables OAuth discovery. |
+| `MCPOAuthClientHostsKey`          | `claude.ai,chatgpt.com,opencode.ai` | Hosts whose applications may connect through OAuth.       |
 | `MCPCacheTTLKey`                  | `3600`                        | Seconds a client may reuse a cacheable stateless result.        |
 | `MCPInstructionsFilenameKey`      | `mcp_instructions.txt`        | Localised instructions file for the LLM.                        |
 | `MCPVocabularyFilenameKey`        | `mcp_vocabulary.json`         | Localised schema vocabulary file.                               |

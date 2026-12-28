@@ -53,7 +53,9 @@ const MCPSessionTTLDefault = 3600;
 const MCPCacheTTLKey = "MCP_CACHE_TTL";
 /** @var int Default lifetime of a cacheable stateless result, in seconds, when the environment variable is not set. */
 const MCPCacheTTLDefault = 3600;
-/** @var string Environment variable key for the audience claim a token must carry to reach the MCP endpoint. Leave unset to accept any audience. */
+/** @var string Path of the MCP endpoint. */
+const MCPEndpointPath = "/mcp";
+/** @var string Environment variable key for the audience claim a token must carry to reach the MCP endpoint, and that keeps it from reaching any other. Leave unset to accept any audience. */
 const MCPTokenAudienceKey = "MCP_TOKEN_AUDIENCE";
 /** @var string Environment variable key for the bundle resource filename of the domain vocabulary used to localize the model schema. */
 const MCPVocabularyFilenameKey = "MCP_VOCABULARY_FILENAME";

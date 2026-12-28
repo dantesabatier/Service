@@ -38,6 +38,58 @@ In the stateless era the client also honours `x-mcp-header`. When a tool's input
 
 The era chosen is kept for the client's lifetime. Passing a handshake-era `requestedProtocolVersion` skips the probe and requests that revision through `initialize`. It accepts answers sent as JSON or as an event stream, works with or without an `Mcp-Session-Id`, and follows `tools/list` pagination. It does not resume a stream with `Last-Event-ID`, and it does not answer requests a server sends inside one: it declares no client capabilities, so a server has no reason to ask it for sampling or elicitation. A tool result's content that is not text reaches the model as a marker naming what was omitted.
 
+## Connecting a client
+
+A user connects an MCP client the way they connect any other service: they give it the address of `/mcp`, the browser opens a page of the application where they sign in with their own username and password and approve the connection, and the client stays connected. Nothing is pasted into a configuration file, and the client acts with that user's permissions.
+
+### What the application needs
+
+Three environment variables, which may already be set. There is nothing to add to the frontend:
+
+| Variable             | Value                                                                                                              |
+|----------------------|--------------------------------------------------------------------------------------------------------------------|
+| `JWT_PRIVATE_KEY`    | The key that signs the tokens.                                                                                     |
+| `JWT_ISSUER`         | The address of the backend, without a path: `https://api.example.com`.                                             |
+| `MCP_TOKEN_AUDIENCE` | The address of the endpoint, exactly as the user gives it to the client: `https://api.example.com/mcp`.            |
+
+Use `https` anywhere but on `localhost`, because the user types a password on that page. To check the configuration, open `/.well-known/oauth-protected-resource/mcp`: it answers a JSON document when the variables are right and `404` when they are not. The web server has to pass the `/.well-known/` paths to the application, as it does any other.
+
+Two more things decide whether the connection works and lasts:
+
+- **The user's role needs an authorization for `mcp`**, as it does for any endpoint. Without it the user can sign in, but every call is answered with `403`.
+- **Where the connections are kept.** The default store is APCu, which loses them when PHP restarts, and every user has to connect again. An application with Redis assigns the other one in its delegate: `Application::shared()->oauthStore = new RedisOAuthStore();`. With several servers it is required.
+
+`MCP_TOKEN_AUDIENCE` also closes the endpoint to tokens issued without that audience. Before setting it, reissue the long-lived tokens in use with the audience, the third argument of `JSONWebTokenIssuer::issue()`. Those tokens keep working beside the connections described here.
+
+### From each client
+
+| Client         | How                                                                                                       |
+|----------------|-----------------------------------------------------------------------------------------------------------|
+| Claude Code    | `claude mcp add --transport http example https://api.example.com/mcp`, then `claude mcp login example`    |
+| Codex          | `codex mcp add example --url https://api.example.com/mcp`, then `codex mcp login example`                 |
+| OpenCode       | `opencode mcp add example --url https://api.example.com/mcp`, then `opencode mcp auth example`            |
+| Claude, ChatGPT | Add a custom connector with the address of the endpoint. They connect from their own servers, so the address has to be public: `localhost` works only with the three above. |
+
+Only applications published by the hosts in `MCP_OAUTH_CLIENT_HOSTS` may connect, `claude.ai,chatgpt.com,opencode.ai` by default. The client identifies itself with the address of a document on one of those hosts, which the server reads over the network when the user connects. There is no dynamic registration: a client that offers nothing else cannot connect this way and still needs a token.
+
+### How long it lasts
+
+The access token lasts `JWT_VALIDITY_TIME_INTERVAL` and the client renews it on its own. The connection ends, and the client asks the user to sign in again, when:
+
+- 30 days pass without the client renewing it.
+- The user's password changes or the account is disabled.
+- The client revokes it, or a refresh token that was already replaced is presented again.
+- The client's host is taken out of `MCP_OAUTH_CLIENT_HOSTS`, or `MCP_TOKEN_AUDIENCE` changes.
+
+Logging out of the application does not end it. A change of roles does not either: it applies from the next renewal.
+
+### When a client does not connect
+
+- **`403` on every call** — the role has no authorization for `mcp`.
+- **"This server does not accept applications from …"** — the host is missing from `MCP_OAUTH_CLIENT_HOSTS`.
+- **"The application could not be verified with …"** — the server could not read the client's document. It needs outgoing access to that host.
+- **`429`** — discovery, sign-in and renewal carry no user, so they count against `RATE_LIMIT_MAX_REQUESTS_IP`, 30 a minute per address by default. Opening several clients at once from one address can exhaust it, as can hosted clients, whose users share addresses. Sign-in has a limit of its own: 10 attempts every 15 minutes for each username and address, successful ones included.
+
 ## Conventions
 
 These hold across every tool:

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 12:05-0600\n"
+"POT-Creation-Date: 2026-12-28 09:46-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -146,4 +146,61 @@ msgstr ""
 
 #, php-format
 msgid "You don't have permission to %s \"%s\"."
+msgstr ""
+
+#, php-format
+msgid "Access denied: evaluator %s rejected the request."
+msgstr ""
+
+msgid "The connection cannot continue"
+msgstr ""
+
+#, php-format
+msgid "Too many attempts. Try again in %d min."
+msgstr ""
+
+msgid "The username or the password is not correct."
+msgstr ""
+
+#, php-format
+msgid "%s wants to connect to %s"
+msgstr ""
+
+msgid "It will be able to see and change whatever your account can."
+msgstr ""
+
+msgid "It returns to a program on this device. Continue only if you have just started the connection from it."
+msgstr ""
+
+msgid "Application"
+msgstr ""
+
+msgid "Returns to"
+msgstr ""
+
+msgid "Username"
+msgstr ""
+
+msgid "Password"
+msgstr ""
+
+msgid "Sign in and allow"
+msgstr ""
+
+msgid "Deny"
+msgstr ""
+
+#, php-format
+msgid "The address to return to does not belong to %s."
+msgstr ""
+
+msgid "The application did not identify itself with a valid address."
+msgstr ""
+
+#, php-format
+msgid "This server does not accept applications from %s."
+msgstr ""
+
+#, php-format
+msgid "The application could not be verified with %s. Try again in a few minutes."
 msgstr ""

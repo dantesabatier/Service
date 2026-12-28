@@ -62,6 +62,7 @@
       "src/JSONWebTokenConstants.php",
       "src/JSONWebTokenErrorCodes.php",
       "src/MCPConstants.php",
+      "src/OAuthConstants.php",
       "src/MCP/JSONRPCConstants.php",
       "src/MCP/JSONRPCErrorCodes.php",
       "src/RateLimitConstants.php",

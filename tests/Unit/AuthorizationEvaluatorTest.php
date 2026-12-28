@@ -24,6 +24,8 @@ use Sabatier\Service\AccessEvaluationContext;
 use Sabatier\Service\Authentication;
 use Sabatier\Service\AuthenticationScheme;
 use Sabatier\Service\Authorizable;
+use Sabatier\Service\AuthorizableRole;
+use Sabatier\Service\Authorization;
 use Sabatier\Service\AuthorizationEvaluator;
 use Sabatier\Service\AuthorizationResolver;
 use Sabatier\Service\AuthorizationScope;
@@ -85,11 +87,18 @@ final class AuthorizationEvaluatorTest extends TestCase
     {
         // The model behind this service declares no Authorization entity, so the lookup raises once it gets there. Reaching that point is what shows the method mapped onto an AuthorizationType rather than being refused as unsupported.
         try {
-            new AuthorizationEvaluator()->evaluate($this->context($method, "/Order", $this->user()));
+            new AuthorizationEvaluator()->evaluate($this->context($method, "/Order", $this->user(new Set([$this->role()]))));
             $this->fail("The evaluator must reach the authorization lookup.");
         } catch (InternalInconsistencyException $exception) {
             $this->assertStringContainsString("No implementor found", (string)$exception->error->localizedFailureReason);
         }
+    }
+
+    /** @throws Exception */
+    #[Test]
+    public function aUserWithoutRolesIsDeniedWithoutALookup(): void
+    {
+        $this->assertFalse(new AuthorizationEvaluator()->evaluate($this->context(HTTPRequestMethod::get, "/Order", $this->user())));
     }
 
     /** @throws Exception */
@@ -176,14 +185,31 @@ final class AuthorizationEvaluatorTest extends TestCase
         return $authentication;
     }
 
-    private function user(): Authorizable
+    private function role(): AuthorizableRole
     {
-        return new class implements Authorizable {
+        return new class implements AuthorizableRole {
+            public string $name { get => "Sales"; }
+            /** @var Set<Authorization> */
+            public Set $authorizations { get => new Set(); }
+        };
+    }
+
+    /**
+     * @param Set<AuthorizableRole> $roles
+     * @return Authorizable
+     */
+    private function user(Set $roles = new Set()): Authorizable
+    {
+        return new class ($roles) implements Authorizable {
             public string $username { get => "ada"; }
             public ?string $password { get => null; }
             public bool $isEnabled { get => true; }
             public int $refreshTokenVersion { get => 1; set {} }
-            public Set $roles { get => new Set(); }
+
+            /** @param Set<AuthorizableRole> $roles */
+            public function __construct(public Set $roles)
+            {
+            }
 
             #[Override]
             public function isEqual(mixed $other): bool

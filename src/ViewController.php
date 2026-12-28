@@ -39,6 +39,8 @@ use const Sabatier\Foundation\kCFBundleNameKey;
  * ViewController::$rendererClass = LatteRenderer::class;
  * </code>
  *
+ * Override the `$renderer` hook instead to change it for a single controller, such as one whose template belongs to a library.
+ *
  * All subclasses must be annotated with `#[Endpoint]`.
  *
  * @see Endpoint
@@ -61,7 +63,7 @@ abstract class ViewController extends Responder
             }
             $this->isViewLoaded = true;
             $this->viewWillLoad();
-            $this->view = new View($this->name, $this->context, new self::$rendererClass($this->bundle));
+            $this->view = new View($this->name, $this->context, $this->renderer);
             $this->viewDidLoad();
             return $this->view;
         }
@@ -80,6 +82,10 @@ abstract class ViewController extends Responder
     /** @var Bundle The view controller's template bundle if it exists. */
     public Bundle $bundle {
         get => $this->bundle ??= Bundle::main();
+    }
+    /** @var Renderer The renderer of the view, an instance of {@see ViewController::$rendererClass} by default. Override it for a template that only one renderer can read. */
+    protected Renderer $renderer {
+        get => $this->renderer ??= new self::$rendererClass($this->bundle);
     }
     /** @var string|null A localized string that represents the view this controller manages. */
     #[Outlet]

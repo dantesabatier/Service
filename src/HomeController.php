@@ -30,6 +30,11 @@ final class HomeController extends ViewController
     public Bundle $bundle {
         get => $this->bundle ??= Bundle::bundleForClass(self::class);
     }
+    /** @var Renderer The template belongs to the framework, so the renderer the application chose for its own does not apply. */
+    #[Override]
+    protected Renderer $renderer {
+        get => $this->renderer ??= new Renderer($this->bundle);
+    }
     #[Outlet]
     #[Override]
     public ?string $title {

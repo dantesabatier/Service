@@ -36,6 +36,10 @@ final class UsersFixture
     public function delete(): void {}
 }
 
+#[Endpoint("/catalog", transformers: [JSONTransformer::class])]
+#[Endpoint("/catalog/all", transformers: [JSONTransformer::class])]
+final class CatalogFixture {}
+
 final class NoAttributeFixture {}
 
 final class ResponderResolutionTest extends TestCase
@@ -45,6 +49,14 @@ final class ResponderResolutionTest extends TestCase
     {
         $r = new ResponderResolution(ProductsFixture::class, "/products");
         $this->assertTrue($r->matches);
+    }
+
+    #[Test]
+    public function everyRepeatedEndpointMatches(): void
+    {
+        $this->assertTrue(new ResponderResolution(CatalogFixture::class, "/catalog")->matches);
+        $this->assertTrue(new ResponderResolution(CatalogFixture::class, "/catalog/all")->matches);
+        $this->assertFalse(new ResponderResolution(CatalogFixture::class, "/catalog/other")->matches);
     }
 
     #[Test]

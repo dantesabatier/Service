@@ -48,6 +48,9 @@ final class AuthorizationResolver
     #[NoDiscard]
     public function resolve(Authorizable $authorizable, ManagedObjectContext $context): ArrayClass
     {
+        if ($authorizable->roles->isEmpty) {
+            return new ArrayClass();
+        }
         /** @var FetchRequest<Authorization> $fetchRequest */
         $fetchRequest = $this->authorizationClass::fetchRequest();
         $fetchRequest->predicate = new ComparisonPredicate(Expression::expressionForKeyPath("roles.name"), Expression::expressionForConstantValue($authorizable->roles->map(fn(AuthorizableRole $role): string => $role->name)), PredicateOperatorType::in, ComparisonPredicateModifier::any);

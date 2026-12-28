@@ -42,6 +42,15 @@ final class JSONWebTokenIssuerTest extends TestCase
         $this->assertNull($payload->authorizationScopes);
     }
 
+    /** @throws Exception */
+    #[Test]
+    public function aUserWithoutRolesGetsNoAuthorizationScopes(): void
+    {
+        // Built without its constructor, the scope builder would fail if it looked for authorizations.
+        $builder = new ReflectionClass(AuthorizationScopeBuilder::class)->newInstanceWithoutConstructor();
+        $this->assertTrue($builder->build($this->user(), new ReflectionClass(ManagedObjectContext::class)->newInstanceWithoutConstructor())->isEmpty);
+    }
+
     private function user(): Authorizable
     {
         return new class implements Authorizable {

@@ -9,6 +9,7 @@ use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
 use Sabatier\Foundation\Bundle;
 use Sabatier\Foundation\ObjectClass;
+use Sabatier\Service\HomeController;
 use Sabatier\Service\Outlet;
 use Sabatier\Service\Renderer;
 use Sabatier\Service\ViewController;
@@ -143,6 +144,19 @@ final class ViewControllerTest extends TestCase
     public function theRendererIsSwappableForTheWholeApplication(): void
     {
         $this->assertSame(Renderer::class, ViewController::$rendererClass);
+    }
+
+    #[Test]
+    public function aControllerMayKeepItsOwnRenderer(): void
+    {
+        $rendererClass = ViewController::$rendererClass;
+        ViewController::$rendererClass = get_class(new class (Bundle::main()) extends Renderer {});
+        try {
+            $this->assertInstanceOf(ViewController::$rendererClass, new OutletProbeViewController()->view->renderer);
+            $this->assertSame(Renderer::class, get_class(new HomeController()->view->renderer));
+        } finally {
+            ViewController::$rendererClass = $rendererClass;
+        }
     }
 
     private function templateName(ViewController $controller): string

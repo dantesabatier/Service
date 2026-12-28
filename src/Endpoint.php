@@ -7,9 +7,9 @@ namespace Sabatier\Service;
 use Attribute;
 
 /**
- * An attribute to designate a class as an endpoint for an HTTP request.
+ * An attribute to designate a class as an endpoint for an HTTP request. Repeat it to serve the same endpoint at several paths.
  */
-#[Attribute(Attribute::TARGET_CLASS)]
+#[Attribute(Attribute::TARGET_CLASS | Attribute::IS_REPEATABLE)]
 final readonly class Endpoint
 {
     /**

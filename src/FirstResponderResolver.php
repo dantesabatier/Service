@@ -12,6 +12,10 @@ use Sabatier\Foundation\DirectoryEnumerationOptions;
 use Sabatier\Foundation\FileManager;
 use Sabatier\Foundation\FlattenSequence;
 use Sabatier\Foundation\URL;
+use Sabatier\Service\OAuth\AuthorizationController;
+use Sabatier\Service\OAuth\AuthorizationServerMetadataResponder;
+use Sabatier\Service\OAuth\ProtectedResourceMetadataResponder;
+use Sabatier\Service\OAuth\TokenResponder;
 use function Sabatier\Foundation\localized_string;
 use function Sabatier\Foundation\string_is_equal;
 
@@ -136,7 +140,7 @@ final class FirstResponderResolver
 
     private function initialResponder(): ?Responder
     {
-        return $this->mergeResponderChains($this->customResponder(), $this->buildResponderChain(new ArrayClass([$this->defaultResponder, new PersistentSpace(), new PersistentHistoryResponder(), new ResourceManager(), new Preferences(), new Uploader(), new Downloader(), new MCPResponder(), new HomeController()])));
+        return $this->mergeResponderChains($this->customResponder(), $this->buildResponderChain(new ArrayClass([$this->defaultResponder, new ProtectedResourceMetadataResponder(), new AuthorizationServerMetadataResponder(), new AuthorizationController(), new TokenResponder(), new PersistentSpace(), new PersistentHistoryResponder(), new ResourceManager(), new Preferences(), new Uploader(), new Downloader(), new MCPResponder(), new HomeController()])));
     }
 
     private function findFirstResponder(): Responder

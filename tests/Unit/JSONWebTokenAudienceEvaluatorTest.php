@@ -22,15 +22,6 @@ use Sabatier\Service\JSONWebTokenPayload;
 use Sabatier\Service\Request;
 use const Sabatier\Service\MCPTokenAudienceKey;
 
-/**
- * The audience binds a token to the resource it was issued for. Without it, the token a user
- * receives by signing in to the application opens MCP as well, because nothing distinguishes
- * it from one deliberately issued for that purpose.
- *
- * The evaluator stays inert until an audience is configured, so the code can ship before the
- * tokens that carry one exist. Once configured it is required outright: a token without the
- * claim stops reaching MCP.
- */
 final class JSONWebTokenAudienceEvaluatorTest extends TestCase
 {
     private const string requiredAudience = "raya.mcp";
@@ -137,6 +128,39 @@ final class JSONWebTokenAudienceEvaluatorTest extends TestCase
     public function otherEndpointsAreUnaffected(): void
     {
         $this->assertTrue(new JSONWebTokenAudienceEvaluator()->evaluate($this->context("/Capacity/Committed", $this->bearerWithAudience(null), self::requiredAudience)));
+    }
+
+    /** @throws Exception */
+    #[Test]
+    public function aTokenIssuedForMCPOpensNoOtherEndpoint(): void
+    {
+        foreach (["/Order", "/login", "/logout", "/refresh", "/history"] as $path) {
+            $this->assertFalse(new JSONWebTokenAudienceEvaluator()->evaluate($this->context($path, $this->bearerWithAudience(self::requiredAudience), self::requiredAudience)), $path);
+        }
+    }
+
+    /** @throws Exception */
+    #[Test]
+    public function aPathThatOnlyBeginsLikeTheEndpointIsAnotherResource(): void
+    {
+        foreach (["/mcp/Order", "/mcpReports"] as $path) {
+            $this->assertFalse(new JSONWebTokenAudienceEvaluator()->evaluate($this->context($path, $this->bearerWithAudience(self::requiredAudience), self::requiredAudience)), $path);
+            $this->assertTrue(new JSONWebTokenAudienceEvaluator()->evaluate($this->context($path, $this->bearerWithAudience(null), self::requiredAudience)), $path);
+        }
+    }
+
+    /** @throws Exception */
+    #[Test]
+    public function anAudienceTheApplicationUsesForItselfIsLeftToIt(): void
+    {
+        $this->assertTrue(new JSONWebTokenAudienceEvaluator()->evaluate($this->context("/Order", $this->bearerWithAudience("some.other.resource"), self::requiredAudience)));
+    }
+
+    /** @throws Exception */
+    #[Test]
+    public function anUnconfiguredAudienceLeavesEveryEndpointOpen(): void
+    {
+        $this->assertTrue(new JSONWebTokenAudienceEvaluator()->evaluate($this->context("/Order", $this->bearerWithAudience(self::requiredAudience), "")));
     }
 
     /** @throws Exception */

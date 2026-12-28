@@ -24,8 +24,10 @@ use Sabatier\Service\Response;
 use Sabatier\Service\TooManyRequestsException;
 use Sabatier\Service\UnauthorizedException;
 use Throwable;
+use const Sabatier\Service\JWTIssuerEnvironmentKey;
 use const Sabatier\Service\JWTPrivateKey;
 use const Sabatier\Service\JWTRefreshValidityTimeIntervalKey;
+use const Sabatier\Service\MCPTokenAudienceKey;
 
 final class ErrorResponderTest extends TestCase
 {
@@ -123,6 +125,25 @@ final class ErrorResponderTest extends TestCase
     }
 
     #[Test]
+    public function theMCPEndpointPointsAClientWithoutCredentialsToItsMetadata(): void
+    {
+        $this->assertSame("Bearer resource_metadata=\"https://api.example.com/.well-known/oauth-protected-resource/mcp\"", $this->challengeWithOAuth("/mcp"));
+    }
+
+    #[Test]
+    public function theMCPEndpointTellsARefusedTokenFromAnAbsentOne(): void
+    {
+        $_SERVER["HTTP_AUTHORIZATION"] = "Bearer expired.token.here";
+        $this->assertSame("Bearer error=\"invalid_token\", resource_metadata=\"https://api.example.com/.well-known/oauth-protected-resource/mcp\"", $this->challengeWithOAuth("/mcp"));
+    }
+
+    #[Test]
+    public function theOtherEndpointsKeepTheirChallenge(): void
+    {
+        $this->assertStringNotContainsString("resource_metadata", $this->challengeWithOAuth("/orders"));
+    }
+
+    #[Test]
     public function aBearerCredentialIsChallengedWithBearerAndTheFailureReason(): void
     {
         $_SERVER["HTTP_AUTHORIZATION"] = "Bearer expired.token.here";
@@ -182,6 +203,18 @@ final class ErrorResponderTest extends TestCase
     public function theResponseIsServedAsJSON(): void
     {
         $this->assertStringContainsString("application/json", (string)$this->respondTo(new NotFoundException("gone"))->allHeaderFields["Content-Type"]);
+    }
+
+    private function challengeWithOAuth(string $path): string
+    {
+        $_SERVER["REQUEST_URI"] = $path;
+        $environment = ProcessInfo::processInfo()->environment;
+        $environment->merge([JWTPrivateKey => "a-secret-long-enough-to-sign-the-tokens", JWTIssuerEnvironmentKey => "https://api.example.com", MCPTokenAudienceKey => "https://api.example.com/mcp"]);
+        try {
+            return (string)$this->respondTo(new UnauthorizedException("sign in"))->allHeaderFields["WWW-Authenticate"];
+        } finally {
+            unset($environment[JWTPrivateKey], $environment[JWTIssuerEnvironmentKey], $environment[MCPTokenAudienceKey]);
+        }
     }
 
     private function respondTo(Throwable $throwable): Response

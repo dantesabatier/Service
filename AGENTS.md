@@ -109,7 +109,7 @@ JWT codecs: `JSONWebTokenHS256EncoderStrategy`, `JSONWebTokenRS256DecoderStrateg
 Default evaluator chain (AND short-circuit):
 `SessionAuthenticationEvaluator` → `AuthenticationEvaluator` → `JSONWebTokenScopeEvaluator(access)` → `JSONWebTokenAccessTimeEvaluator` → `JSONWebTokenEnabledEvaluator` → `JSONWebTokenVersionEvaluator` → `JSONWebTokenAudienceEvaluator` → `AuthorizationEvaluator`
 
-The `/refresh` chain is shorter and different, not a subset: `AuthenticationEvaluator` → `JSONWebTokenScopeEvaluator(refresh)` → `JSONWebTokenRefreshTimeEvaluator` → `JSONWebTokenEnabledEvaluator` → `JSONWebTokenVersionEvaluator`.
+The `/refresh` chain is shorter and different, not a subset: `AuthenticationEvaluator` → `JSONWebTokenScopeEvaluator(refresh)` → `JSONWebTokenRefreshTimeEvaluator` → `JSONWebTokenEnabledEvaluator` → `JSONWebTokenVersionEvaluator` → `JSONWebTokenAudienceEvaluator`.
 
 Field-level security: `#[Readable]` / `#[Writable]` on managed object properties. `#[Owner]` marks ownership; `OwnershipService` enforces on PATCH/DELETE.
 

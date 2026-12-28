@@ -7,10 +7,29 @@ onward.
 
 ## [Unreleased]
 
+### Added
+
+- `/mcp` can be discovered by a client that connects through OAuth. With `JWT_PRIVATE_KEY`, a `JWT_ISSUER` without a path and an `MCP_TOKEN_AUDIENCE` that is the URL of the endpoint, `/.well-known/oauth-protected-resource` (also with the `/mcp` suffix) and `/.well-known/oauth-authorization-server` answer without credentials, and the `401` of `/mcp` names the first in `resource_metadata`. An audience that is only a label leaves everything as it was.
+- `/authorize` is where a user signs in and lets an MCP client connect. It verifies the client, shows its name and where it returns, and gives it a code that is valid once and for 60 seconds. It is served under the same configuration as the metadata, calls `didLogin()` as `/login` does, and needs nothing in the application's own frontend.
+- `/token` exchanges that code for an access token that opens `/mcp` alone and lasts `JWT_VALIDITY_TIME_INTERVAL`, plus a refresh token that is replaced on each use. The client stays connected while it renews at least every 30 days, and until the password changes, the account is disabled or a refresh token already replaced is presented. `/logout` does not disconnect it. `/revoke` does.
+- `MCP_OAUTH_CLIENT_HOSTS` lists the hosts whose applications may connect. The default is `claude.ai,chatgpt.com,opencode.ai`.
+- `Application::$oauthStore` keeps what users grant to those clients. The default, `APCuOAuthStore`, disconnects them when PHP restarts; `RedisOAuthStore` keeps them and is shared by several servers.
+- `#[Endpoint]` can be repeated to serve one responder at several paths.
+- `ViewController::$renderer` can be overridden to render one controller with a renderer other than `ViewController::$rendererClass`.
+
+### Security
+
+- **Breaking.** With `MCP_TOKEN_AUDIENCE` set, a token carrying that audience opens `/mcp` and nothing else. It was also accepted by the rest of the API, and by `/login` and `/refresh`, which exchanged it for a token without audience. A client that uses its MCP token on another endpoint needs one issued without the audience. Nothing changes while the variable is unset.
+
 ### Fixed
 
 - `update` can clear a value: a field sent as `null` inside `values` reaches the row. The clients of `LLMAgent` dropped it when reading the call, so the model was told that something had been done that had not. An argument that is itself `null` is still one left out.
 - `create` and `update` accept `values` written as the JSON text of an object, which some models send, and refuse anything else with a message that lets the model correct it.
+- The audience is required on `/mcp` alone, not on every path that begins that way: `/mcp/Order` or `/mcpReports` no longer refuse a token of the application.
+- `/mcp` answers a notification with `202` and no body, and the end of a session with `204` and no body, as the protocol asks. Both carried an empty JSON-RPC envelope, which made Codex give up right after connecting, without any tool.
+- The home page of the framework is rendered in an application that sets `ViewController::$rendererClass`. Its template was handed to that renderer, which could not find it.
+- `/mcp` answers `GET` with `405`: it offers no event stream. It answered `200` with a parse error.
+- A user without roles is answered with `403` where the endpoint requires a permission, and can sign in. The query for their permissions failed, and `/login` and every protected endpoint answered `500`.
 
 ## [1.19.4] - 2026-12-24
 

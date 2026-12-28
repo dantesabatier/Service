@@ -41,6 +41,9 @@ final class AuthorizationScopeBuilder
      */
     public function build(Authorizable $subject, ManagedObjectContext $context): ArrayClass
     {
+        if ($subject->roles->isEmpty) {
+            return new ArrayClass();
+        }
         /** @var FetchRequest<Authorization> $fetchRequest */
         $fetchRequest = $this->authorizationClass::fetchRequest();
         $fetchRequest->predicate = CompoundPredicate::andPredicateWithSubpredicates(new ArrayClass([new ComparisonPredicate(Expression::expressionForKeyPath("roles.name"), Expression::expressionForConstantValue($subject->roles->map(fn(AuthorizableRole $role): string => $role->name)), PredicateOperatorType::in, ComparisonPredicateModifier::any)]));

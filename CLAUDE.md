@@ -22,7 +22,7 @@ The framework has a PHPUnit suite under `tests/` (`tests/Unit`, `tests/Integrati
 
 ## Architecture
 
-`sabatier/service` is the application and HTTP layer of the PHP 8.5+ Sabatier SDK. The complete SDK is formed by Foundation, CoreData and Service. Most Service source files live flat in `src/`. The exceptions are `src/MCP/`, a self-contained subsystem with its own subdirectories (`Tools/`, `Response/`, `Schema/`), and `src/Jobs/`, which holds the scheduled-job base class and its resolver/registry.
+`sabatier/service` is the application and HTTP layer of the PHP 8.5+ Sabatier SDK. The complete SDK is formed by Foundation, CoreData and Service. Most Service source files live flat in `src/`. The exceptions are `src/MCP/`, a self-contained subsystem with its own subdirectories (`Tools/`, `Response/`, `Schema/`), `src/Jobs/`, which holds the scheduled-job base class and its resolver/registry, and `src/OAuth/`, the authorization server an MCP client connects through: its discovery documents, `/authorize`, `/token` and `/revoke`.
 
 ### The `$data` pattern
 
@@ -146,7 +146,7 @@ Access control flows through `AccessEvaluatorChain` → `AccessPolicy` → `Auth
 The default evaluator chain (AND short-circuit) is:
 `SessionAuthenticationEvaluator` → `AuthenticationEvaluator` → `JSONWebTokenScopeEvaluator(access)` → `JSONWebTokenAccessTimeEvaluator` → `JSONWebTokenEnabledEvaluator` → `JSONWebTokenVersionEvaluator` → `JSONWebTokenAudienceEvaluator` → `AuthorizationEvaluator`
 
-The `/refresh` action uses a shorter chain that accepts only the refresh-scoped token: `AuthenticationEvaluator` → `JSONWebTokenScopeEvaluator(refresh)` → `JSONWebTokenRefreshTimeEvaluator` → `JSONWebTokenEnabledEvaluator` → `JSONWebTokenVersionEvaluator`. It skips the session, audience and authorization evaluators.
+The `/refresh` action uses a shorter chain that accepts only the refresh-scoped token: `AuthenticationEvaluator` → `JSONWebTokenScopeEvaluator(refresh)` → `JSONWebTokenRefreshTimeEvaluator` → `JSONWebTokenEnabledEvaluator` → `JSONWebTokenVersionEvaluator` → `JSONWebTokenAudienceEvaluator`. It skips the session and authorization evaluators. A token carrying the `MCP_TOKEN_AUDIENCE` audience opens `/mcp` and nothing else, `/login` and `/refresh` included.
 
 With `JWT_REFRESH_VALIDITY_TIME_INTERVAL` set, `login` and `refresh` issue two tokens: an access-scoped one in the body and a refresh-scoped one in the `refreshToken` cookie (`RefreshTokenCookie`, written by `RefreshTokenCookieTransformer`). `/refresh` then reads the cookie and ignores the `Authorization` header, and its chain uses `JSONWebTokenAccessTimeEvaluator`, so an expired refresh token is rejected. Without the variable a single token carries both scopes and can be renewed after it expires.
 

@@ -181,8 +181,27 @@ final class ViewControllerTest extends TestCase
             $environment[JWTPrivateKey] = $privateKey;
         }
         $this->assertSame("DENY", $response->allHeaderFields["X-Frame-Options"]);
-        $this->assertSame(1, preg_match("/style-src 'nonce-([^']+)'/", (string)$response->allHeaderFields["Content-Security-Policy"], $matches));
-        $this->assertStringContainsString("<style nonce=\"" . htmlspecialchars($matches[1]) . "\">", (string)$response->body);
+        $this->assertSame(1, preg_match("/<style>(.+)<\/style>/s", (string)$response->body, $matches));
+        $this->assertStringNotContainsString("\r", $matches[1]);
+        $hash = base64_encode(hash("sha256", $matches[1], true));
+        $this->assertStringContainsString("style-src 'sha256-$hash'", (string)$response->allHeaderFields["Content-Security-Policy"]);
+    }
+
+    #[Test]
+    public function theHomePageIsTheSameOnEveryRequest(): void
+    {
+        $this->assertSame(new HomeController()->view->render(), new HomeController()->view->render());
+    }
+
+    #[Test]
+    public function theHomePageOfAnApplicationWithoutANameIsTitledWithItsMessage(): void
+    {
+        $controller = new HomeController();
+        $page = new Renderer($controller->bundle)->render("Home", [...$this->context($controller), "title" => null]);
+        $message = htmlspecialchars($controller->message);
+        $this->assertStringContainsString("<title>$message</title>", $page);
+        $this->assertStringContainsString("<h1>$message</h1>", $page);
+        $this->assertStringNotContainsString("<p>", $page);
     }
 
     #[Test]

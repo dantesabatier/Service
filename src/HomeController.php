@@ -8,9 +8,10 @@ use Locale;
 use Override;
 use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\Bundle;
+use Sabatier\Foundation\FileManager;
 use Sabatier\Foundation\Networking\HTTPRequestMethod;
+use function Sabatier\Foundation\fatal_error;
 use function Sabatier\Foundation\localized_string;
-use function Sabatier\Foundation\read_random;
 use const Sabatier\Foundation\kCFBundleHumanReadableCopyright;
 use const Sabatier\Foundation\kCFBundleNameKey;
 use const Sabatier\Foundation\kCFBundleShortVersionStringKey;
@@ -30,7 +31,8 @@ final class HomeController extends ViewController
     protected SecurityHeadersPolicy $securityHeadersPolicy {
         get {
             $policy = parent::$securityHeadersPolicy::get();
-            return new SecurityHeadersPolicy("default-src 'none'; img-src 'self'; style-src 'nonce-$this->nonce'; base-uri 'none'; form-action 'none'", $policy->strictTransportSecurity, $policy->xContentTypeOptions, $policy->xFrameOptions, $policy->referrerPolicy, $policy->permissionsPolicy);
+            $hash = base64_encode(hash("sha256", $this->styles, true));
+            return new SecurityHeadersPolicy("default-src 'none'; img-src 'self'; style-src 'sha256-$hash'; base-uri 'none'; form-action 'none'", $policy->strictTransportSecurity, $policy->xContentTypeOptions, $policy->xFrameOptions, $policy->referrerPolicy, $policy->permissionsPolicy);
         }
     }
     #[Override]
@@ -67,9 +69,10 @@ final class HomeController extends ViewController
     public ?string $copyright {
         get => Bundle::main()->object(kCFBundleHumanReadableCopyright);
     }
+    /** @var string The style sheet of the page, with the line endings a browser normalizes it to before checking its hash. */
     #[Outlet]
-    private(set) string $nonce {
-        get => $this->nonce ??= base64_encode(read_random(16));
+    private(set) string $styles {
+        get => $this->styles ??= str_replace("\r\n", "\n", FileManager::default()->contents((string)$this->bundle->path("Home", "css")) ?? fatal_error("\"Home.css\" could not be read from the bundle of the framework."));
     }
     #[Outlet]
     public string $language {

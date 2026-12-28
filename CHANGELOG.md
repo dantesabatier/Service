@@ -7,6 +7,11 @@ onward.
 
 ## [Unreleased]
 
+### Fixed
+
+- The home page is the same on every request, so a browser that already has it gets a `304` again. Its styles are allowed by their hash instead of a nonce.
+- The home page fits a long application name on a phone, and an application whose `Info.plist` declares no name gets a title instead of an empty one.
+
 ## [1.20.1] - 2026-12-28
 
 ### Changed

@@ -195,7 +195,8 @@ final class AuthorizationControllerTest extends OAuthResponderTestCase
         $response = $this->post(["username" => $username, "password" => $password]);
         $this->assertSame(HTTPStatusCode::forbidden, $response->statusCode);
         $this->assertNull($response->allHeaderFields["Location"]);
-        $this->assertStringContainsString("role=\"alert\"", (string)$response->body);
+        $this->assertStringContainsString("id=\"error\" role=\"alert\"", (string)$response->body);
+        $this->assertSame(2, substr_count((string)$response->body, "aria-describedby=\"error\""));
         $this->assertStringContainsString("value=\"$username\"", (string)$response->body);
         $this->assertStringNotContainsString("secret of", (string)$response->body);
         $this->assertSame([], AuthorizationUserFixture::$authors);

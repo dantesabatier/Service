@@ -11,40 +11,43 @@
             box-sizing: border-box;
         }
 
+        html {
+            color-scheme: light;
+        }
+
         body {
             margin: 0;
             min-height: 100vh;
             display: grid;
             place-items: center;
-            padding: 1.5rem;
-            font-family: "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            background: #0f0f12;
-            color: #d1d1d1;
+            padding: 2rem 1.5rem;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: #ffffff;
+            color: #16181d;
             line-height: 1.5;
         }
 
         main {
             width: 100%;
-            max-width: 26rem;
-            padding: 2rem;
-            background: #16161a;
-            border: 1px solid #33333a;
-            border-radius: 12px;
+            max-width: 27rem;
         }
 
         .server {
-            margin: 0 0 0.5rem;
-            color: #a1a1aa;
-            font-size: 0.9rem;
+            margin: 0 0 1.5rem;
+            padding-bottom: 0.9rem;
+            border-bottom: 2px solid #16181d;
+            font-weight: 650;
+            overflow-wrap: anywhere;
         }
 
         h1 {
             margin: 0 0 0.75rem;
-            color: #ffffff;
-            font-size: 1.4rem;
-            font-weight: 600;
-            line-height: 1.3;
+            font-size: 1.75rem;
+            font-weight: 650;
+            line-height: 1.2;
+            letter-spacing: -0.02em;
             overflow-wrap: anywhere;
+            text-wrap: balance;
         }
 
         p {
@@ -54,83 +57,79 @@
         dl {
             display: grid;
             grid-template-columns: auto 1fr;
-            gap: 0.4rem 1rem;
-            margin: 0 0 1.25rem;
-            padding: 0.9rem 1rem;
-            background: #0f0f12;
-            border: 1px solid #2a2a30;
-            border-radius: 8px;
+            gap: 0.35rem 1.25rem;
+            margin: 0 0 1.5rem;
         }
 
         dt {
-            color: #a1a1aa;
+            color: #4b515c;
         }
 
         dd {
             margin: 0;
-            color: #ffffff;
             font-weight: 600;
             overflow-wrap: anywhere;
         }
 
         .notice {
             padding: 0.75rem 1rem;
-            border-radius: 8px;
-            border: 1px solid #854d0e;
-            background: #241a08;
-            color: #fde68a;
-            font-size: 0.92rem;
+            border-radius: 6px;
+            background: #fff4d6;
+            color: #5c3d00;
         }
 
         .error {
-            border-color: #991b1b;
-            background: #2a1010;
-            color: #fecaca;
+            background: #fdeaea;
+            color: #8f1414;
         }
 
         label {
             display: block;
-            margin-bottom: 0.3rem;
-            color: #e4e4e7;
+            margin-bottom: 0.35rem;
+            font-weight: 500;
         }
 
         input {
             width: 100%;
+            min-height: 2.75rem;
             margin-bottom: 1rem;
-            padding: 0.65rem 0.75rem;
+            padding: 0.5rem 0.75rem;
             font: inherit;
-            color: #ffffff;
-            background: #0f0f12;
-            border: 1px solid #6e6e77;
-            border-radius: 8px;
+            color: inherit;
+            background: #ffffff;
+            border: 1px solid #767c88;
+            border-radius: 6px;
         }
 
         .actions {
             display: flex;
-            flex-direction: row-reverse;
+            flex-flow: row-reverse wrap;
             gap: 0.75rem;
             margin-top: 0.5rem;
         }
 
         button {
-            padding: 0.65rem 1rem;
+            flex: 1 0 auto;
+            min-height: 2.75rem;
+            padding: 0.5rem 1.1rem;
             font: inherit;
             font-weight: 600;
-            color: #ffffff;
-            background: transparent;
-            border: 1px solid #6e6e77;
-            border-radius: 8px;
+            color: inherit;
+            background: #ffffff;
+            border: 1px solid #767c88;
+            border-radius: 6px;
             cursor: pointer;
         }
 
         button.primary {
-            flex: 1;
-            background: #4f46e5;
-            border-color: #4f46e5;
+            flex-grow: 3;
+            color: #ffffff;
+            background: #16181d;
+            border-color: #16181d;
         }
 
         input:focus-visible, button:focus-visible {
-            outline: 2px solid #a5b4fc;
+            outline: 3px solid #1f6feb;
             outline-offset: 2px;
         }
     </style>
@@ -151,16 +150,16 @@
     <p class="notice"><?= htmlspecialchars($warning) ?></p>
     <?php endif ?>
     <?php if ($error !== null): ?>
-    <p class="notice error" role="alert"><?= htmlspecialchars($error) ?></p>
+    <p class="notice error" id="error" role="alert"><?= htmlspecialchars($error) ?></p>
     <?php endif ?>
     <form method="post" action="<?= htmlspecialchars($action) ?>">
         <?php foreach ($fields as $name => $value): ?>
         <input type="hidden" name="<?= htmlspecialchars($name) ?>" value="<?= htmlspecialchars($value) ?>">
         <?php endforeach ?>
         <label for="username"><?= htmlspecialchars($labels["username"]) ?></label>
-        <input id="username" name="username" value="<?= htmlspecialchars($username) ?>" autocomplete="username" autocapitalize="none" spellcheck="false" required<?= $username === "" ? " autofocus" : "" ?>>
+        <input id="username" name="username" value="<?= htmlspecialchars($username) ?>" autocomplete="username" autocapitalize="none" spellcheck="false" required<?= $error === null ? "" : " aria-describedby=\"error\"" ?><?= $username === "" ? " autofocus" : "" ?>>
         <label for="password"><?= htmlspecialchars($labels["password"]) ?></label>
-        <input id="password" name="password" type="password" autocomplete="current-password" required<?= $username === "" ? "" : " autofocus" ?>>
+        <input id="password" name="password" type="password" autocomplete="current-password" required<?= $error === null ? "" : " aria-describedby=\"error\"" ?><?= $username === "" ? "" : " autofocus" ?>>
         <div class="actions">
             <button class="primary"><?= htmlspecialchars($labels["allow"]) ?></button>
             <button name="decision" value="<?= htmlspecialchars($denyDecision) ?>" formnovalidate><?= htmlspecialchars($labels["deny"]) ?></button>

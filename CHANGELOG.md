@@ -7,6 +7,14 @@ onward.
 
 ## [Unreleased]
 
+### Changed
+
+- The home page and `/authorize` are light, in neutral colors that fit any application. The home page shows only what belongs to the application: its name, that it is running, its version and its copyright. It no longer describes the SDK, it answers in Spanish or English, and it leaves out what `Info.plist` does not declare. As before, a responder of the application at `/` replaces it.
+
+### Fixed
+
+- The home page keeps its styles in an application that sets `SECURITY_CSP`. It is served with a policy of its own that allows them, as `/authorize` is.
+
 ## [1.20.0] - 2026-12-28
 
 ### Added

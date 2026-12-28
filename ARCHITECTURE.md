@@ -157,7 +157,7 @@ Only names travel to the policy, never a path, so nothing the request sends can 
 
 **`MCPResponder`** exposes the full Core Data model as an MCP tool server at `/mcp`. See [Section 12](#12-mcp-server).
 
-**`HomeController`** is the chain's final fallback: it answers `GET /` with an HTML page rendered from a template, populated with the application name, version, and copyright from the main bundle's `Info.plist`.
+**`HomeController`** is the chain's final fallback: it answers `GET /` with an HTML page rendered from a template, populated with the application name, version, and copyright from the main bundle's `Info.plist`. Its styles are inline, so it is served with a `Content-Security-Policy` of its own instead of the one in `SECURITY_CSP`.
 
 ---
 

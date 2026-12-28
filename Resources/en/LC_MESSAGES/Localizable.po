@@ -204,3 +204,10 @@ msgstr ""
 #, php-format
 msgid "The application could not be verified with %s. Try again in a few minutes."
 msgstr ""
+
+msgid "The application is running."
+msgstr ""
+
+#, php-format
+msgid "Version %s"
+msgstr ""

@@ -204,3 +204,10 @@ msgstr "Este servidor no acepta aplicaciones de %s."
 #, php-format
 msgid "The application could not be verified with %s. Try again in a few minutes."
 msgstr "No se pudo verificar la aplicación con %s. Inténtalo de nuevo en unos minutos."
+
+msgid "The application is running."
+msgstr "La aplicación está en funcionamiento."
+
+#, php-format
+msgid "Version %s"
+msgstr "Versión %s"

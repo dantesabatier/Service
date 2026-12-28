@@ -4,15 +4,20 @@ declare(strict_types=1);
 
 namespace Sabatier\Service\Tests\Integration;
 
+use Locale;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
 use Sabatier\Foundation\Bundle;
 use Sabatier\Foundation\ObjectClass;
+use Sabatier\Foundation\ProcessInfo;
+use Sabatier\Service\Application;
 use Sabatier\Service\HomeController;
 use Sabatier\Service\Outlet;
 use Sabatier\Service\Renderer;
+use Sabatier\Service\SecurityHeadersPolicy;
 use Sabatier\Service\ViewController;
+use const Sabatier\Service\JWTPrivateKey;
 
 final class OutletProbeViewController extends ViewController
 {
@@ -156,6 +161,41 @@ final class ViewControllerTest extends TestCase
             $this->assertSame(Renderer::class, get_class(new HomeController()->view->renderer));
         } finally {
             ViewController::$rendererClass = $rendererClass;
+        }
+    }
+
+    #[Test]
+    public function theHomePageAllowsItsOwnStylesWhateverTheApplicationAllows(): void
+    {
+        $application = Application::shared();
+        $securityHeadersPolicy = $application->securityHeadersPolicy;
+        $environment = ProcessInfo::processInfo()->environment;
+        $privateKey = $environment[JWTPrivateKey];
+        $environment[JWTPrivateKey] = "a-secret-long-enough-to-sign-the-tokens";
+        $application->securityHeadersPolicy = new SecurityHeadersPolicy(contentSecurityPolicy: "default-src 'self'", xFrameOptions: "DENY");
+        $_SERVER["REQUEST_URI"] = "/";
+        try {
+            $response = new HomeController()->response;
+        } finally {
+            $application->securityHeadersPolicy = $securityHeadersPolicy;
+            $environment[JWTPrivateKey] = $privateKey;
+        }
+        $this->assertSame("DENY", $response->allHeaderFields["X-Frame-Options"]);
+        $this->assertSame(1, preg_match("/style-src 'nonce-([^']+)'/", (string)$response->allHeaderFields["Content-Security-Policy"], $matches));
+        $this->assertStringContainsString("<style nonce=\"" . htmlspecialchars($matches[1]) . "\">", (string)$response->body);
+    }
+
+    #[Test]
+    public function theHomePageAnswersInTheLanguageOfTheApplication(): void
+    {
+        $locale = Locale::getDefault();
+        try {
+            foreach (["es_MX" => "es", "en_US" => "en", "fr_FR" => "en"] as $identifier => $language) {
+                Locale::setDefault($identifier);
+                $this->assertStringContainsString("<html lang=\"$language\">", new HomeController()->view->render());
+            }
+        } finally {
+            Locale::setDefault($locale);
         }
     }
 

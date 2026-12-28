@@ -7,6 +7,8 @@ onward.
 
 ## [Unreleased]
 
+## [1.20.0] - 2026-12-28
+
 ### Added
 
 - `/mcp` can be discovered by a client that connects through OAuth. With `JWT_PRIVATE_KEY`, a `JWT_ISSUER` without a path and an `MCP_TOKEN_AUDIENCE` that is the URL of the endpoint, `/.well-known/oauth-protected-resource` (also with the `/mcp` suffix) and `/.well-known/oauth-authorization-server` answer without credentials, and the `401` of `/mcp` names the first in `resource_metadata`. An audience that is only a label leaves everything as it was.

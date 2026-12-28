@@ -7,6 +7,8 @@ onward.
 
 ## [Unreleased]
 
+## [1.20.2] - 2026-12-28
+
 ### Fixed
 
 - The home page is the same on every request, so a browser that already has it gets a `304` again. Its styles are allowed by their hash instead of a nonce.

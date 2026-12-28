@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Sabatier\Service\Tests\Unit;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionException;
 use ReflectionMethod;
 use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\Dictionary;
+use Sabatier\Foundation\Nil;
 use Sabatier\Foundation\Set;
 use Sabatier\Service\LLM\LLMProviderException;
 use Sabatier\Service\LLM\AnthropicClient;
@@ -342,6 +344,27 @@ final class LLMClientParseTest extends TestCase
         $this->assertSame(LLMTurnStopReason::outputLimit, $limited->stopReason);
     }
 
+    /** @return iterable<string, array{LLMClient, string}> */
+    public static function nullArgumentProvider(): iterable
+    {
+        $arguments = "{\"values\":{\"note\":null,\"isValid\":true},\"limit\":null}";
+        yield "standard" => [new StandardLLMClient(), sprintf("{\"choices\":[{\"message\":{\"content\":null,\"tool_calls\":[{\"id\":\"1\",\"function\":{\"name\":\"update\",\"arguments\":%s}}]}}]}", json_encode($arguments, JSON_THROW_ON_ERROR))];
+        yield "anthropic" => [new AnthropicClient(), "{\"stop_reason\":\"tool_use\",\"content\":[{\"type\":\"text\",\"text\":\"ok\"},{\"type\":\"tool_use\",\"id\":\"1\",\"name\":\"update\",\"input\":$arguments}]}"];
+        yield "ollama" => [new OllamaClient(), "{\"message\":{\"content\":null,\"tool_calls\":[{\"function\":{\"name\":\"update\",\"arguments\":$arguments}}]}}"];
+    }
+
+    /** @throws ReflectionException */
+    #[Test]
+    #[DataProvider("nullArgumentProvider")]
+    public function aNullWrittenInsideAnArgumentIsKept(LLMClient $client, string $json): void
+    {
+        $arguments = $this->parse($client, $json)->toolCalls[0]->arguments;
+
+        $this->assertInstanceOf(Nil::class, $arguments["values"]["note"]);
+        $this->assertFalse($arguments->offsetExists("limit"));
+        $this->assertSame("{\"values\":{\"note\":null,\"isValid\":true}}", json_encode($arguments, JSON_THROW_ON_ERROR));
+    }
+
     /**
      * @param LLMClient $client
      * @param string $json
@@ -350,7 +373,7 @@ final class LLMClientParseTest extends TestCase
      */
     private function parse(LLMClient $client, string $json): LLMTurn
     {
-        $body = Dictionary::dictionaryWithArray(json_decode($json) ?? [], false);
+        $body = new ReflectionMethod($client, "body")->invoke($client, json_decode($json) ?? []);
         /** @var LLMTurn */
         return new ReflectionMethod($client, "parse")->invoke($client, $body);
     }

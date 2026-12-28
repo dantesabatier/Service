@@ -6,6 +6,7 @@ namespace Sabatier\Service\LLM;
 
 use JsonException;
 use Sabatier\Foundation\Dictionary;
+use Sabatier\Foundation\Nil;
 use stdClass;
 
 /** Normalizes the provider-specific tool-call envelope without validating domain argument types. */
@@ -33,7 +34,7 @@ final class LLMToolCallParser
         } catch (JsonException $exception) {
             return $this->unreadableCall($id, $name, "are malformed JSON ({$exception->getMessage()})");
         }
-        return $this->parseObject($id, $name, $decoded instanceof stdClass ? Dictionary::dictionaryWithArray($decoded, false) : $decoded);
+        return $this->parseObject($id, $name, $decoded instanceof stdClass ? $this->arguments($decoded) : $decoded);
     }
 
     /**
@@ -48,6 +49,17 @@ final class LLMToolCallParser
     public function parseObject(mixed $id, mixed $name, mixed $arguments): LLMToolCall
     {
         return $arguments instanceof Dictionary ? new LLMToolCall($this->identity($id, "id"), $this->identity($name, "name"), $arguments) : $this->unreadableCall($id, $name, "are not a JSON object");
+    }
+
+    /**
+     * Converts decoded arguments without losing the `null` a call writes inside one of them, which is how it asks to clear a value. An argument that is itself `null` is one left out.
+     *
+     * @param stdClass $decoded The argument object as `json_decode` returns it.
+     * @return Dictionary<mixed>
+     */
+    public function arguments(stdClass $decoded): Dictionary
+    {
+        return Dictionary::dictionaryWithArray($decoded)->filter(fn(mixed $value): bool => !$value instanceof Nil);
     }
 
     private function unreadableCall(mixed $id, mixed $name, string $problem): LLMToolCall

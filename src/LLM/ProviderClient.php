@@ -89,7 +89,7 @@ abstract class ProviderClient
                 $statusCode < HTTPStatusCode::badRequest ?: throw new LLMProviderException($this->failureReason($statusCode, $data));
                 $decoded = json_decode((string)$data);
                 is_object($decoded) || is_array($decoded) ?: throw new LLMProviderException($this->failureReason($statusCode, $data), true);
-                return Dictionary::dictionaryWithArray($decoded, false);
+                return $this->body($decoded);
             }
             if ($attempt >= $this->maximumRetryCount) {
                 $error instanceof Error ? throw new LLMProviderException((string)$error->localizedFailureReason ?: $this->failureReason($statusCode, $data), true, $error) : throw new LLMProviderException($this->failureReason($statusCode, $data), true);
@@ -104,6 +104,17 @@ abstract class ProviderClient
     }
 
     /**
+     * Converts the decoded response into the body its client parses. A field sent as `null` is one the provider left out.
+     *
+     * @param array<array-key, mixed>|stdClass $decoded
+     * @return Dictionary<mixed>
+     */
+    protected function body(array|stdClass $decoded): Dictionary
+    {
+        return Dictionary::dictionaryWithArray($decoded, false);
+    }
+
+    /**
      * Rate limiting and the 5xx family are transient by definition. A 4xx the caller caused — a bad key, an unknown model, a malformed body — returns the same answer however many times it is asked, so retrying it only delays the error. `requestTimeout` is the one 4xx that is about timing rather than the request's content.
      */
     private function isRetryable(int $statusCode): bool
@@ -112,7 +123,7 @@ abstract class ProviderClient
     }
 
     /**
-     * The provider's explanation, when its error body carries one, is the whole reason: the status and the JSON around it only repeat what the stop reason and `isRetryable` already say. OpenAI, Groq and Anthropic nest it as `error.message`, Ollama and whisper.cpp send `error` as a plain string, Gemini wraps the `error.message` object in a one-element array, and FastAPI servers such as speaches answer with `detail`. A body that is not one of those is kept whole after the status, because it is still the provider's own words.
+     * The provider's explanation, when its error body carries one, is the whole reason: the status and the surrounding JSON only repeat what the stop reason and `isRetryable` already say. OpenAI, Groq and Anthropic nest it as `error.message`, Ollama and whisper.cpp send `error` as a plain string, Gemini wraps the `error.message` object in a one-element array, and FastAPI servers such as speaches answer with `detail`. A body that is not one of those is kept whole after the status, because it is still the provider's own words.
      */
     private function failureReason(?int $statusCode, ?string $data): string
     {

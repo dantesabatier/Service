@@ -10,6 +10,7 @@ use Sabatier\Foundation\Dictionary;
 use Sabatier\Foundation\Networking\HTTPRequestMethod;
 use Sabatier\Foundation\Networking\URLRequest;
 use Sabatier\Service\MCP\Response\ToolDescriptor;
+use stdClass;
 use function Sabatier\Foundation\fatal_error;
 
 /**
@@ -162,6 +163,21 @@ final class AnthropicClient extends LLMClient
         }
         /** @var list<array<string, mixed>> */
         return $result;
+    }
+
+    #[Override]
+    protected function body(array|stdClass $decoded): Dictionary
+    {
+        $body = parent::body($decoded);
+        /** @var ArrayClass<Dictionary<mixed>> $blocks */
+        $blocks = $body["content"] ?? new ArrayClass();
+        foreach ($blocks as $index => $block) {
+            $arguments = $decoded instanceof stdClass ? $decoded->content[$index]->input ?? null : null;
+            if ($arguments instanceof stdClass) {
+                $block["input"] = $this->toolCallParser->arguments($arguments);
+            }
+        }
+        return $body;
     }
 
     /**

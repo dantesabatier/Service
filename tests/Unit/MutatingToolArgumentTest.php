@@ -11,9 +11,12 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use ReflectionException;
+use ReflectionProperty;
 use Sabatier\CoreData\ManagedObjectContext;
+use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\Dictionary;
 use Sabatier\Foundation\InternalInconsistencyException;
+use Sabatier\Foundation\Nil;
 use Sabatier\Service\AccessPolicy;
 use Sabatier\Service\Application;
 use Sabatier\Service\MCP\Schema\ModelDescriptor;
@@ -71,6 +74,46 @@ final class MutatingToolArgumentTest extends TestCase
             $this->fail("A missing argument must be refused.");
         } catch (InternalInconsistencyException $exception) {
             $this->assertStringContainsString($expected, (string)$exception->error->localizedFailureReason);
+        }
+    }
+
+    /** @return iterable<string, array{mixed}> */
+    public static function objectValuesProvider(): iterable
+    {
+        yield "an object" => [new Dictionary(["note" => Nil::nil(), "isValid" => true])];
+        yield "the JSON text of that object" => ["{\"note\": null, \"isValid\": true}"];
+    }
+
+    /** @throws ReflectionException */
+    #[Test]
+    #[DataProvider("objectValuesProvider")]
+    public function valuesAreReadHoweverTheModelWroteTheObject(mixed $values): void
+    {
+        $read = $this->values($values);
+        $this->assertTrue($read["isValid"]);
+        $this->assertInstanceOf(Nil::class, $read["note"]);
+    }
+
+    /** @return iterable<string, array{mixed}> */
+    public static function unreadableValuesProvider(): iterable
+    {
+        yield "plain text" => ["mark it as valid"];
+        yield "malformed JSON" => ["{\"isValid\": tr"];
+        yield "the JSON text of a list" => ["[1, 2]"];
+        yield "a list" => [new ArrayClass([1, 2])];
+        yield "a number" => [5];
+    }
+
+    /** @throws ReflectionException */
+    #[Test]
+    #[DataProvider("unreadableValuesProvider")]
+    public function valuesThatAreNotAnObjectAreRefusedForTheModelToCorrect(mixed $values): void
+    {
+        try {
+            $this->values($values);
+            $this->fail("Values that are not an object must be refused.");
+        } catch (InternalInconsistencyException $exception) {
+            $this->assertStringContainsString("values must be a JSON object", (string)$exception->error->localizedFailureReason);
         }
     }
 
@@ -141,6 +184,18 @@ final class MutatingToolArgumentTest extends TestCase
     public function everyMutatingToolIsAdvertisedAsDestructive(string $toolClass): void
     {
         $this->assertTrue($this->tool($toolClass)->isDestructive);
+    }
+
+    /**
+     * @param mixed $values
+     * @return Dictionary<mixed>
+     * @throws ReflectionException
+     */
+    private function values(mixed $values): Dictionary
+    {
+        $tool = $this->tool(UpdateTool::class);
+        new ReflectionProperty(AbstractTool::class, "arguments")->setValue($tool, new Dictionary(["values" => $values]));
+        return new ReflectionProperty(UpdateTool::class, "values")->getValue($tool);
     }
 
     /**

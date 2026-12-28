@@ -7,6 +7,11 @@ onward.
 
 ## [Unreleased]
 
+### Fixed
+
+- `update` can clear a value: a field sent as `null` inside `values` reaches the row. The clients of `LLMAgent` dropped it when reading the call, so the model was told that something had been done that had not. An argument that is itself `null` is still one left out.
+- `create` and `update` accept `values` written as the JSON text of an object, which some models send, and refuse anything else with a message that lets the model correct it.
+
 ## [1.19.4] - 2026-12-24
 
 ### Fixed

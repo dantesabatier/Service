@@ -39,8 +39,7 @@ final class CreateTool extends WriteTool
     protected function executeCore(): ArrayClass
     {
         $entityName = $this->entityName;
-        /** @var Dictionary<mixed> $values */
-        $values = $this->arguments[MCPValuesArgumentKey] ?? fatal_error("values is required");
+        $values = $this->values;
         $entity = $this->entity($entityName);
         $this->assertConcreteEntity($entity);
         $this->assertValues($entityName, $values);

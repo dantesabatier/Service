@@ -25,10 +25,12 @@ use Sabatier\Service\MCP\Schema\AttributeSchema;
 use Sabatier\Service\MCP\Schema\EntitySchema;
 use Sabatier\Service\MCP\Schema\RelationshipSchema;
 use Sabatier\Service\ModifyPersistentSpaceOperation;
+use stdClass;
 use function Sabatier\Foundation\fatal_error;
 use const Sabatier\CoreData\ManagedObjectEntityNameKey;
 use const Sabatier\CoreData\ManagedObjectObjectIDKey;
 use const Sabatier\CoreData\ManagedObjectVersionKey;
+use const Sabatier\Service\MCPValuesArgumentKey;
 
 /**
  * @internal
@@ -48,6 +50,18 @@ abstract class WriteTool extends AbstractTool
     /** @var string The name of the entity a write targets, refused before anything reaches the store. */
     protected string $entityName {
         get => $this->entityName ??= is_string($entityName = $this->arguments[ManagedObjectEntityNameKey]) && $entityName !== "" ? $entityName : fatal_error("entityName is required");
+    }
+    /** @var Dictionary<mixed> The values a write sends, also when the model writes the object as its JSON text, which some do with every nested argument. */
+    protected Dictionary $values {
+        get {
+            if (isset($this->values)) {
+                return $this->values;
+            }
+            $values = $this->arguments[MCPValuesArgumentKey] ?? fatal_error("values is required");
+            $decoded = is_string($values) ? json_decode($values) : null;
+            $values = $decoded instanceof stdClass ? Dictionary::dictionaryWithArray($decoded) : $values;
+            return $this->values = $values instanceof Dictionary ? $values : fatal_error("values must be a JSON object, such as {\"status\": 2}. Nothing was saved. Correct it and call again.");
+        }
     }
     /** @var ArrayClass<string> The keys every row carries without being asked for. */
     private ArrayClass $identityKeys {

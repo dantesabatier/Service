@@ -12,6 +12,7 @@ use Sabatier\Foundation\Networking\HTTPRequestMethod;
 use Sabatier\Foundation\Networking\URLRequest;
 use Sabatier\Foundation\UUID;
 use Sabatier\Service\MCP\Response\ToolDescriptor;
+use stdClass;
 use function Sabatier\Foundation\fatal_error;
 
 /**
@@ -136,6 +137,21 @@ final class OllamaClient extends LLMClient
             ];
         }
         return $result;
+    }
+
+    #[Override]
+    protected function body(array|stdClass $decoded): Dictionary
+    {
+        $body = parent::body($decoded);
+        /** @var ArrayClass<Dictionary<mixed>> $calls */
+        $calls = $body["message"]["tool_calls"] ?? new ArrayClass();
+        foreach ($calls as $index => $call) {
+            $arguments = $decoded instanceof stdClass ? $decoded->message->tool_calls[$index]->function->arguments ?? null : null;
+            if ($arguments instanceof stdClass) {
+                $call["function"]["arguments"] = $this->toolCallParser->arguments($arguments);
+            }
+        }
+        return $body;
     }
 
     #[Override]

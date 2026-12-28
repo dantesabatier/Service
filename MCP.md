@@ -72,6 +72,28 @@ Two more things decide whether the connection works and lasts:
 
 Only applications published by the hosts in `MCP_OAUTH_CLIENT_HOSTS` may connect, `claude.ai,chatgpt.com,opencode.ai` by default. The client identifies itself with the address of a document on one of those hosts, which the server reads over the network when the user connects. There is no dynamic registration: a client that offers nothing else cannot connect this way and still needs a token.
 
+### Replacing the page
+
+The page is neutral so that it fits any application. To give it the look of yours, extend the controller in `src/ViewControllers/` and write the template in `Resources/Authorize.php`:
+
+```php
+#[Endpoint(OAuthAuthorizationEndpointPath, [HTMLTransformer::class, NoCacheHeaderTransformer::class])]
+final class AuthorizationController extends \Sabatier\Service\OAuth\AuthorizationController
+{
+}
+```
+
+The `#[Endpoint]` has to be repeated, because PHP does not inherit attributes. Everything else is inherited: verifying the client, signing in, the limit of attempts and the security headers.
+
+Start from the framework's `Resources/Authorize.php`, which shows every value the template receives. Four things have to stay:
+
+- **The form.** It posts every entry of `$fields` as a hidden input, plus `username` and `password`. The button that refuses sends `decision` with the value of `$denyDecision`.
+- **The page without a form.** When `$fields` is null the client could not be verified: `$message` says why and there is nothing to submit.
+- **`$clientHost`.** The client chooses the name in `$title`. The host is the part that was verified.
+- **`$warning` and `$error`**, when they are not null.
+
+The policy of the page allows one `<style>` carrying `$nonce`, and no scripts, images, fonts or `style` attributes.
+
 ### How long it lasts
 
 The access token lasts `JWT_VALIDITY_TIME_INTERVAL` and the client renews it on its own. The connection ends, and the client asks the user to sign in again, when:

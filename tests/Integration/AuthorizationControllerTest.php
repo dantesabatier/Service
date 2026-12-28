@@ -25,6 +25,7 @@ use Sabatier\Service\OAuth\OAuthAuthorizationCodeIssuer;
 use Sabatier\Service\OAuth\OAuthClientResolver;
 use Sabatier\Service\Renderer;
 use Sabatier\Service\Response;
+use Sabatier\Service\Tests\Integration\Application\src\AuthorizationController as ApplicationAuthorizationController;
 use Sabatier\Service\Tests\Unit\OAuthClientDocumentProtocol;
 use Sabatier\Service\ViewController;
 use const Sabatier\Service\MCPTokenAudienceKey;
@@ -69,6 +70,25 @@ final class AuthorizationControllerTest extends OAuthResponderTestCase
         } finally {
             ViewController::$rendererClass = $rendererClass;
         }
+    }
+
+    #[Test]
+    public function anApplicationReplacesThePageAndKeepsItsProtections(): void
+    {
+        $response = $this->get(responderClass: ApplicationAuthorizationController::class);
+        $headers = $response->allHeaderFields;
+        $this->assertSame(1, preg_match("/style-src 'nonce-([^']+)'/", (string)$headers["Content-Security-Policy"], $matches));
+        $this->assertSame("<p data-nonce=\"" . htmlspecialchars($matches[1]) . "\">claude.ai</p>", trim((string)$response->body));
+        $this->assertStringStartsWith("text/html", (string)$headers["Content-Type"]);
+        $this->assertStringContainsString("no-store", (string)$headers["Cache-Control"]);
+        $this->assertSame("DENY", $headers["X-Frame-Options"]);
+    }
+
+    #[Test]
+    public function theReplacedPageSignsInTheSame(): void
+    {
+        $this->assertSame(HTTPStatusCode::forbidden, $this->post(["username" => "ana", "password" => "guess"], ApplicationAuthorizationController::class)->statusCode);
+        $this->assertSame(["code", "state", "iss"], array_keys($this->clientAnswer($this->post(["username" => "ana", "password" => "secret of ana"], ApplicationAuthorizationController::class))));
     }
 
     #[Test]
@@ -266,22 +286,24 @@ final class AuthorizationControllerTest extends OAuthResponderTestCase
 
     /**
      * @param array<string, string|null> $parameters
+     * @param class-string<AuthorizationController>|null $responderClass
      * @return Response
      * @throws ReflectionException
      */
-    private function get(array $parameters = []): Response
+    private function get(array $parameters = [], ?string $responderClass = null): Response
     {
-        return $this->responder(HTTPRequestMethod::get, "/authorize?" . http_build_query($this->parameters($parameters)))->response;
+        return $this->responder(HTTPRequestMethod::get, "/authorize?" . http_build_query($this->parameters($parameters)), $responderClass)->response;
     }
 
     /**
      * @param array<string, string|null> $parameters
+     * @param class-string<AuthorizationController>|null $responderClass
      * @return Response
      * @throws ReflectionException
      */
-    private function post(array $parameters): Response
+    private function post(array $parameters, ?string $responderClass = null): Response
     {
-        $responder = $this->responder(HTTPRequestMethod::post, "/authorize");
+        $responder = $this->responder(HTTPRequestMethod::post, "/authorize", $responderClass);
         $responder->request->setValueForHttpHeaderField("application/x-www-form-urlencoded", "Content-Type");
         $responder->request->httpBody = http_build_query($this->parameters($parameters));
         return $responder->response;
@@ -290,13 +312,14 @@ final class AuthorizationControllerTest extends OAuthResponderTestCase
     /**
      * @param string $method
      * @param string $path
+     * @param class-string<AuthorizationController>|null $responderClass
      * @return AuthorizationController
      * @throws ReflectionException
      */
-    private function responder(string $method, string $path): AuthorizationController
+    private function responder(string $method, string $path, ?string $responderClass = null): AuthorizationController
     {
         $this->request($method, $path);
-        $responder = new FirstResponderResolver(Application::shared(), new AuthenticationManager())->firstResponder;
+        $responder = $responderClass === null ? new FirstResponderResolver(Application::shared(), new AuthenticationManager())->firstResponder : new $responderClass();
         $this->assertInstanceOf(AuthorizationController::class, $responder);
         new ReflectionProperty(AuthorizationController::class, "clientResolver")->setValue($responder, new OAuthClientResolver(new Set(["claude.ai"]), OAuthClientDocumentProtocol::class));
         return $responder;

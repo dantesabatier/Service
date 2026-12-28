@@ -29,9 +29,9 @@ use function Sabatier\Foundation\localized_string;
 use function Sabatier\Foundation\read_random;
 use const Sabatier\Service\OAuthAuthorizationEndpointPath;
 
-/** @internal */
+/** The page where a user signs in and lets a client connect. A subclass in the application replaces it at the same path, rendered from the application's own `Resources/Authorize.php`. */
 #[Endpoint(OAuthAuthorizationEndpointPath, [HTMLTransformer::class, NoCacheHeaderTransformer::class])]
-final class AuthorizationController extends ViewController
+class AuthorizationController extends ViewController
 {
     private const int maximumAttempts = 10;
     private const int attemptsWindow = 900;
@@ -65,9 +65,9 @@ final class AuthorizationController extends ViewController
     protected string $name = "Authorize";
     #[Override]
     public Bundle $bundle {
-        get => $this->bundle ??= Bundle::bundleForClass(self::class);
+        get => $this->bundle ??= Bundle::bundleForClass(static::class);
     }
-    /** @var Renderer The template belongs to the framework, so the renderer the application chose for its own does not apply. */
+    /** @var Renderer The template is plain PHP, so the renderer the application chose for its views does not apply. */
     #[Override]
     protected Renderer $renderer {
         get => $this->renderer ??= new Renderer($this->bundle);

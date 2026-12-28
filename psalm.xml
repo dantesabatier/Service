@@ -17,6 +17,7 @@
             <errorLevel type="suppress">
                 <file name="src/Application.php"/>
                 <file name="src/CacheHeaderTransformer.php"/>
+                <file name="src/OAuth/AuthorizationController.php"/>
                 <file name="src/Renderer.php"/>
                 <file name="src/View.php"/>
             </errorLevel>

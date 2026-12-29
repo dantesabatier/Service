@@ -7,6 +7,8 @@ onward.
 
 ## [Unreleased]
 
+## [1.21.0] - 2026-12-29
+
 ### Added
 
 - `/connections` lets a signed-in user see the MCP clients connected to their account and end any of them. The only way was to change the password, which ended them all. See *Seeing and ending connections* in MCP.md.

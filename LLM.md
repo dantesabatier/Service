@@ -182,7 +182,7 @@ $client = new OpenAIClient("gpt-6.2-sol", new URL("https://api.openai.com/v1/res
 $client->extraBody["reasoning"] = ["effort" => "medium"];
 ```
 
-Nothing is stored at OpenAI: the reasoning of each turn returns encrypted and is sent back with it for as long as the run lasts. Reasoning counts toward `$maxTokens`.
+Nothing is stored at OpenAI: the reasoning of each turn returns encrypted and is sent back with it for as long as the run lasts. So is the `phase` of its messages, which tells a comment made between tools from the final answer. Reasoning counts toward `$maxTokens`.
 
 ### Anthropic prompt caching
 

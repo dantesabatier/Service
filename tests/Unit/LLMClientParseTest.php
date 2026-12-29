@@ -383,6 +383,16 @@ final class LLMClientParseTest extends TestCase
 
     /** @throws ReflectionException */
     #[Test]
+    public function openAIClientKeepsTheMessagesThatSayTheirPhase(): void
+    {
+        $turn = $this->parse(new OpenAIClient(), "{\"status\":\"completed\",\"output\":[{\"type\":\"reasoning\",\"encrypted_content\":\"QUJD\"},{\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"commentary\",\"content\":[{\"type\":\"output_text\",\"text\":\"looking\"}]},{\"type\":\"function_call\",\"call_id\":\"1\",\"name\":\"lookup\",\"arguments\":\"{}\"}]}");
+
+        $this->assertSame("looking", $turn->text);
+        $this->assertSame("[{\"type\":\"reasoning\",\"encrypted_content\":\"QUJD\"},{\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"commentary\",\"content\":[{\"type\":\"output_text\",\"text\":\"looking\"}]}]", $turn->reasoningContent);
+    }
+
+    /** @throws ReflectionException */
+    #[Test]
     public function openAIClientDistinguishesCompletionOutputLimitAndRefusal(): void
     {
         $completed = $this->parse(new OpenAIClient(), "{\"status\":\"completed\",\"output\":[{\"type\":\"message\",\"content\":[{\"type\":\"output_text\",\"text\":\"hi \"},{\"type\":\"output_text\",\"text\":\"there\"}]}]}");
@@ -392,6 +402,7 @@ final class LLMClientParseTest extends TestCase
 
         $this->assertSame(LLMTurnStopReason::completed, $completed->stopReason);
         $this->assertSame("hi there", $completed->text);
+        $this->assertNull($completed->reasoningContent);
         $this->assertSame(LLMTurnStopReason::outputLimit, $limited->stopReason);
         $this->assertTrue($limited->toolCalls->isEmpty);
         $this->assertSame(LLMTurnStopReason::refusal, $filtered->stopReason);

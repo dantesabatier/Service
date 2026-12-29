@@ -302,6 +302,21 @@ final class LLMClientBuildRequestTest extends TestCase
 
     /** @throws ReflectionException */
     #[Test]
+    public function openAIClientSendsAMessageBackWithItsPhase(): void
+    {
+        $output = [
+            ["type" => "reasoning", "encrypted_content" => "QUJD"],
+            ["type" => "message", "role" => "assistant", "phase" => "commentary", "content" => [["type" => "output_text", "text" => "looking"]]],
+        ];
+        $messages = new ArrayClass([new LLMMessage(LLMMessageRole::assistant, "looking", new ArrayClass([new LLMToolCall("call_1", "lookup", new Dictionary())]), reasoningContent: (string)json_encode($output))]);
+
+        $body = $this->buildRequestBody(new OpenAIClient(endpoint: new URL("https://example.test/v1/responses")), $messages);
+
+        $this->assertSame([...$output, ["type" => "function_call", "call_id" => "call_1", "name" => "lookup", "arguments" => "{}"]], $body["input"]);
+    }
+
+    /** @throws ReflectionException */
+    #[Test]
     public function openAIClientSendsItsToolsImagesAndExtraBody(): void
     {
         $client = new OpenAIClient(endpoint: new URL("https://example.test/v1/responses"));

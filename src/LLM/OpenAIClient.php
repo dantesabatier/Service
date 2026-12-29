@@ -10,6 +10,7 @@ use Sabatier\Foundation\Dictionary;
 use Sabatier\Foundation\Networking\HTTPRequestMethod;
 use Sabatier\Foundation\Networking\URLRequest;
 use Sabatier\Service\MCP\Response\ToolDescriptor;
+use stdClass;
 use function Sabatier\Foundation\fatal_error;
 
 /**
@@ -17,7 +18,7 @@ use function Sabatier\Foundation\fatal_error;
  *
  * OpenAI's reasoning models accept tools only through this API: Chat Completions, which {@see StandardLLMClient} speaks, refuses a request that combines both. The system prompt travels as `instructions`, and each message, tool call and tool result as an item of `input`.
  *
- * Nothing is stored at the provider. The reasoning of a turn comes back encrypted, is kept in {@see LLMTurn::$reasoningContent} and is sent again with the turn, so the model continues it after its tools answer. Choose how much the model reasons through `extraBody`, as in `["reasoning" => ["effort" => "medium"]]`.
+ * Nothing is stored at the provider. The reasoning of a turn comes back encrypted, is kept in {@see LLMTurn::$reasoningContent} and is sent again with the turn, so the model continues it after its tools answer. A message that says its `phase`, which tells a comment made between tools from the final answer, is kept and sent again the same way. Choose how much the model reasons through `extraBody`, as in `["reasoning" => ["effort" => "medium"]]`.
  *
  * @see StandardLLMClient
  */
@@ -71,9 +72,9 @@ final class OpenAIClient extends LLMClient
         if ($message->role === LLMMessageRole::tool) {
             return new ArrayClass([["type" => "function_call_output", "call_id" => $message->toolCallId ?? "", "output" => $this->toolResultText($message->content, $message->isError)]]);
         }
-        $items = $this->reasoningItems($message);
+        $items = $this->outputItems($message);
         $content = $this->messageContent($message);
-        if ($content !== "") {
+        if ($content !== "" && !$items->contains(fn(mixed $item): bool => $item instanceof stdClass && ($item->type ?? null) === "message")) {
             $items->append(["role" => $message->role, "content" => $content]);
         }
         /** @var ArrayClass<LLMToolCall> $toolCalls */
@@ -87,7 +88,7 @@ final class OpenAIClient extends LLMClient
      * @param LLMMessage $message
      * @return ArrayClass<mixed>
      */
-    private function reasoningItems(LLMMessage $message): ArrayClass
+    private function outputItems(LLMMessage $message): ArrayClass
     {
         $items = $message->reasoningContent === null ? null : json_decode($message->reasoningContent);
         return new ArrayClass(is_array($items) ? $items : []);
@@ -120,7 +121,8 @@ final class OpenAIClient extends LLMClient
         /** @var ArrayClass<Dictionary<mixed>> $output */
         $output = $body["output"] ?? new ArrayClass();
         $isCut = $body["status"] === "incomplete";
-        $reasoning = $output->filter(fn(Dictionary $item): bool => $item["type"] === "reasoning");
+        $hasPhase = $output->contains(fn(Dictionary $item): bool => $item["type"] === "message" && $item["phase"] !== null);
+        $outputItems = $output->filter(fn(Dictionary $item): bool => $item["type"] === "reasoning" || ($hasPhase && $item["type"] === "message"));
         /** @var ArrayClass<Dictionary<mixed>> $parts */
         $parts = $output->filter(fn(Dictionary $item): bool => $item["type"] === "message")->flatMap(fn(Dictionary $item): ArrayClass => $item["content"] ?? new ArrayClass());
         $texts = $parts->filter(fn(Dictionary $part): bool => $part["type"] === "output_text")->map(fn(Dictionary $part): string => (string)$part["text"]);
@@ -139,6 +141,6 @@ final class OpenAIClient extends LLMClient
         $outputTokens = (int)$body->valueForKeyPath("usage.output_tokens");
         /** @var int<0, max> $cacheReadInputTokens */
         $cacheReadInputTokens = (int)$body->valueForKeyPath("usage.input_tokens_details.cached_tokens");
-        return new LLMTurn($text, $toolCalls, $inputTokens, $outputTokens, reasoningContent: $reasoning->isEmpty ? null : (string)json_encode($reasoning), stopReason: $stopReason, cacheReadInputTokens: $cacheReadInputTokens);
+        return new LLMTurn($text, $toolCalls, $inputTokens, $outputTokens, reasoningContent: $outputItems->isEmpty ? null : (string)json_encode($outputItems), stopReason: $stopReason, cacheReadInputTokens: $cacheReadInputTokens);
     }
 }

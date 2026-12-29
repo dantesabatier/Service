@@ -7,6 +7,10 @@ onward.
 
 ## [Unreleased]
 
+### Fixed
+
+- `OpenAIClient` sends each message back with the `phase` OpenAI gave it. It was dropped, so a comment the model made between tools could pass for its final answer and end a long run early.
+
 ## [1.21.0] - 2026-12-29
 
 ### Added

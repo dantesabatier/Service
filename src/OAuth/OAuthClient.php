@@ -10,7 +10,7 @@ use Sabatier\Foundation\URLComponents;
 /** @internal */
 final readonly class OAuthClient
 {
-    private const string loopbackPattern = "/^(http:\/\/(?:localhost|127\.0\.0\.1|\[::1\]))(?::\d{1,5})?(?=\/|$)/D";
+    private const string loopbackPattern = "/^(http:\/\/(?:localhost|127\.0\.0\.1|\[::1]))(?::\d{1,5})?(?=\/|$)/D";
 
     public string $host;
 

@@ -155,7 +155,7 @@ abstract class OAuthResponderTestCase extends TestCase
         $this->environment = new Dictionary(ProcessInfo::processInfo()->environment);
         ProcessInfo::processInfo()->environment->merge([JWTPrivateKey => "a-secret-long-enough-to-sign-the-tokens", JWTIssuerEnvironmentKey => "https://api.example.com", MCPTokenAudienceKey => "https://api.example.com/mcp"]);
         OAuthClientDocumentProtocol::$statusCode = HTTPStatusCode::ok;
-        OAuthClientDocumentProtocol::$body = (string)json_encode(["client_id" => self::clientIdentifier, "client_name" => "Claude <Code>", "redirect_uris" => ["http://localhost/callback", "https://claude.ai/callback?from=mcp"]]);
+        OAuthClientDocumentProtocol::$body = (string)json_encode(["client_id" => self::clientIdentifier, "client_name" => "Claude <Code>", "redirect_uris" => ["http://localhost/callback", "https://claude.ai/callback?from=mcp", "https://claude.ai/callback?from=mcp&from=cli&flag"]]);
         AuthorizationUserFixture::$authors = [];
         InMemoryOAuthStore::reset();
         new ReflectionProperty(InMemoryRateLimitStore::class, "buckets")->setValue(null, []);

@@ -235,6 +235,27 @@ final class AuthorizationControllerTest extends OAuthResponderTestCase
         $this->assertStringStartsWith("https://claude.ai/callback?from=mcp&code=", (string)$response->allHeaderFields["Location"]);
     }
 
+    #[Test]
+    public function repeatedAndValuelessParametersOfTheClientAddressAreKept(): void
+    {
+        $response = $this->post(["redirect_uri" => "https://claude.ai/callback?from=mcp&from=cli&flag", "username" => "ana", "password" => "secret of ana"]);
+        $this->assertStringStartsWith("https://claude.ai/callback?from=mcp&from=cli&flag&code=", (string)$response->allHeaderFields["Location"]);
+    }
+
+    #[Test]
+    public function aStateIsReturnedOnlyWhenTheClientSentOne(): void
+    {
+        $this->assertSame(["code", "iss"], new Dictionary($this->clientAnswer($this->post(["state" => null, "username" => "ana", "password" => "secret of ana"])))->keys->array);
+        $this->assertSame(["error" => "access_denied", "iss" => "https://api.example.com"], $this->clientAnswer($this->post(["state" => null, "decision" => "deny"])));
+    }
+
+    #[Test]
+    public function theCodeKeepsTheAddressAsTheClientWroteIt(): void
+    {
+        $result = $this->clientAnswer($this->post(["redirect_uri" => "HTTP://localhost:3118/callback", "username" => "ana", "password" => "secret of ana"]));
+        $this->assertSame("HTTP://localhost:3118/callback", new InMemoryOAuthStore()->takeCode(OAuthAuthorizationCodeIssuer::key($result["code"]))?->redirectURI);
+    }
+
     /** @return array<string, array{string, string}> */
     public static function refusedCredentials(): array
     {

@@ -7,6 +7,14 @@ onward.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking.** `Request::$queryParameters` and `Request::$parameters` carry the values of the query as they were sent. They were escaped for HTML, so code that prints one in a page has to escape it now, as it already had to with the values of the body. The names are decoded too: `filter%5Bname%5D` is now `filter[name]`. Foundation 1.5.0 is required.
+
+### Fixed
+
+- A `GET` on an entity finds rows by a value with an apostrophe, a quote, an ampersand or an angle bracket. `/Customer?name=O'Brien` searched for `O&#039;Brien` and found nothing.
+
 ## [1.21.1] - 2026-12-29
 
 ### Fixed

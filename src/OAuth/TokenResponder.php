@@ -11,7 +11,7 @@ use Sabatier\Foundation\Dictionary;
 use Sabatier\Foundation\Networking\HTTPRequestMethod;
 use Sabatier\Foundation\Networking\HTTPStatusCode;
 use Sabatier\Foundation\Number;
-use Sabatier\Foundation\URLComponents;
+use Sabatier\Foundation\URL;
 use Sabatier\Service\Action;
 use Sabatier\Service\Application;
 use Sabatier\Service\Authorizable;
@@ -182,7 +182,7 @@ final class TokenResponder extends OAuthResponder
         /** @var string $resource */
         $resource = $this->parameters["resource"] ?? $grant->resource;
         $resource === $grant->resource ?: throw new OAuthTokenException("invalid_target", "The resource is not the one the user gave access to.");
-        $isAccepted = $grant->resource === $this->configuration->resource && $this->configuration->clientHosts->containsElement((string)new URLComponents($grant->clientIdentifier)->host);
+        $isAccepted = $grant->resource === $this->configuration->resource && $this->configuration->clientHosts->containsElement((string)new URL($grant->clientIdentifier)->host);
         $user = $isAccepted ? $this->credentialVerifier->grantor($grant) : null;
         return $user ?? throw new OAuthTokenException("invalid_grant", "The access the user gave is no longer valid.");
     }

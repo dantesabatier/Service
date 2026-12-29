@@ -7,7 +7,9 @@ namespace Sabatier\Service\OAuth;
 use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\Dictionary;
 use Sabatier\Foundation\Set;
+use Sabatier\Foundation\URL;
 use Sabatier\Foundation\URLComponents;
+use function Sabatier\Foundation\fatal_error;
 use function Sabatier\Foundation\string_split_trimmed;
 use const Sabatier\Service\JWTIssuerEnvironmentKey;
 use const Sabatier\Service\JWTPrivateKey;
@@ -45,7 +47,7 @@ final class OAuthConfiguration
     private(set) Set $clientHosts {
         get => $this->clientHosts ??= new Set(string_split_trimmed(strtolower((string)$this->environment[MCPOAuthClientHostsKey] ?: MCPOAuthClientHostsDefault)));
     }
-    private(set) string $resourceMetadataURL {
+    private(set) URL $resourceMetadataURL {
         get => $this->resourceMetadataURL ??= $this->url($this->resource, OAuthProtectedResourceMetadataPath . MCPEndpointPath);
     }
 
@@ -60,20 +62,21 @@ final class OAuthConfiguration
         return $this->isEnabled && new Set([OAuthProtectedResourceMetadataPath, OAuthProtectedResourceMetadataPath . MCPEndpointPath, OAuthAuthorizationServerMetadataPath, OAuthAuthorizationEndpointPath, OAuthTokenEndpointPath, OAuthRevocationEndpointPath, OAuthConnectionsEndpointPath])->containsElement($path);
     }
 
-    public function endpoint(string $path): string
+    public function endpoint(string $path): URL
     {
         return $this->url($this->issuer, $path);
     }
 
     private function path(string $url): ?string
     {
-        return preg_match("/^https:\/\/[^\/]/i", $url) === 1 || OAuthClient::isLoopback($url) ? new URLComponents($url)->path ?? "" : null;
+        $components = new URLComponents($url);
+        return ($components->scheme === "https" && $components->host !== null) || OAuthClient::isLoopback($components) ? $components->path ?? "" : null;
     }
 
-    private function url(string $base, string $path): string
+    private function url(string $base, string $path): URL
     {
         $components = new URLComponents($base);
         $components->path = $path;
-        return (string)$components->string;
+        return $components->url ?? fatal_error();
     }
 }

@@ -13,6 +13,8 @@ use Sabatier\Foundation\Date;
 use Sabatier\Foundation\Dictionary;
 use Sabatier\Foundation\Networking\HTTPRequestMethod;
 use Sabatier\Foundation\Networking\HTTPStatusCode;
+use Sabatier\Foundation\URL;
+use Sabatier\Foundation\URLComponents;
 use Sabatier\Service\Action;
 use Sabatier\Service\Application;
 use Sabatier\Service\AuthenticationObserver;
@@ -83,7 +85,7 @@ class AuthorizationController extends ViewController
         get {
             $response = parent::$response::get();
             $headers = $response->allHeaderFields;
-            $headers["Location"] = $this->location;
+            $headers["Location"] = $this->location?->absoluteString;
             $headers["Retry-After"] = $this->retryAfter;
             return $response;
         }
@@ -104,7 +106,7 @@ class AuthorizationController extends ViewController
     protected(set) ?string $error = null;
     #[Outlet]
     public ?string $warning {
-        get => $this->authorizationRequest !== null && OAuthClient::isLoopback($this->authorizationRequest->redirectURI) ? localized_string("It returns to a program on this device. Continue only if you have just started the connection from it.") : null;
+        get => $this->authorizationRequest !== null && OAuthClient::isLoopback(new URLComponents($this->authorizationRequest->redirectURI->absoluteString)) ? localized_string("It returns to a program on this device. Continue only if you have just started the connection from it.") : null;
     }
     /** @var Dictionary<string>|null */
     #[Outlet]
@@ -117,7 +119,7 @@ class AuthorizationController extends ViewController
     }
     #[Outlet]
     public ?string $redirectHost {
-        get => $this->authorizationRequest?->redirectHost;
+        get => $this->authorizationRequest?->redirectURI->host;
     }
     #[Outlet]
     private(set) string $serverName {
@@ -156,16 +158,9 @@ class AuthorizationController extends ViewController
     private OAuthClientResolver $clientResolver {
         get => $this->clientResolver ??= new OAuthClientResolver($this->configuration->clientHosts);
     }
-    /** @var Dictionary<string> The parameters as they were sent: `Request::$queryParameters` escapes them for HTML, which would alter the `state` the client expects back. */
+    /** @var Dictionary<string> */
     private Dictionary $parameters {
-        get {
-            if (isset($this->parameters)) {
-                return $this->parameters;
-            }
-            parse_str((string)$this->request->url->query, $query);
-            $body = $this->request->httpMethod === HTTPRequestMethod::post ? (array)$this->request->getParsedBody() : [];
-            return $this->parameters = new Dictionary($query)->merging($body)->filter(fn(mixed $value): bool => is_string($value));
-        }
+        get => $this->parameters ??= $this->request->parameters->filter(fn(mixed $value): bool => is_string($value));
     }
     private bool $isAuthorizationRequestResolved = false;
     /** @var OAuthAuthorizationRequest|null Null when the client or its address is not known, and then nothing is sent anywhere. */
@@ -184,9 +179,9 @@ class AuthorizationController extends ViewController
             }
         }
     }
-    /** @var string|null Where the user is sent with the outcome, or null while there is a page to show. */
-    private ?string $location = null {
-        get => $this->location ??= $this->authorizationRequest?->error === null ? null : $this->authorizationRequest->location(new Dictionary(["error" => $this->authorizationRequest->error]));
+    /** @var URL|null Where the user is sent with the outcome, or null while there is a page to show. */
+    private ?URL $location = null {
+        get => $this->location ??= $this->authorizationRequest?->error === null ? null : $this->authorizationRequest->locationWithError($this->authorizationRequest->error);
     }
     private ?string $retryAfter = null;
 
@@ -198,7 +193,7 @@ class AuthorizationController extends ViewController
         if ($authorizationRequest === null || $this->location !== null) {
             return;
         }
-        $this->location = $this->parameters["decision"] === $this->denyDecision ? $authorizationRequest->location(new Dictionary(["error" => "access_denied"])) : $this->signIn($authorizationRequest);
+        $this->location = $this->parameters["decision"] === $this->denyDecision ? $authorizationRequest->locationWithError("access_denied") : $this->signIn($authorizationRequest);
     }
 
     /**
@@ -224,10 +219,10 @@ class AuthorizationController extends ViewController
      * An attempt is counted before its password is checked, so that simultaneous ones cannot exceed the limit.
      *
      * @param OAuthAuthorizationRequest $authorizationRequest
-     * @return string|null
+     * @return URL|null
      * @throws Exception
      */
-    private function signIn(OAuthAuthorizationRequest $authorizationRequest): ?string
+    private function signIn(OAuthAuthorizationRequest $authorizationRequest): ?URL
     {
         $this->username = trim((string)$this->parameters["username"]);
         $store = Application::shared()->rateLimitStore;
@@ -252,7 +247,7 @@ class AuthorizationController extends ViewController
             $user->didLogin($this->request);
         }
         $grant = new OAuthGrant($authorizationRequest->client->identifier, $user->username, OAuthCredentialVerifier::fingerprint($user), $authorizationRequest->resource, $authorizationRequest->client->name, new Date());
-        $authorization = new OAuthAuthorizationCode($grant, $authorizationRequest->redirectURI, $authorizationRequest->codeChallenge);
-        return $authorizationRequest->location(new Dictionary(["code" => new OAuthAuthorizationCodeIssuer(Application::shared()->oauthStore)->issue($authorization)]));
+        $authorization = new OAuthAuthorizationCode($grant, (string)$authorizationRequest->fields["redirect_uri"], $authorizationRequest->codeChallenge);
+        return $authorizationRequest->locationWithCode(new OAuthAuthorizationCodeIssuer(Application::shared()->oauthStore)->issue($authorization));
     }
 }

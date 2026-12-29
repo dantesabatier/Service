@@ -52,7 +52,7 @@ final class OAuthConfigurationTest extends TestCase
     #[Test]
     public function theMetadataHangsFromTheOriginOfTheResource(): void
     {
-        $this->assertSame("https://api.example.com/.well-known/oauth-protected-resource/mcp", $this->configuration()->resourceMetadataURL);
+        $this->assertSame("https://api.example.com/.well-known/oauth-protected-resource/mcp", (string)$this->configuration()->resourceMetadataURL);
     }
 
     #[Test]
@@ -60,8 +60,8 @@ final class OAuthConfigurationTest extends TestCase
     {
         $configuration = $this->configuration([JWTIssuerEnvironmentKey => "http://localhost:8001", MCPTokenAudienceKey => "http://localhost:8001/mcp"]);
         $this->assertTrue($configuration->isEnabled);
-        $this->assertSame("http://localhost:8001/.well-known/oauth-protected-resource/mcp", $configuration->resourceMetadataURL);
-        $this->assertSame("http://localhost:8001/authorize", $configuration->endpoint("/authorize"));
+        $this->assertSame("http://localhost:8001/.well-known/oauth-protected-resource/mcp", (string)$configuration->resourceMetadataURL);
+        $this->assertSame("http://localhost:8001/authorize", (string)$configuration->endpoint("/authorize"));
     }
 
     #[Test]
@@ -69,7 +69,7 @@ final class OAuthConfigurationTest extends TestCase
     {
         $configuration = $this->configuration([JWTIssuerEnvironmentKey => "https://api.example.com/"]);
         $this->assertSame("https://api.example.com/", $configuration->issuer);
-        $this->assertSame("https://api.example.com/token", $configuration->endpoint("/token"));
+        $this->assertSame("https://api.example.com/token", (string)$configuration->endpoint("/token"));
     }
 
     #[Test]

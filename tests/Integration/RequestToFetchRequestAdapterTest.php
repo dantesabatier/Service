@@ -14,6 +14,7 @@ use Sabatier\CoreData\ManagedObjectContext;
 use Sabatier\CoreData\ManagedObjectModel;
 use Sabatier\CoreData\PersistentStoreCoordinator;
 use Sabatier\Foundation\ArrayClass;
+use Sabatier\Foundation\Dictionary;
 use Sabatier\Foundation\ObjectClass;
 use Sabatier\Foundation\Predicates\ComparisonPredicate;
 use Sabatier\Foundation\Predicates\CompoundPredicate;
@@ -55,6 +56,15 @@ final class RequestToFetchRequestAdapterTest extends TestCase
         $fetchRequest = $this->adapt("/Order?status=active");
         $this->assertSame("status = 'active'", $this->predicateFormat($fetchRequest));
         $this->assertInstanceOf(ComparisonPredicate::class, $fetchRequest->predicate);
+    }
+
+    /** @throws ReflectionException */
+    #[Test]
+    public function aValueIsSearchedAsItWasWritten(): void
+    {
+        $predicate = $this->adapt("/Customer?name=O%27Brien%20%26%20Co")->predicate;
+        $this->assertTrue($predicate?->evaluate(new Dictionary(["name" => "O'Brien & Co"])));
+        $this->assertFalse($predicate?->evaluate(new Dictionary(["name" => "O&#039;Brien &amp; Co"])));
     }
 
     /** @throws ReflectionException */

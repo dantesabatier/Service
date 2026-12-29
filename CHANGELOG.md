@@ -7,6 +7,8 @@ onward.
 
 ## [Unreleased]
 
+## [1.20.5] - 2026-12-29
+
 ### Added
 
 - `OpenAIClient` speaks the OpenAI Responses API. OpenAI's reasoning models refuse tools through Chat Completions, which `StandardLLMClient` uses, so an agent could not run on them.

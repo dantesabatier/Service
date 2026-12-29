@@ -138,7 +138,7 @@ Schema introspection. Should be called first, before any other tool.
 
 **With `entity`** (one name or a list) it returns the full schema of just those entities: every attribute (type, nullability, enum cases, `computed` when the system writes it on every save, and the `min`, `max`, `minLength`, `maxLength` or `pattern` its value must meet), every relationship (target, cardinality, optionality, delete rule), plus the `predicate_syntax` guide. An unknown name errors with a hint to call `describe_model` with no argument for the entity list.
 
-The `predicate_syntax` guide opens with `rules`: the argument count, the placeholder for each attribute type, enum values, where `NOT` goes, how to match an attribute with no value, dates, transient attributes, sort descriptors and the temporal variables. The server instructions do not repeat them. They are the part of the instructions only a query needs, so they arrive with the schema the model reads before writing one, instead of on every turn of every conversation. The index omits the guide: a query needs the detail of its entities anyway, and a guide in every answer would stay in the history and be sent again on every later turn.
+The `predicate_syntax` guide opens with `rules`: the argument count, the placeholder for each attribute type, enum values, where `NOT` goes, how to match an attribute with no value, dates, transient attributes, sort descriptors and the temporal variables. The server instructions do not repeat them. They are the part of the instructions only a query needs, so they arrive with the schema the model reads before writing one, instead of on every turn of every conversation. The index omits the guide: a query needs the detail of its entities anyway, and a guide in every answer would stay in the history and be sent again on every later turn. Its `examples` include how to filter by a to-many relationship: `ANY`, `ALL`, `NONE`, `@count`, `@sum` and `SUBQUERY`.
 
 Pass `entity` as a real JSON array of strings — `["Order"]` for one, `["Order", "Customer"]` for several. Never send a *string that looks like* an array (`"[\"Order\"]"`): it is read as one entity name, and no entity is called that. A bare string (`"Order"`) is tolerated and treated as a one-element list, but the schema declares an array, so a strictly validating client will reject it — prefer the array form.
 
@@ -160,7 +160,7 @@ Query rows with filtering, sorting, pagination and relationship projection.
 | `includesSubentities`    | boolean | no       | Whether a fetch on an abstract entity includes the rows of its concrete sub-entities. `true` by default.                                                                                                |
 | `returnsDistinctResults` | boolean | no       | Whether duplicate rows are collapsed.                                                                                                                                                                    |
 
-Returns `{"rowCount": N, "results": [ … ], "summary": "…"}`. Each object is filtered to the fields the caller may read as it is accessed. The `summary` comes last and ends with a note that the result is final — it is not a signal to retry.
+Returns `{"rowCount": N, "results": [ … ], "summary": "…"}`. Each object is filtered to the fields the caller may read as it is accessed. The `summary` comes last and ends with a note that the result is final — it is not a signal to retry. When the rows reach `fetchLimit` it says instead that there may be more and that `count` gives the total.
 
 ---
 
@@ -197,9 +197,9 @@ The request asks for a dictionary result. Returns `{"entityName": …, "results"
 | Parameter             | Type   | Required | Description                                                                                                                                                                          |
 |-----------------------|--------|----------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `propertiesToGroupBy` | array  | yes      | Attribute names to group by, e.g. `["creationDate"]`. Every grouped key path must also appear in `propertiesToFetch`.                                                                |
-| `havingPredicate`     | object | no       | Filters the groups after aggregating, by the names given in `propertiesToFetch`: `{"format": "%K > %d", "arguments": ["revenue", 1000]}`. Filter raw rows with `predicate` instead. |
+| `havingPredicate`     | object | no       | Filters the groups after aggregating. Repeat the expression of the computed property, not its name: `{"format": "sum:(%K) > %d", "arguments": ["total", 1000]}`. Filter raw rows with `predicate` instead. |
 
-The request asks for a dictionary result, one row per group. Returns `{"rowCount": N, "results": [ … ], "summary": "…"}`.
+The request asks for a dictionary result, one row per group. Returns `{"rowCount": N, "results": [ … ], "summary": "…"}`, whose `summary` also says when the groups reach `fetchLimit`.
 
 A dictionary row is not a serialized object, so the field-level `#[Readable]` does not filter what `aggregate` and `group_by` compute; the rows they compute over are still narrowed by the ownership scope and the resource-level `#[Readable]`.
 

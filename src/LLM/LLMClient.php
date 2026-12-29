@@ -150,4 +150,25 @@ abstract class LLMClient extends ProviderClient
         }
         return $value;
     }
+
+    /**
+     * OpenAI requires array-typed properties to have an `items` field.
+     *
+     * @param array<string, mixed> $schema
+     * @return array<string, mixed>
+     */
+    protected function normalizeSchema(array $schema): array
+    {
+        if (($schema["type"] ?? null) === "array" && !array_key_exists("items", $schema)) {
+            $schema["items"] = new stdClass();
+        }
+        if (isset($schema["properties"]) && is_array($schema["properties"])) {
+            foreach ($schema["properties"] as $key => $prop) {
+                if (is_array($prop)) {
+                    $schema["properties"][$key] = $this->normalizeSchema($prop);
+                }
+            }
+        }
+        return $schema;
+    }
 }

@@ -19,6 +19,7 @@ use Sabatier\Service\LLM\LLMMessageRole;
 use Sabatier\Service\LLM\LLMToolCall;
 use Sabatier\Service\LLM\LLMTurn;
 use Sabatier\Service\LLM\OllamaClient;
+use Sabatier\Service\LLM\OpenAIClient;
 use Sabatier\Service\LLM\StandardLLMClient;
 use Sabatier\Service\MCP\Response\ToolDescriptor;
 use stdClass;
@@ -32,7 +33,7 @@ final class LLMClientBuildRequestTest extends TestCase
     {
         $tools = new ArrayClass([new ToolDescriptor("lookup", "Look up a record.", ["type" => "object"], annotations: ["readOnlyHint" => true])]);
         $endpoint = new URL("https://example.test/api");
-        foreach ([new AnthropicClient(endpoint: $endpoint), new StandardLLMClient(endpoint: $endpoint), new OllamaClient(endpoint: $endpoint)] as $client) {
+        foreach ([new AnthropicClient(endpoint: $endpoint), new StandardLLMClient(endpoint: $endpoint), new OpenAIClient(endpoint: $endpoint), new OllamaClient(endpoint: $endpoint)] as $client) {
             $body = $this->buildRequestBody($client, tools: $tools);
             $tool = $body["tools"][0];
             $this->assertArrayNotHasKey("annotations", $tool);
@@ -266,11 +267,66 @@ final class LLMClientBuildRequestTest extends TestCase
     #[Test]
     public function everyClientsRequestWaitsAsLongAsTheClientIsConfiguredTo(): void
     {
-        foreach ([new AnthropicClient(endpoint: new URL("https://example.test/v1/messages")), new StandardLLMClient(endpoint: new URL("https://example.test/v1/chat/completions")), new OllamaClient(endpoint: new URL("http://localhost:11434/api/chat"))] as $client) {
+        foreach ([new AnthropicClient(endpoint: new URL("https://example.test/v1/messages")), new StandardLLMClient(endpoint: new URL("https://example.test/v1/chat/completions")), new OpenAIClient(endpoint: new URL("https://example.test/v1/responses")), new OllamaClient(endpoint: new URL("http://localhost:11434/api/chat"))] as $client) {
             $client->timeoutIntervalForRequest = 900;
             $request = new ReflectionMethod($client, "buildRequest")->invoke($client, new ArrayClass([new LLMMessage(LLMMessageRole::user, "hello")]), new ArrayClass(), null);
             $this->assertSame(900.0, $request->timeoutInterval, $client::class);
         }
+    }
+
+    /** @throws ReflectionException */
+    #[Test]
+    public function openAIClientSendsEveryMessageAsAnItem(): void
+    {
+        $calls = new ArrayClass([new LLMToolCall("call_1", "lookup", new Dictionary()), new LLMToolCall("call_2", "lookup", new Dictionary(["id" => 5]))]);
+        $messages = new ArrayClass([
+            new LLMMessage(LLMMessageRole::user, "hello"),
+            new LLMMessage(LLMMessageRole::assistant, "looking", $calls, reasoningContent: "[{\"type\":\"reasoning\",\"summary\":[],\"encrypted_content\":\"QUJD\"}]"),
+            new LLMMessage(LLMMessageRole::tool, "found", toolCallId: "call_1"),
+            new LLMMessage(LLMMessageRole::tool, "missing", toolCallId: "call_2", isError: true),
+        ]);
+
+        $body = $this->buildRequestBody(new OpenAIClient(endpoint: new URL("https://example.test/v1/responses")), $messages);
+
+        $this->assertFalse($body["store"]);
+        $this->assertSame([
+            ["role" => "user", "content" => "hello"],
+            ["type" => "reasoning", "summary" => [], "encrypted_content" => "QUJD"],
+            ["role" => "assistant", "content" => "looking"],
+            ["type" => "function_call", "call_id" => "call_1", "name" => "lookup", "arguments" => "{}"],
+            ["type" => "function_call", "call_id" => "call_2", "name" => "lookup", "arguments" => "{\"id\":5}"],
+            ["type" => "function_call_output", "call_id" => "call_1", "output" => "found"],
+            ["type" => "function_call_output", "call_id" => "call_2", "output" => "Error: missing"],
+        ], $body["input"]);
+    }
+
+    /** @throws ReflectionException */
+    #[Test]
+    public function openAIClientSendsItsToolsImagesAndExtraBody(): void
+    {
+        $client = new OpenAIClient(endpoint: new URL("https://example.test/v1/responses"));
+        $client->extraBody["reasoning"] = ["effort" => "medium"];
+        $images = new ArrayClass([new Dictionary(["mimeType" => "image/png", "data" => "QUJD"])]);
+        $tools = new ArrayClass([new ToolDescriptor("lookup", "Look up a record.", ["type" => "object", "properties" => ["names" => ["type" => "array"]]])]);
+
+        $body = $this->buildRequestBody($client, new ArrayClass([new LLMMessage(LLMMessageRole::user, "look", images: $images)]), $tools);
+
+        $this->assertSame(["effort" => "medium"], $body["reasoning"]);
+        $this->assertSame([["type" => "input_image", "image_url" => "data:image/png;base64,QUJD"], ["type" => "input_text", "text" => "look"]], $body["input"][0]["content"]);
+        $this->assertSame("lookup", $body["tools"][0]["name"]);
+        $this->assertFalse($body["tools"][0]["strict"]);
+        $this->assertArrayHasKey("items", $body["tools"][0]["parameters"]["properties"]["names"]);
+    }
+
+    /** @throws ReflectionException */
+    #[Test]
+    public function openAIClientLeavesOutTheReasoningOfAnotherProvider(): void
+    {
+        $messages = new ArrayClass([new LLMMessage(LLMMessageRole::assistant, "done", reasoningContent: "First I looked it up.")]);
+
+        $body = $this->buildRequestBody(new OpenAIClient(endpoint: new URL("https://example.test/v1/responses")), $messages);
+
+        $this->assertSame([["role" => "assistant", "content" => "done"]], $body["input"]);
     }
 
     private function assertArgumentShapes(mixed $empty, mixed $nested): void

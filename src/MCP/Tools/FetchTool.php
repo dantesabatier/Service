@@ -71,7 +71,13 @@ class FetchTool extends AbstractTool
         if (($predicate = $this->arguments[MCPPredicateArgumentKey]) instanceof Dictionary) {
             $parts->append("filter: {$predicate["format"]}");
         }
-        $parts->append("$rowCount row(s) returned — result is final, do not retry");
+        $parts->append($this->isLimitReached($rowCount) ? "$rowCount row(s) returned, which is the fetchLimit: there may be more, so do not report it as the total. Use count to know how many there are, or omit fetchLimit to get them all" : "$rowCount row(s) returned — result is final, do not retry");
         return $parts->join(". ");
+    }
+
+    protected function isLimitReached(int $rowCount): bool
+    {
+        $limit = $this->fetchRequest->fetchLimit;
+        return $limit > 0 && $rowCount >= $limit;
     }
 }

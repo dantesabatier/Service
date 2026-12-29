@@ -16,7 +16,7 @@ class GroupByTool extends FetchTool
     protected const array computationSchema = [
         "propertiesToFetch" => ["type" => "array", "description" => "What each row holds: an attribute name, or a computed property {\"name\": \"revenue\", \"expression\": {\"format\": \"sum:(%K)\", \"arguments\": [\"total\"]}, \"resultType\": 2}. Functions are Core Data expression functions — sum:, average:, min:, max:, count:, median:, mode:, stddev:. resultType is the attribute type of the result: 2 integer, 4 double."],
         "propertiesToGroupBy" => ["type" => "array", "description" => "Attribute names to group by, e.g. [\"creationDate\"]. Every grouped key path must also appear in propertiesToFetch."],
-        "havingPredicate" => ["type" => "object", "description" => "Filters the groups after aggregating, by the names given in propertiesToFetch: {\"format\": \"%K > %d\", \"arguments\": [\"revenue\", 1000]}. Filter raw rows with predicate instead."],
+        "havingPredicate" => ["type" => "object", "description" => "Filters the groups after aggregating. Repeat the expression of the computed property, not its name: {\"format\": \"sum:(%K) > %d\", \"arguments\": [\"total\", 1000]}. Filter raw rows with predicate instead."],
     ];
 
     #[Override]
@@ -40,6 +40,7 @@ class GroupByTool extends FetchTool
     #[Override]
     protected function summary(int $rowCount): string
     {
-        return "Grouped {$this->arguments[ManagedObjectEntityNameKey]}. $rowCount group(s) returned — result is final, do not retry";
+        $ending = $this->isLimitReached($rowCount) ? ", which is the fetchLimit: there may be more, so do not report it as the total. Omit fetchLimit to get them all" : " — result is final, do not retry";
+        return "Grouped {$this->arguments[ManagedObjectEntityNameKey]}. $rowCount group(s) returned$ending";
     }
 }

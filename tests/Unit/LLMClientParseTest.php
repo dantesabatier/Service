@@ -20,6 +20,7 @@ use Sabatier\Service\LLM\LLMToolCall;
 use Sabatier\Service\LLM\LLMTurn;
 use Sabatier\Service\LLM\LLMTurnStopReason;
 use Sabatier\Service\LLM\OllamaClient;
+use Sabatier\Service\LLM\OpenAIClient;
 use Sabatier\Service\LLM\StandardLLMClient;
 
 /**
@@ -349,6 +350,7 @@ final class LLMClientParseTest extends TestCase
     {
         $arguments = "{\"values\":{\"note\":null,\"isValid\":true},\"limit\":null}";
         yield "standard" => [new StandardLLMClient(), sprintf("{\"choices\":[{\"message\":{\"content\":null,\"tool_calls\":[{\"id\":\"1\",\"function\":{\"name\":\"update\",\"arguments\":%s}}]}}]}", json_encode($arguments, JSON_THROW_ON_ERROR))];
+        yield "openai" => [new OpenAIClient(), sprintf("{\"status\":\"completed\",\"output\":[{\"type\":\"function_call\",\"call_id\":\"1\",\"name\":\"update\",\"arguments\":%s}]}", json_encode($arguments, JSON_THROW_ON_ERROR))];
         yield "anthropic" => [new AnthropicClient(), "{\"stop_reason\":\"tool_use\",\"content\":[{\"type\":\"text\",\"text\":\"ok\"},{\"type\":\"tool_use\",\"id\":\"1\",\"name\":\"update\",\"input\":$arguments}]}"];
         yield "ollama" => [new OllamaClient(), "{\"message\":{\"content\":null,\"tool_calls\":[{\"function\":{\"name\":\"update\",\"arguments\":$arguments}}]}}"];
     }
@@ -363,6 +365,56 @@ final class LLMClientParseTest extends TestCase
         $this->assertInstanceOf(Nil::class, $arguments["values"]["note"]);
         $this->assertFalse($arguments->offsetExists("limit"));
         $this->assertSame("{\"values\":{\"note\":null,\"isValid\":true}}", json_encode($arguments, JSON_THROW_ON_ERROR));
+    }
+
+    /** @throws ReflectionException */
+    #[Test]
+    public function openAIClientReadsATurnThatCallsATool(): void
+    {
+        $turn = $this->parse(new OpenAIClient(), "{\"status\":\"completed\",\"error\":null,\"output\":[{\"type\":\"reasoning\",\"summary\":[],\"encrypted_content\":\"QUJD\"},{\"type\":\"function_call\",\"id\":\"fc_1\",\"call_id\":\"call_1\",\"name\":\"lookup\",\"arguments\":\"{\\\"id\\\":5}\",\"status\":\"completed\"}],\"usage\":{\"input_tokens\":137,\"input_tokens_details\":{\"cached_tokens\":100},\"output_tokens\":42}}");
+
+        $this->assertSame(LLMTurnStopReason::toolUse, $turn->stopReason);
+        $this->assertNull($turn->text);
+        $this->assertSame("call_1", $turn->toolCalls[0]->id);
+        $this->assertSame(5, $turn->toolCalls[0]->arguments["id"]);
+        $this->assertSame("[{\"type\":\"reasoning\",\"summary\":[],\"encrypted_content\":\"QUJD\"}]", $turn->reasoningContent);
+        $this->assertSame([137, 100, 42], [$turn->inputTokens, $turn->cacheReadInputTokens, $turn->outputTokens]);
+    }
+
+    /** @throws ReflectionException */
+    #[Test]
+    public function openAIClientDistinguishesCompletionOutputLimitAndRefusal(): void
+    {
+        $completed = $this->parse(new OpenAIClient(), "{\"status\":\"completed\",\"output\":[{\"type\":\"message\",\"content\":[{\"type\":\"output_text\",\"text\":\"hi \"},{\"type\":\"output_text\",\"text\":\"there\"}]}]}");
+        $limited = $this->parse(new OpenAIClient(), "{\"status\":\"incomplete\",\"incomplete_details\":{\"reason\":\"max_output_tokens\"},\"output\":[{\"type\":\"function_call\",\"call_id\":\"1\",\"name\":\"lookup\",\"arguments\":\"{\\\"id\",\"status\":\"incomplete\"}]}");
+        $filtered = $this->parse(new OpenAIClient(), "{\"status\":\"incomplete\",\"incomplete_details\":{\"reason\":\"content_filter\"},\"output\":[]}");
+        $refused = $this->parse(new OpenAIClient(), "{\"status\":\"completed\",\"output\":[{\"type\":\"message\",\"content\":[{\"type\":\"refusal\",\"refusal\":\"no\"}]}]}");
+
+        $this->assertSame(LLMTurnStopReason::completed, $completed->stopReason);
+        $this->assertSame("hi there", $completed->text);
+        $this->assertSame(LLMTurnStopReason::outputLimit, $limited->stopReason);
+        $this->assertTrue($limited->toolCalls->isEmpty);
+        $this->assertSame(LLMTurnStopReason::refusal, $filtered->stopReason);
+        $this->assertSame(LLMTurnStopReason::refusal, $refused->stopReason);
+    }
+
+    /** @throws ReflectionException */
+    #[Test]
+    public function openAIClientReportsTheProviderErrorBody(): void
+    {
+        $this->expectException(LLMProviderException::class);
+        $this->expectExceptionMessage("model not found");
+
+        $this->parse(new OpenAIClient(), "{\"status\":\"failed\",\"error\":{\"code\":\"server_error\",\"message\":\"model not found\"}}");
+    }
+
+    /** @throws ReflectionException */
+    #[Test]
+    public function openAIClientRejectsAnEmptySuccessfulResponse(): void
+    {
+        $this->expectException(LLMProviderException::class);
+
+        $this->parse(new OpenAIClient(), "{\"status\":\"completed\",\"output\":[]}");
     }
 
     /**

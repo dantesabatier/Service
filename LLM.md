@@ -155,6 +155,7 @@ All clients normalize provider responses into `LLMTurn` and share timeout and re
 | Client              | Wire API                           | Authentication          |
 |---------------------|------------------------------------|-------------------------|
 | `StandardLLMClient` | OpenAI-compatible Chat Completions | `Authorization: Bearer` |
+| `OpenAIClient`      | OpenAI Responses                   | `Authorization: Bearer` |
 | `AnthropicClient`   | Anthropic Messages                 | `x-api-key`             |
 | `OllamaClient`      | Native Ollama `/api/chat`          | Optional bearer token   |
 
@@ -171,6 +172,17 @@ $client->maximumRetryCount = 2;
 ```
 
 `extraBody` overrides built-in body fields on collision. For `OllamaClient`, its entries are written inside the native `options` object, where runner settings such as `num_ctx` belong.
+
+### OpenAI reasoning models
+
+OpenAI's reasoning models take tools only through the Responses API. Chat Completions refuses them there, so an agent that uses one needs `OpenAIClient` and the `/v1/responses` endpoint. Choose how much the model reasons through `extraBody`:
+
+```php
+$client = new OpenAIClient("gpt-6.2-sol", new URL("https://api.openai.com/v1/responses"), $key);
+$client->extraBody["reasoning"] = ["effort" => "medium"];
+```
+
+Nothing is stored at OpenAI: the reasoning of each turn returns encrypted and is sent back with it for as long as the run lasts. Reasoning counts toward `$maxTokens`.
 
 ### Anthropic prompt caching
 
@@ -191,7 +203,7 @@ $client->extraBody["cache_control"] = ["type" => "ephemeral"];
 
 The automatic option may also be combined with prefix breakpoints. Applications supplying custom block markers or TTLs must respect Anthropic's breakpoint count and TTL-ordering rules. Cache eligibility, minimum prompt size and expiry are provider-specific; a marker does not guarantee a hit. See [Anthropic prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching).
 
-Anthropic input usage is normalized as `input_tokens + cache_creation_input_tokens + cache_read_input_tokens`, whether caching was enabled through this option or through `extraBody`. These tokens all count toward run budgets and trace totals. The nested `cache_creation` TTL breakdown is not added again. These totals measure tokens, not money: cached input has different billing rates, and the runtime does not calculate cost. The part of the total written to and read from the cache is reported apart as `cacheCreationInputTokens` and `cacheReadInputTokens` on `LLMTurn`, `LLMRun` and the turn and run events, so a caller can price it or tell whether the cache is hit. `StandardLLMClient` reports `prompt_tokens_details.cached_tokens` as cache reads, already part of `prompt_tokens`; `OllamaClient` reports none.
+Anthropic input usage is normalized as `input_tokens + cache_creation_input_tokens + cache_read_input_tokens`, whether caching was enabled through this option or through `extraBody`. These tokens all count toward run budgets and trace totals. The nested `cache_creation` TTL breakdown is not added again. These totals measure tokens, not money: cached input has different billing rates, and the runtime does not calculate cost. The part of the total written to and read from the cache is reported apart as `cacheCreationInputTokens` and `cacheReadInputTokens` on `LLMTurn`, `LLMRun` and the turn and run events, so a caller can price it or tell whether the cache is hit. `StandardLLMClient` reports `prompt_tokens_details.cached_tokens` as cache reads, already part of `prompt_tokens`, and `OpenAIClient` reports `input_tokens_details.cached_tokens`, already part of `input_tokens`; `OllamaClient` reports none.
 
 ## Transcription
 

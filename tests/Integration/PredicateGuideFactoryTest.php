@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace Sabatier\Service\Tests\Integration;
 
 use Exception;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
 use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\Bundle;
+use Sabatier\Foundation\Dictionary;
 use Sabatier\Foundation\FileManager;
+use Sabatier\Foundation\Predicates\Predicate;
 use Sabatier\Foundation\ProcessInfo;
 use Sabatier\Foundation\URL;
 use Sabatier\Service\MCP\Schema\PredicateGuideFactory;
@@ -53,20 +56,62 @@ final class PredicateGuideFactoryTest extends TestCase
     public function listsTheComparisonAndLogicalOperators(): void
     {
         $operators = new ArrayClass(new PredicateGuideFactory()->make()->operators);
-        new ArrayClass(["=", "!=", "<", ">", "<=", ">=", "CONTAINS[cd]", "LIKE[cd]", "IN", "BETWEEN", "AND", "OR", "NOT"])->forEach(fn(string $operator) => $this->assertTrue($operators->containsElement($operator), "missing operator $operator"));
+        new ArrayClass(["=", "!=", "<", ">", "<=", ">=", "CONTAINS[cd]", "LIKE[cd]", "IN", "BETWEEN", "ANY", "ALL", "NONE", "AND", "OR", "NOT"])->forEach(fn(string $operator) => $this->assertTrue($operators->containsElement($operator), "missing operator $operator"));
     }
 
     #[Test]
     public function alwaysCarriesTheBaseExamples(): void
     {
         $examples = new ArrayClass(new PredicateGuideFactory()->make()->examples);
-        $this->assertSame(11, $examples->count);
+        $this->assertSame(17, $examples->count);
         $this->assertNotNull($examples->first(fn(string $example): bool => str_contains($example, "BETWEEN")));
         $this->assertNotNull($examples->first(fn(string $example): bool => str_contains($example, "IN list")));
         $this->assertNotNull($examples->first(fn(string $example): bool => str_contains($example, "NOT %K IN %@")));
         $this->assertNotNull($examples->first(fn(string $example): bool => str_contains($example, "predicate=\"%K = nil\"")));
         $this->assertNotNull($examples->first(fn(string $example): bool => str_contains($example, "(%K = nil OR NOT %K IN %@)")));
         $this->assertNull($examples->first(fn(string $example): bool => str_contains($example, "BETWEEN") && str_contains($example, "Date")));
+    }
+
+    /** @throws Exception */
+    #[Test]
+    public function everyBaseExampleIsAPredicateThatParses(): void
+    {
+        new ArrayClass(new PredicateGuideFactory()->make()->examples)->forEach(fn(string $example) => $this->assertNotNull($this->predicate($example), $example));
+    }
+
+    /**
+     * @param string $title
+     * @param bool $matchesBoth
+     * @param bool $matchesLarge
+     * @param bool $matchesNone
+     * @param bool $matchesThree
+     * @throws Exception
+     */
+    #[Test]
+    #[DataProvider("relationshipExamples")]
+    public function theExamplesOfARelationshipMeanWhatTheySay(string $title, bool $matchesBoth, bool $matchesLarge, bool $matchesNone, bool $matchesThree): void
+    {
+        $example = new ArrayClass(new PredicateGuideFactory()->make()->examples)->first(fn(string $example): bool => str_starts_with($example, $title));
+        $this->assertNotNull($example);
+        $predicate = $this->predicate($example);
+        $this->assertNotNull($predicate);
+        $small = new Dictionary(["name" => "Logo", "quantity" => 5]);
+        $large = new Dictionary(["name" => "Cap", "quantity" => 500]);
+        $this->assertSame($matchesBoth, $predicate->evaluate(new Dictionary(["products" => new ArrayClass([$small, $large])])));
+        $this->assertSame($matchesLarge, $predicate->evaluate(new Dictionary(["products" => new ArrayClass([$large])])));
+        $this->assertSame($matchesThree, $predicate->evaluate(new Dictionary(["products" => new ArrayClass([$small, $large, new Dictionary(["name" => "Big logo", "quantity" => 200])])])));
+        $this->assertSame($matchesNone, $predicate->evaluate(new Dictionary(["products" => new ArrayClass()])));
+    }
+
+    /** @return iterable<string, array{string, bool, bool, bool, bool}> */
+    public static function relationshipExamples(): iterable
+    {
+        yield "ANY" => ["At least one of", true, true, false, true];
+        yield "ALL" => ["Every related object", false, true, false, false];
+        yield "NONE" => ["No related object", false, true, true, false];
+        yield "@count" => ["How many related", false, false, false, true];
+        yield "@sum" => ["A total over", true, true, false, true];
+        yield "SUBQUERY" => ["Several conditions", false, false, false, true];
     }
 
     #[Test]
@@ -93,7 +138,7 @@ final class PredicateGuideFactoryTest extends TestCase
     {
         $this->writeExamples("predicate_guide_fixture.json", "[\"Fixture: predicate=\\\"%K = %s\\\"\"]");
         $examples = new ArrayClass(new PredicateGuideFactory()->make()->examples);
-        $this->assertSame(12, $examples->count);
+        $this->assertSame(18, $examples->count);
         $this->assertStringContainsString("Fixture:", (string)$examples->last);
     }
 
@@ -102,7 +147,7 @@ final class PredicateGuideFactoryTest extends TestCase
     public function fallsBackToTheBaseExamplesWhenTheResourceIsAbsent(): void
     {
         $this->useExamplesFilename("predicate_guide_absent.json");
-        $this->assertSame(11, new ArrayClass(new PredicateGuideFactory()->make()->examples)->count);
+        $this->assertSame(17, new ArrayClass(new PredicateGuideFactory()->make()->examples)->count);
     }
 
     /** @throws Exception */
@@ -110,7 +155,7 @@ final class PredicateGuideFactoryTest extends TestCase
     public function fallsBackToTheBaseExamplesWhenTheResourceIsEmpty(): void
     {
         $this->writeExamples("predicate_guide_empty.json", "");
-        $this->assertSame(11, new ArrayClass(new PredicateGuideFactory()->make()->examples)->count);
+        $this->assertSame(17, new ArrayClass(new PredicateGuideFactory()->make()->examples)->count);
     }
 
     /** @throws Exception */
@@ -118,7 +163,7 @@ final class PredicateGuideFactoryTest extends TestCase
     public function fallsBackToTheBaseExamplesWhenTheResourceIsNotValidJSON(): void
     {
         $this->writeExamples("predicate_guide_broken.json", "{not json");
-        $this->assertSame(11, new ArrayClass(new PredicateGuideFactory()->make()->examples)->count);
+        $this->assertSame(17, new ArrayClass(new PredicateGuideFactory()->make()->examples)->count);
     }
 
     /** @throws Exception */
@@ -130,7 +175,7 @@ final class PredicateGuideFactoryTest extends TestCase
         $this->writtenURLs->append($url);
         $this->resetProcessInfo();
         $examples = new ArrayClass(new PredicateGuideFactory()->make()->examples);
-        $this->assertSame(12, $examples->count);
+        $this->assertSame(18, $examples->count);
         $this->assertStringContainsString("Default filename copy", (string)$examples->last);
     }
 
@@ -142,6 +187,17 @@ final class PredicateGuideFactoryTest extends TestCase
         $this->writeExamples("predicate_guide_localized.json", "[\"Localized copy\"]", "en");
         $examples = new ArrayClass(new PredicateGuideFactory()->make()->examples);
         $this->assertStringContainsString("Localized copy", (string)$examples->last);
+    }
+
+    /**
+     * @param string $example
+     * @return Predicate|null
+     * @throws Exception
+     */
+    private function predicate(string $example): ?Predicate
+    {
+        $this->assertSame(1, preg_match("/predicate=\"(.*)\", arguments=(\[.*])$/", $example, $matches), $example);
+        return Predicate::format($matches[1], ArrayClass::arrayWithArray(json_decode($matches[2], true, flags: JSON_THROW_ON_ERROR)));
     }
 
     /**

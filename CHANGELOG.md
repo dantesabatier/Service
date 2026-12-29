@@ -7,6 +7,20 @@ onward.
 
 ## [Unreleased]
 
+### Added
+
+- `OpenAIClient` speaks the OpenAI Responses API. OpenAI's reasoning models refuse tools through Chat Completions, which `StandardLLMClient` uses, so an agent could not run on them.
+- The `predicate_syntax` guide teaches how to filter by a to-many relationship, with an example of `ANY`, `ALL`, `NONE`, `@count`, `@sum` and `SUBQUERY`. It named none of them, so a model had to guess.
+
+### Changed
+
+- Requires CoreData 1.3.0, which answers the relationship predicates the `predicate_syntax` guide teaches.
+
+### Fixed
+
+- A result of `fetch` or `group_by` that reaches `fetchLimit` is no longer presented as final: the `summary` says there may be more rows, so a model does not report the limit as the total.
+- The example `group_by` gives for `havingPredicate` works: it repeats the expression, `sum:(%K) > %d`. It named the computed property instead, which is not a property of the entity, so a model that followed it got an error.
+
 ## [1.20.4] - 2026-12-28
 
 ### Added

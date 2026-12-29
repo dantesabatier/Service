@@ -34,6 +34,7 @@ final readonly class PredicateGuideFactory
             [
                 "=", "!=", "<", ">", "<=", ">=",
                 "CONTAINS[cd]", "LIKE[cd]", "IN", "BETWEEN",
+                "ANY", "ALL", "NONE",
                 "AND", "OR", "NOT",
             ],
             [...$this->baseExamples(), ...$this->loadExamples()],
@@ -52,7 +53,7 @@ final readonly class PredicateGuideFactory
             "For an enum attribute, the schema's \"cases\" map gives each case name its value. Pass the value, never the case name: with {\"completed\": 2}, pass 2 with %d, not \"completed\" with %s.",
             "Use dot paths to filter across relationships (\"customer.name\"). For partial text search use CONTAINS[cd], never LIKE[cd] with wildcards.",
             "NOT goes before the whole comparison, unlike in SQL: \"NOT %K IN %@\", never \"%K NOT IN %@\". The same holds for CONTAINS and LIKE.",
-            "An attribute or to-one relationship with no value is matched with \"%K = nil\" and one that has a value with \"%K != nil\", never with SQL's IS NULL. An empty string is a value, not nil. A negated comparison (!= or NOT) leaves out the rows with no value: add \"%K = nil OR\" to keep them.",
+            "An attribute or relationship with no value is matched with \"%K = nil\" and one that has a value with \"%K != nil\", never with SQL's IS NULL. An empty string is a value, not nil. A negated comparison (!= or NOT) leaves out the rows with no value: add \"%K = nil OR\" to keep them.",
             "Pass dates as ISO 8601 strings (\"2025-01-01\"). A date without a time is midnight, the start of that day, so BETWEEN and <= leave out the rest of the last day. For a range of whole days use \"%K >= %s AND %K < %s\", where the second date is the day after the last one.",
             "An attribute the schema marks \"transient\": true has no column behind it, so a predicate or sort descriptor that references one cannot be evaluated: fetch the candidate rows with a persistent predicate and filter or sort the transient value from the results yourself.",
             "Each sort descriptor needs a non-empty \"key\" and an optional \"ascending\" boolean (default true): [{\"key\": \"creationDate\", \"ascending\": false}].",
@@ -77,6 +78,12 @@ final readonly class PredicateGuideFactory
             "Excluding a list: predicate=\"NOT %K IN %@\", arguments=[\"status\", [\"canceled\", \"delivered\"]]",
             "No value: predicate=\"%K = nil\", arguments=[\"approvalDate\"]",
             "Excluding a list but keeping the rows with no value: predicate=\"(%K = nil OR NOT %K IN %@)\", arguments=[\"category.name\", \"category.name\", [\"Samples\", \"Repairs\"]]",
+            "At least one of the related objects (to-many relationship): predicate=\"ANY %K > %d\", arguments=[\"products.quantity\", 100]",
+            "Every related object, leaving out the rows that have none: predicate=\"ALL %K > %d\", arguments=[\"products.quantity\", 100]",
+            "No related object, keeping the rows that have none: predicate=\"NONE %K CONTAINS[cd] %s\", arguments=[\"products.name\", \"logo\"]",
+            "How many related objects: predicate=\"%K > %d\", arguments=[\"products.@count\", 2]",
+            "A total over the related objects, with the operator after the attribute (also @avg, @min and @max): predicate=\"%K > %d\", arguments=[\"products.quantity.@sum\", 100]",
+            "Several conditions on the same related object: predicate=\"SUBQUERY(%K, \$product, \$product.quantity > %d AND \$product.name CONTAINS[cd] %s).@count > %d\", arguments=[\"products\", 100, \"logo\", 0]",
         ];
     }
 

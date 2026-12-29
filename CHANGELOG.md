@@ -7,6 +7,8 @@ onward.
 
 ## [Unreleased]
 
+## [1.22.0] - 2026-12-29
+
 ### Changed
 
 - **Breaking.** `Request::$queryParameters` and `Request::$parameters` carry the values of the query as they were sent. They were escaped for HTML, so code that prints one in a page has to escape it now, as it already had to with the values of the body. The names are decoded too: `filter%5Bname%5D` is now `filter[name]`. Foundation 1.5.0 is required.

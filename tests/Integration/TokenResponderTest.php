@@ -10,9 +10,12 @@ use Exception;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use ReflectionProperty;
+use Sabatier\Foundation\Dictionary;
 use Sabatier\Foundation\Networking\HTTPRequestMethod;
 use Sabatier\Foundation\Networking\HTTPStatusCode;
 use Sabatier\Foundation\ProcessInfo;
+use Sabatier\Foundation\Set;
 use Sabatier\Service\Application;
 use Sabatier\Service\AuthenticationManager;
 use Sabatier\Service\FirstResponderResolver;
@@ -30,6 +33,7 @@ use const Sabatier\Service\JWTPrivateKey;
 use const Sabatier\Service\JWTValidityTimeIntervalKey;
 use const Sabatier\Service\MCPOAuthClientHostsKey;
 use const Sabatier\Service\MCPTokenAudienceKey;
+use const Sabatier\Service\OAuthRefreshTokenGraceTTL;
 
 final class TokenResponderTest extends OAuthResponderTestCase
 {
@@ -37,6 +41,17 @@ final class TokenResponderTest extends OAuthResponderTestCase
     private const string verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
     private const string challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
     private const string resource = "https://api.example.com/mcp";
+
+    private AuthorizationUserFixture $user {
+        get {
+            if (isset($this->user)) {
+                return $this->user;
+            }
+            $user = Application::shared()->authenticationService->find("ana", null, Application::shared()->persistentContainer->viewContext);
+            $this->assertInstanceOf(AuthorizationUserFixture::class, $user);
+            return $this->user = $user;
+        }
+    }
 
     #[Override]
     protected function tearDown(): void
@@ -57,7 +72,7 @@ final class TokenResponderTest extends OAuthResponderTestCase
         $this->assertSame(HTTPStatusCode::ok, $response->statusCode);
         $this->assertStringContainsString("no-store", (string)$response->allHeaderFields["Cache-Control"]);
         $this->assertStringStartsWith("application/json", (string)$response->allHeaderFields["Content-Type"]);
-        $this->assertSame(["access_token", "token_type", "expires_in", "refresh_token"], array_keys($answer));
+        $this->assertSame(["access_token", "token_type", "expires_in", "refresh_token"], new Dictionary($answer)->keys->array);
         $this->assertSame("Bearer", $answer["token_type"]);
         $this->assertSame(600, $answer["expires_in"]);
         $this->assertSame("ana", $payload->subject);
@@ -115,9 +130,21 @@ final class TokenResponderTest extends OAuthResponderTestCase
         $second = $this->answer($this->renew($first));
         $third = $this->answer($this->renew($second));
         $this->assertSame(self::resource, $this->payload($third)->audience);
-        $this->assertCount(3, array_unique([$first["refresh_token"], $second["refresh_token"], $third["refresh_token"]]));
+        $this->assertSame(3, new Set([$first["refresh_token"], $second["refresh_token"], $third["refresh_token"]])->count);
+        $this->endTheMargin();
         $this->assertRefused("invalid_grant", $this->renew($first));
         $this->assertRefused("invalid_grant", $this->renew($third));
+    }
+
+    /** @throws Exception */
+    #[Test]
+    public function aClientThatLostTheAnswerRenewsAgain(): void
+    {
+        $first = $this->answer($this->exchange($this->code()));
+        $this->renew($first);
+        $second = $this->renew($first);
+        $this->assertSame(HTTPStatusCode::ok, $second->statusCode);
+        $this->assertSame(HTTPStatusCode::ok, $this->renew($this->answer($second))->statusCode);
     }
 
     /** @throws Exception */
@@ -125,7 +152,7 @@ final class TokenResponderTest extends OAuthResponderTestCase
     public function aRenewalReadsThePermissionsAgain(): void
     {
         $answer = $this->answer($this->exchange($this->code()));
-        $user = $this->user();
+        $user = $this->user;
         $user->removeRolesObject($user->roles->first ?? $this->fail("The user has no role."));
         $user->refreshTokenVersion = 4;
         Application::shared()->persistentContainer->viewContext->save();
@@ -163,7 +190,7 @@ final class TokenResponderTest extends OAuthResponderTestCase
     {
         $code = $this->code();
         $answer = $this->answer($this->exchange($this->code()));
-        $user = $this->user();
+        $user = $this->user;
         $password = $user->password;
         $change($user);
         Application::shared()->persistentContainer->viewContext->save();
@@ -238,19 +265,28 @@ final class TokenResponderTest extends OAuthResponderTestCase
         $this->assertFalse(new TokenResponder()->isFirstResponder);
     }
 
-    /** @throws Exception */
-    private function user(): AuthorizationUserFixture
+    #[Test]
+    public function anEntityNamedLikeTheEndpointKeepsItsPath(): void
     {
-        $user = Application::shared()->authenticationService->find("ana", null, Application::shared()->persistentContainer->viewContext);
-        $this->assertInstanceOf(AuthorizationUserFixture::class, $user);
-        return $user;
+        $this->request(HTTPRequestMethod::post, "/Token");
+        $this->assertFalse(new TokenResponder()->isFirstResponder);
+        $this->request(HTTPRequestMethod::post, "/token");
+        $this->assertTrue(new TokenResponder()->isFirstResponder);
     }
 
     /** @throws Exception */
     private function code(): string
     {
-        $grant = new OAuthGrant(self::clientIdentifier, "ana", OAuthCredentialVerifier::fingerprint($this->user()), self::resource);
+        $grant = new OAuthGrant(self::clientIdentifier, "ana", OAuthCredentialVerifier::fingerprint($this->user), self::resource);
         return new OAuthAuthorizationCodeIssuer(new InMemoryOAuthStore())->issue(new OAuthAuthorizationCode($grant, self::redirectURI, self::challenge));
+    }
+
+    private function endTheMargin(): void
+    {
+        $property = new ReflectionProperty(InMemoryOAuthStore::class, "grants");
+        /** @var array<string, array{grant: OAuthGrant, tokens: array<string, int>, expiresAt: int}> $grants */
+        $grants = $property->getValue();
+        $property->setValue(null, new Dictionary($grants)->mapValues(fn(array $entry): array => [...$entry, "tokens" => new Dictionary($entry["tokens"])->filter(fn(int $expiresAt): bool => $expiresAt > time() + OAuthRefreshTokenGraceTTL)->array])->array);
     }
 
     /**

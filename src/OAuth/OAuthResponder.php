@@ -12,7 +12,7 @@ abstract class OAuthResponder extends Responder
 {
     #[Override]
     public bool $isFirstResponder {
-        get => parent::$isFirstResponder::get() && $this->configuration->isEnabled;
+        get => parent::$isFirstResponder::get() && $this->configuration->serves($this->request->url->path);
     }
     /** @var bool Whoever arrives here does it to obtain credentials, so there are none yet. */
     #[Override]

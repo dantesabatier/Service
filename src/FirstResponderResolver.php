@@ -14,6 +14,7 @@ use Sabatier\Foundation\FlattenSequence;
 use Sabatier\Foundation\URL;
 use Sabatier\Service\OAuth\AuthorizationController;
 use Sabatier\Service\OAuth\AuthorizationServerMetadataResponder;
+use Sabatier\Service\OAuth\ConnectionsResponder;
 use Sabatier\Service\OAuth\ProtectedResourceMetadataResponder;
 use Sabatier\Service\OAuth\TokenResponder;
 use function Sabatier\Foundation\localized_string;
@@ -24,6 +25,25 @@ final class FirstResponderResolver
 {
     public Responder $firstResponder {
         get => $this->resolveFirstResponder();
+    }
+    private ?Responder $customResponder {
+        get {
+            if (isset($this->customResponder)) {
+                return $this->customResponder;
+            }
+            if (!($delegate = $this->application->delegate)) {
+                return null;
+            }
+            $responders = $this->discoverResponderClasses(new ReflectionClass($delegate)->getNamespaceName())->map(
+            /**
+             * @param class-string<Responder> $responderClass
+             */
+                fn(string $responderClass): Responder => new $responderClass());
+            return $this->customResponder = $responders->isEmpty ? null : $this->buildResponderChain($responders);
+        }
+    }
+    private ?Responder $initialResponder {
+        get => $this->initialResponder ??= $this->mergeResponderChains($this->customResponder, $this->buildResponderChain(new ArrayClass([$this->defaultResponder, new ProtectedResourceMetadataResponder(), new AuthorizationServerMetadataResponder(), new AuthorizationController(), new TokenResponder(), new ConnectionsResponder(), new PersistentSpace(), new PersistentHistoryResponder(), new ResourceManager(), new Preferences(), new Uploader(), new Downloader(), new MCPResponder(), new HomeController()])));
     }
 
     /**
@@ -119,33 +139,9 @@ final class FirstResponderResolver
         return $responder1;
     }
 
-    private function customResponder(): ?Responder
-    {
-        if (!($delegate = $this->application->delegate)) {
-            return null;
-        }
-        $namespaceName = new ReflectionClass($delegate)->getNamespaceName();
-        $responderClasses = $this->discoverResponderClasses($namespaceName);
-        /** @var ArrayClass<Responder> $responders */
-        $responders = $responderClasses->map(
-        /**
-         * @param class-string<Responder> $responderClass
-         */
-            fn(string $responderClass): Responder => new $responderClass());
-        if ($responders->isEmpty) {
-            return null;
-        }
-        return $this->buildResponderChain($responders);
-    }
-
-    private function initialResponder(): ?Responder
-    {
-        return $this->mergeResponderChains($this->customResponder(), $this->buildResponderChain(new ArrayClass([$this->defaultResponder, new ProtectedResourceMetadataResponder(), new AuthorizationServerMetadataResponder(), new AuthorizationController(), new TokenResponder(), new PersistentSpace(), new PersistentHistoryResponder(), new ResourceManager(), new Preferences(), new Uploader(), new Downloader(), new MCPResponder(), new HomeController()])));
-    }
-
     private function findFirstResponder(): Responder
     {
-        $responder = $this->initialResponder();
+        $responder = $this->initialResponder;
         while ($responder) {
             if ($responder->isFirstResponder) {
                 return $responder;

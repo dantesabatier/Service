@@ -39,6 +39,16 @@ final class MiddleChainLinkResponderFixture extends ChainLinkResponderFixture
 final class FirstResponderResolverTest extends TestCase
 {
     private ?URL $scratchURL = null;
+    private FirstResponderResolver $wiredResolver {
+        get {
+            if (isset($this->wiredResolver)) {
+                return $this->wiredResolver;
+            }
+            $resolver = new ReflectionClass(FirstResponderResolver::class)->newInstanceWithoutConstructor();
+            new ReflectionProperty(FirstResponderResolver::class, "application")->setValue($resolver, new ReflectionClass(Application::class)->newInstanceWithoutConstructor());
+            return $this->wiredResolver = $resolver;
+        }
+    }
 
     /** @throws Exception */
     protected function tearDown(): void
@@ -176,14 +186,14 @@ final class FirstResponderResolverTest extends TestCase
     #[Test]
     public function discoversNothingWhenTheBundleHasNoResponderDirectories(): void
     {
-        $this->assertTrue(new ArrayClass($this->invokeOnWiredResolver("discoverResponderClasses", "App"))->isEmpty);
+        $this->assertTrue(new ArrayClass(new ReflectionMethod(FirstResponderResolver::class, "discoverResponderClasses")->invoke($this->wiredResolver, "App"))->isEmpty);
     }
 
     /** @throws ReflectionException */
     #[Test]
     public function thereIsNoCustomResponderWithoutADelegate(): void
     {
-        $this->assertNull($this->invokeOnWiredResolver("customResponder"));
+        $this->assertNull(new ReflectionProperty(FirstResponderResolver::class, "customResponder")->getValue($this->wiredResolver));
     }
 
     /** @throws ReflectionException */
@@ -201,20 +211,6 @@ final class FirstResponderResolverTest extends TestCase
         } finally {
             $_SERVER = $server;
         }
-    }
-
-    /**
-     * @param string $method
-     * @param mixed ...$arguments
-     * @return mixed
-     * @throws ReflectionException
-     * @noinspection PhpSameParameterValueInspection
-     */
-    private function invokeOnWiredResolver(string $method, mixed ...$arguments): mixed
-    {
-        $resolver = new ReflectionClass(FirstResponderResolver::class)->newInstanceWithoutConstructor();
-        new ReflectionProperty(FirstResponderResolver::class, "application")->setValue($resolver, new ReflectionClass(Application::class)->newInstanceWithoutConstructor());
-        return new ReflectionMethod(FirstResponderResolver::class, $method)->invoke($resolver, ...$arguments);
     }
 
     /**

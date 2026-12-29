@@ -22,7 +22,7 @@ The framework has a PHPUnit suite under `tests/` (`tests/Unit`, `tests/Integrati
 
 ## Architecture
 
-`sabatier/service` is the application and HTTP layer of the PHP 8.5+ Sabatier SDK. The complete SDK is formed by Foundation, CoreData and Service. Most Service source files live flat in `src/`. The exceptions are `src/MCP/`, a self-contained subsystem with its own subdirectories (`Tools/`, `Response/`, `Schema/`), `src/Jobs/`, which holds the scheduled-job base class and its resolver/registry, and `src/OAuth/`, the authorization server an MCP client connects through: its discovery documents, `/authorize`, `/token` and `/revoke`.
+`sabatier/service` is the application and HTTP layer of the PHP 8.5+ Sabatier SDK. The complete SDK is formed by Foundation, CoreData and Service. Most Service source files live flat in `src/`. The exceptions are `src/MCP/`, a self-contained subsystem with its own subdirectories (`Tools/`, `Response/`, `Schema/`), `src/Jobs/`, which holds the scheduled-job base class and its resolver/registry, and `src/OAuth/`, the authorization server an MCP client connects through: its discovery documents, `/authorize`, `/token`, `/revoke` and `/connections`.
 
 ### The `$data` pattern
 

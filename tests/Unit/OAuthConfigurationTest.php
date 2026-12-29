@@ -12,6 +12,7 @@ use Sabatier\Service\OAuth\OAuthConfiguration;
 use const Sabatier\Service\JWTIssuerEnvironmentKey;
 use const Sabatier\Service\JWTPrivateKey;
 use const Sabatier\Service\MCPOAuthClientHostsKey;
+use const Sabatier\Service\MCPOAuthEnabledKey;
 use const Sabatier\Service\MCPTokenAudienceKey;
 
 final class OAuthConfigurationTest extends TestCase
@@ -26,13 +27,17 @@ final class OAuthConfigurationTest extends TestCase
     public static function insufficientSettings(): array
     {
         return [
+            "turned off" => [MCPOAuthEnabledKey, "false"],
             "no key" => [JWTPrivateKey, ""],
             "no issuer" => [JWTIssuerEnvironmentKey, ""],
             "an issuer that is not a URL" => [JWTIssuerEnvironmentKey, "raya"],
             "an issuer with a path" => [JWTIssuerEnvironmentKey, "https://api.example.com/auth"],
+            "an issuer without TLS" => [JWTIssuerEnvironmentKey, "http://api.example.com"],
             "no audience" => [MCPTokenAudienceKey, ""],
             "an audience that is a label" => [MCPTokenAudienceKey, "raya.mcp"],
             "an audience of another scheme" => [MCPTokenAudienceKey, "file:///mcp"],
+            "an audience without TLS" => [MCPTokenAudienceKey, "http://api.example.com/mcp"],
+            "an audience on a host that begins like the device" => [MCPTokenAudienceKey, "http://localhost.example.com/mcp"],
             "an audience that is not the endpoint" => [MCPTokenAudienceKey, "https://api.example.com/other"],
         ];
     }
@@ -54,6 +59,7 @@ final class OAuthConfigurationTest extends TestCase
     public function thePortIsPartOfTheOrigin(): void
     {
         $configuration = $this->configuration([JWTIssuerEnvironmentKey => "http://localhost:8001", MCPTokenAudienceKey => "http://localhost:8001/mcp"]);
+        $this->assertTrue($configuration->isEnabled);
         $this->assertSame("http://localhost:8001/.well-known/oauth-protected-resource/mcp", $configuration->resourceMetadataURL);
         $this->assertSame("http://localhost:8001/authorize", $configuration->endpoint("/authorize"));
     }

@@ -11,14 +11,20 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use ReflectionException;
 use ReflectionProperty;
+use Sabatier\Foundation\Bundle;
+use Sabatier\Foundation\Dictionary;
 use Sabatier\Foundation\Networking\HTTPRequestMethod;
 use Sabatier\Foundation\Networking\HTTPStatusCode;
 use Sabatier\Foundation\ProcessInfo;
 use Sabatier\Foundation\Set;
 use Sabatier\Service\Application;
 use Sabatier\Service\AuthenticationManager;
+use Sabatier\Service\Authorizable;
+use Sabatier\Service\Endpoint;
 use Sabatier\Service\FirstResponderResolver;
+use Sabatier\Service\HTMLTransformer;
 use Sabatier\Service\MethodNotAllowedException;
+use Sabatier\Service\NoCacheHeaderTransformer;
 use Sabatier\Service\OAuth\AuthorizationController;
 use Sabatier\Service\OAuth\InMemoryOAuthStore;
 use Sabatier\Service\OAuth\OAuthAuthorizationCodeIssuer;
@@ -29,6 +35,7 @@ use Sabatier\Service\Tests\Integration\Application\src\AuthorizationController a
 use Sabatier\Service\Tests\Unit\OAuthClientDocumentProtocol;
 use Sabatier\Service\ViewController;
 use const Sabatier\Service\MCPTokenAudienceKey;
+use const Sabatier\Service\OAuthAuthorizationEndpointPath;
 
 final class ApplicationRendererFixture extends Renderer
 {
@@ -36,6 +43,26 @@ final class ApplicationRendererFixture extends Renderer
     public function render(string $name, object|array $context): string
     {
         return "rendered by the application";
+    }
+}
+
+#[Endpoint(OAuthAuthorizationEndpointPath, [HTMLTransformer::class, NoCacheHeaderTransformer::class])]
+final class SecondFactorAuthorizationControllerFixture extends AuthorizationController
+{
+    #[Override]
+    public Bundle $bundle {
+        get => $this->bundle ??= Bundle::bundleForClass(AuthorizationController::class);
+    }
+
+    #[Override]
+    protected function authenticate(string $username, string $password): ?Authorizable
+    {
+        $user = parent::authenticate($username, $password);
+        if ($user !== null && $this->request->parameters["otp"] !== "123456") {
+            $this->error = "The code is not correct.";
+            return null;
+        }
+        return $user;
     }
 }
 
@@ -88,7 +115,20 @@ final class AuthorizationControllerTest extends OAuthResponderTestCase
     public function theReplacedPageSignsInTheSame(): void
     {
         $this->assertSame(HTTPStatusCode::forbidden, $this->post(["username" => "ana", "password" => "guess"], ApplicationAuthorizationController::class)->statusCode);
-        $this->assertSame(["code", "state", "iss"], array_keys($this->clientAnswer($this->post(["username" => "ana", "password" => "secret of ana"], ApplicationAuthorizationController::class))));
+        $this->assertSame(["code", "state", "iss"], new Dictionary($this->clientAnswer($this->post(["username" => "ana", "password" => "secret of ana"], ApplicationAuthorizationController::class)))->keys->array);
+    }
+
+    /** @throws ReflectionException */
+    #[Test]
+    public function anApplicationAsksForMoreThanAPassword(): void
+    {
+        $credentials = ["username" => "ana", "password" => "secret of ana"];
+        $refusal = $this->post($credentials, SecondFactorAuthorizationControllerFixture::class);
+        $this->assertSame(HTTPStatusCode::forbidden, $refusal->statusCode);
+        $this->assertStringContainsString("The code is not correct.", (string)$refusal->body);
+        $this->assertNull($refusal->allHeaderFields["Location"]);
+        $this->assertSame(HTTPStatusCode::forbidden, $this->post(["username" => "ana", "password" => "guess", "otp" => "123456"], SecondFactorAuthorizationControllerFixture::class)->statusCode);
+        $this->assertSame(["code", "state", "iss"], new Dictionary($this->clientAnswer($this->post([...$credentials, "otp" => "123456"], SecondFactorAuthorizationControllerFixture::class)))->keys->array);
     }
 
     #[Test]
@@ -173,7 +213,7 @@ final class AuthorizationControllerTest extends OAuthResponderTestCase
     public function signingInReturnsACodeThatIsExchangedOnce(): void
     {
         $result = $this->clientAnswer($this->post(["username" => "ana", "password" => "secret of ana"]));
-        $this->assertSame(["code", "state", "iss"], array_keys($result));
+        $this->assertSame(["code", "state", "iss"], new Dictionary($result)->keys->array);
         $this->assertSame(self::state, $result["state"]);
         $this->assertSame("https://api.example.com", $result["iss"]);
         $store = new InMemoryOAuthStore();

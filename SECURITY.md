@@ -57,12 +57,14 @@ misconfiguration:
 - **OAuth connections** — obtaining a code or a token at `/authorize` or
   `/token` without the user approving it, having either sent to an address the
   client did not declare, passing as another application on the consent page,
-  exchanging a code or a refresh token twice, or keeping access after the
-  password changes, the account is disabled or the connection is revoked. So is
-  using a token issued for `/mcp` on any other endpoint. Two things are by
-  design: `/logout` does not end a connection, and an access token already
-  issued stays valid until it expires (`JWT_VALIDITY_TIME_INTERVAL`) after its
-  connection is revoked. An application that runs on the user's own device
+  exchanging a code twice, or a refresh token once 30 seconds have passed since
+  it was replaced, keeping access after the password changes, the account is
+  disabled or the connection is revoked, or seeing or ending the connections of
+  another user at `/connections`. So is using a token issued for `/mcp` on any
+  other endpoint. Three things are by design: a refresh token already replaced
+  is accepted for those 30 seconds, `/logout` does not end a connection, and an
+  access token already issued stays valid until it expires
+  (`JWT_VALIDITY_TIME_INTERVAL`) after its connection is revoked. An application that runs on the user's own device
   cannot prove its identity, because any program there can present the same
   document; the consent page says so, and that alone is not a vulnerability.
 - **Authorization** — reaching data outside the roles or scopes a subject

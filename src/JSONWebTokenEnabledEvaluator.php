@@ -12,13 +12,6 @@ final class JSONWebTokenEnabledEvaluator implements AuthenticationAccessEvaluato
     #[Override]
     public function evaluate(AccessEvaluationContext $context): bool
     {
-        $authentication = $context->authentication;
-        if ($authentication instanceof BearerAuthentication && ($authentication->token?->payload?->isEnabled === true)) {
-            return true;
-        }
-        if (!($user = $authentication->authenticatedUser)) {
-            return false;
-        }
-        return $user->isEnabled;
+        return $context->authentication->authenticatedUser?->isEnabled === true;
     }
 }

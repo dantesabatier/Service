@@ -52,7 +52,7 @@ Three environment variables, which may already be set. There is nothing to add t
 | `JWT_ISSUER`         | The address of the backend, without a path: `https://api.example.com`.                                             |
 | `MCP_TOKEN_AUDIENCE` | The address of the endpoint, exactly as the user gives it to the client: `https://api.example.com/mcp`.            |
 
-Use `https` anywhere but on `localhost`, because the user types a password on that page. To check the configuration, open `/.well-known/oauth-protected-resource/mcp`: it answers a JSON document when the variables are right and `404` when they are not. The web server has to pass the `/.well-known/` paths to the application, as it does any other.
+The two addresses have to use `https` anywhere but on `localhost`, because the user types a password on that page; with `http` the connection stays disabled. To check the configuration, open `/.well-known/oauth-protected-resource/mcp`: it answers a JSON document when the variables are right and `404` when they are not. The web server has to pass the `/.well-known/` paths to the application, as it does any other.
 
 Two more things decide whether the connection works and lasts:
 
@@ -69,6 +69,8 @@ Two more things decide whether the connection works and lasts:
 | Codex          | `codex mcp add example --url https://api.example.com/mcp`, then `codex mcp login example`                 |
 | OpenCode       | `opencode mcp add example --url https://api.example.com/mcp`, then `opencode mcp auth example`            |
 | Claude, ChatGPT | Add a custom connector with the address of the endpoint. They connect from their own servers, so the address has to be public: `localhost` works only with the three above. |
+
+To accept only the tokens you issue yourself, set `MCP_OAUTH_ENABLED=false`. Clients already connected can no longer renew.
 
 Only applications published by the hosts in `MCP_OAUTH_CLIENT_HOSTS` may connect, `claude.ai,chatgpt.com,opencode.ai` by default. The client identifies itself with the address of a document on one of those hosts, which the server reads over the network when the user connects. There is no dynamic registration: a client that offers nothing else cannot connect this way and still needs a token.
 
@@ -94,13 +96,44 @@ Start from the framework's `Resources/Authorize.php`, which shows every value th
 
 The policy of the page allows one `<style>` carrying `$nonce`, and no scripts, images, fonts or `style` attributes.
 
+### Asking for more than a password
+
+The page verifies the username and the password on its own, so a second factor or a lockout that the application adds to its own sign-in does not apply here. Override `authenticate()` in the same subclass:
+
+```php
+#[Override]
+protected function authenticate(string $username, string $password): ?Authorizable
+{
+    $user = parent::authenticate($username, $password);
+    if ($user !== null && !$this->isCodeValid($user, (string)$this->request->parameters["otp"])) {
+        $this->error = localized_string("The code is not correct.");
+        return null;
+    }
+    return $user;
+}
+```
+
+Add the `otp` field to the form of your template. Returning null refuses the sign-in and shows `$error`.
+
+### Seeing and ending connections
+
+`/connections` answers a signed-in user with the connections of their own account, whatever their role. It takes the token of the application, not the one of an MCP client.
+
+| Request                               | Answer                                                                                      |
+|---------------------------------------|---------------------------------------------------------------------------------------------|
+| `GET /connections`                    | A list with the `identifier`, `name`, `client` and `date` of each connection.               |
+| `DELETE /connections?identifier=…`    | Ends that one and answers with the ones that remain, or `404` when it is not the user's.    |
+
+`date` is when the user gave access. It is missing, and `name` is empty, in connections made with Service 1.20.6 or earlier. In Redis, those appear in the list after their next renewal. The access token of a connection that was ended lives until it expires.
+
 ### How long it lasts
 
 The access token lasts `JWT_VALIDITY_TIME_INTERVAL` and the client renews it on its own. The connection ends, and the client asks the user to sign in again, when:
 
 - 30 days pass without the client renewing it.
-- The user's password changes or the account is disabled.
-- The client revokes it, or a refresh token that was already replaced is presented again.
+- The user's password changes or the account is disabled. A disabled account loses `/mcp` at once; after a change of password, the access token already issued lives until it expires.
+- The user ends it at `/connections`, or the client revokes it.
+- A refresh token is presented more than 30 seconds after it was replaced.
 - The client's host is taken out of `MCP_OAUTH_CLIENT_HOSTS`, or `MCP_TOKEN_AUDIENCE` changes.
 
 Logging out of the application does not end it. A change of roles does not either: it applies from the next renewal.

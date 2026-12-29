@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Sabatier\Service\OAuth;
 
+use Sabatier\Foundation\Dictionary;
 use Sabatier\Service\Application;
+use const Sabatier\Service\OAuthRefreshTokenGraceTTL;
 
 /**
  * Contract for the backend storage of the access granted through OAuth.
@@ -55,13 +57,21 @@ interface OAuthStore
     public function grant(string $key): ?OAuthGrant;
 
     /**
-     * Replaces the refresh token of a grant and extends its life, in such a way that only one of two simultaneous requests with the same token succeeds. It never brings back a grant removed in the meantime.
+     * Returns the grants of a user that have not ended.
+     *
+     * @param string $subject The username of the user who gave access.
+     * @return Dictionary<OAuthGrant> The grants, by the key that removes each one.
+     */
+    public function grants(string $subject): Dictionary;
+
+    /**
+     * Replaces the refresh token of a grant and extends its life. The token replaced is accepted again during {@see OAuthRefreshTokenGraceTTL} seconds, counted from the first time, and then never. It never brings back a grant removed in the meantime.
      *
      * @param string $key The key of the grant.
      * @param string $tokenHash The hash of the refresh token the client presented.
      * @param string $newTokenHash The hash of the one that takes its place.
      * @param int $ttl Seconds the grant lasts without being renewed again.
-     * @return bool Whether the token presented was the current one.
+     * @return bool Whether the token presented was accepted.
      */
     public function rotateGrant(string $key, string $tokenHash, string $newTokenHash, int $ttl): bool;
 

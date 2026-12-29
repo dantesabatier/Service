@@ -6,7 +6,9 @@ namespace Sabatier\Service\OAuth;
 
 use Override;
 use Redis;
+use Sabatier\Foundation\Dictionary;
 use Sabatier\Service\Application;
+use const Sabatier\Service\OAuthRefreshTokenGraceTTL;
 
 /**
  * A Redis-backed OAuth store, shared by every server.
@@ -24,6 +26,9 @@ use Sabatier\Service\Application;
  */
 final readonly class RedisOAuthStore implements OAuthStore
 {
+    private const string currentToken = "1";
+    private const string replacedToken = "0";
+
     private Redis $redis;
 
     /**
@@ -58,7 +63,8 @@ final readonly class RedisOAuthStore implements OAuthStore
     public function storeGrant(string $key, OAuthGrant $grant, string $tokenHash, int $ttl): void
     {
         $this->redis->setex($key, $ttl, serialize($grant));
-        $this->redis->setex("$key:$tokenHash", $ttl, "1");
+        $this->redis->setex("$key:$tokenHash", $ttl, self::currentToken);
+        $this->index($key, $grant, $ttl);
     }
 
     #[Override]
@@ -72,14 +78,39 @@ final readonly class RedisOAuthStore implements OAuthStore
         return unserialize($value);
     }
 
-    /** The grant is only extended, never written, so one removed at the same time stays removed. */
+    #[Override]
+    public function grants(string $subject): Dictionary
+    {
+        /** @var Dictionary<OAuthGrant> $grants */
+        $grants = new Dictionary();
+        $index = $this->indexKey($subject);
+        /** @var list<string> $keys */
+        $keys = $this->redis->sMembers($index) ?: [];
+        foreach ($keys as $key) {
+            $grant = $this->grant($key);
+            if ($grant === null) {
+                $this->redis->sRem($index, $key);
+                continue;
+            }
+            $grants[$key] = $grant;
+        }
+        return $grants;
+    }
+
+    /** The grant is only extended, never written, so one removed at the same time stays removed. A token replaced is written only once, so that presenting it again does not prolong it. */
     #[Override]
     public function rotateGrant(string $key, string $tokenHash, string $newTokenHash, int $ttl): bool
     {
-        if ($this->redis->del("$key:$tokenHash") !== 1) {
+        $grant = $this->grant($key);
+        $token = $this->redis->get("$key:$tokenHash");
+        if ($grant === null || !is_string($token)) {
             return false;
         }
-        $this->redis->setex("$key:$newTokenHash", $ttl, "1");
+        if ($token === self::currentToken) {
+            $this->redis->setex("$key:$tokenHash", OAuthRefreshTokenGraceTTL, self::replacedToken);
+        }
+        $this->redis->setex("$key:$newTokenHash", $ttl, self::currentToken);
+        $this->index($key, $grant, $ttl);
         return $this->redis->expire($key, $ttl) === true;
     }
 
@@ -87,5 +118,17 @@ final readonly class RedisOAuthStore implements OAuthStore
     public function removeGrant(string $key): void
     {
         $this->redis->del($key);
+    }
+
+    private function indexKey(string $subject): string
+    {
+        return "oauth:subject:" . hash("sha256", $subject);
+    }
+
+    private function index(string $key, OAuthGrant $grant, int $ttl): void
+    {
+        $index = $this->indexKey($grant->subject);
+        $this->redis->sAdd($index, $key);
+        $this->redis->expire($index, $ttl);
     }
 }

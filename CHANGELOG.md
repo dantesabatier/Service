@@ -7,9 +7,26 @@ onward.
 
 ## [Unreleased]
 
+### Added
+
+- `/connections` lets a signed-in user see the MCP clients connected to their account and end any of them. The only way was to change the password, which ended them all. See *Seeing and ending connections* in MCP.md.
+- `MCP_OAUTH_ENABLED=false` turns off the connection through OAuth and leaves `/mcp` to the tokens the application issues. The default is `true`.
+- `OAuth\AuthorizationController::authenticate()` can be overridden to ask for more than a password at `/authorize`, such as a second factor. See *Asking for more than a password* in MCP.md.
+
+### Changed
+
+- **Breaking.** `OAuthStore` has a new method, `grants()`, which returns the grants of a user. An application with a store of its own has to implement it; the three of the framework already do.
+- **Breaking.** A refresh token is accepted for 30 seconds after it is replaced. A client that lost the answer, or renewed twice at once, was disconnected. In exchange, a stolen token used within those seconds goes unnoticed.
+
 ### Fixed
 
+- An entity named `Token`, `Authorize` or `Revoke` is served again in an application with OAuth enabled. Paths ignore case, so `/token` took the place of `/Token`; the OAuth paths are now matched with their case.
 - A failed summary is not requested again too soon after a long question. Its size was estimated above the real one, and `LLMConversationCompactor` took the wait for one written under a higher limit and ignored it. A question heavier than a quarter of the limit does not cancel the wait either: it was summarized, and paid for, on every retry.
+
+### Security
+
+- **Breaking.** `/mcp` no longer offers OAuth when `JWT_ISSUER` or `MCP_TOKEN_AUDIENCE` is an `http` address outside `localhost`, `127.0.0.1` or `[::1]`, because the password of `/authorize` travelled unencrypted. Change both to `https`. Tokens issued by hand keep working.
+- A disabled account loses access at once. Its access token kept opening the API, `/mcp` included, until it expired, because the check trusted what the token said when it was issued.
 
 ## [1.20.6] - 2026-12-29
 

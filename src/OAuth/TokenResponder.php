@@ -145,7 +145,7 @@ final class TokenResponder extends OAuthResponder
     }
 
     /**
-     * A refresh token already replaced is held by two parties, and which of them is the client cannot be known, so the access ends for both.
+     * Past the margin a client has to retry, a refresh token already replaced is held by two parties, and which of them is the client cannot be known, so the access ends for both.
      *
      * @return Dictionary<mixed>
      * @throws Exception

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Sabatier\Service\OAuth;
 
 use Override;
+use Sabatier\Foundation\Dictionary;
+use const Sabatier\Service\OAuthRefreshTokenGraceTTL;
 
 /**
  * A per-process, in-memory OAuth store intended for tests.
@@ -15,7 +17,7 @@ final class InMemoryOAuthStore implements OAuthStore
 {
     /** @var array<string, array{code: OAuthAuthorizationCode, expiresAt: int}> */
     private static array $codes = [];
-    /** @var array<string, array{grant: OAuthGrant, tokenHash: string, expiresAt: int}> */
+    /** @var array<string, array{grant: OAuthGrant, tokens: array<string, int>, expiresAt: int}> */
     private static array $grants = [];
 
     #[Override]
@@ -35,7 +37,7 @@ final class InMemoryOAuthStore implements OAuthStore
     #[Override]
     public function storeGrant(string $key, OAuthGrant $grant, string $tokenHash, int $ttl): void
     {
-        self::$grants[$key] = ["grant" => $grant, "tokenHash" => $tokenHash, "expiresAt" => time() + $ttl];
+        self::$grants[$key] = ["grant" => $grant, "tokens" => [...self::$grants[$key]["tokens"] ?? [], $tokenHash => time() + $ttl], "expiresAt" => time() + $ttl];
     }
 
     #[Override]
@@ -46,12 +48,20 @@ final class InMemoryOAuthStore implements OAuthStore
     }
 
     #[Override]
+    public function grants(string $subject): Dictionary
+    {
+        return new Dictionary(self::$grants)->filter(fn(array $entry, string $key): bool => $entry["grant"]->subject === $subject && $this->grant($key) !== null)->mapValues(fn(array $entry): OAuthGrant => $entry["grant"]);
+    }
+
+    #[Override]
     public function rotateGrant(string $key, string $tokenHash, string $newTokenHash, int $ttl): bool
     {
         $grant = $this->grant($key);
-        if ($grant === null || self::$grants[$key]["tokenHash"] !== $tokenHash) {
+        $expiresAt = self::$grants[$key]["tokens"][$tokenHash] ?? 0;
+        if ($grant === null || $expiresAt <= time()) {
             return false;
         }
+        self::$grants[$key]["tokens"][$tokenHash] = min($expiresAt, time() + OAuthRefreshTokenGraceTTL);
         $this->storeGrant($key, $grant, $newTokenHash, $ttl);
         return true;
     }

@@ -211,3 +211,9 @@ msgstr ""
 #, php-format
 msgid "Version %s"
 msgstr ""
+
+msgid "The request is missing the identifier of the connection."
+msgstr ""
+
+msgid "The connection does not exist or has already ended."
+msgstr ""

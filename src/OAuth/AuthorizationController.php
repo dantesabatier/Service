@@ -9,12 +9,14 @@ use Locale;
 use Override;
 use Sabatier\Foundation\ArrayClass;
 use Sabatier\Foundation\Bundle;
+use Sabatier\Foundation\Date;
 use Sabatier\Foundation\Dictionary;
 use Sabatier\Foundation\Networking\HTTPRequestMethod;
 use Sabatier\Foundation\Networking\HTTPStatusCode;
 use Sabatier\Service\Action;
 use Sabatier\Service\Application;
 use Sabatier\Service\AuthenticationObserver;
+use Sabatier\Service\Authorizable;
 use Sabatier\Service\BadRequestException;
 use Sabatier\Service\Endpoint;
 use Sabatier\Service\HTMLTransformer;
@@ -43,7 +45,7 @@ class AuthorizationController extends ViewController
     }
     #[Override]
     public bool $isFirstResponder {
-        get => parent::$isFirstResponder::get() && $this->configuration->isEnabled;
+        get => parent::$isFirstResponder::get() && $this->configuration->serves($this->request->url->path);
     }
     /** @var bool Whoever arrives here does it to obtain credentials, so there are none yet. */
     #[Override]
@@ -97,8 +99,9 @@ class AuthorizationController extends ViewController
     }
     #[Outlet]
     private(set) string $username = "";
+    /** @var string|null What the page tells the user after a refused sign-in. */
     #[Outlet]
-    private(set) ?string $error = null;
+    protected(set) ?string $error = null;
     #[Outlet]
     public ?string $warning {
         get => $this->authorizationRequest !== null && OAuthClient::isLoopback($this->authorizationRequest->redirectURI) ? localized_string("It returns to a program on this device. Continue only if you have just started the connection from it.") : null;
@@ -198,6 +201,19 @@ class AuthorizationController extends ViewController
         $this->location = $this->parameters["decision"] === $this->denyDecision ? $authorizationRequest->location(new Dictionary(["error" => "access_denied"])) : $this->signIn($authorizationRequest);
     }
 
+    /**
+     * Verifies who signs in. Override it to ask for more than a password, starting from the user the parent returns; the attempt is already counted.
+     *
+     * @param string $username The username as it was typed, without surrounding spaces.
+     * @param string $password The password as it was typed.
+     * @return Authorizable|null The user who gives access, or null to refuse, with the reason in `$error` when it is not the username or the password.
+     * @throws Exception
+     */
+    protected function authenticate(string $username, string $password): ?Authorizable
+    {
+        return new OAuthCredentialVerifier($this->authenticationService, $this->managedObjectContext)->user($username, $password);
+    }
+
     private function redirect(): string
     {
         $this->statusCode = HTTPStatusCode::seeOther;
@@ -225,17 +241,17 @@ class AuthorizationController extends ViewController
             return null;
         }
         $managedObjectContext = $this->managedObjectContext;
-        $user = new OAuthCredentialVerifier($this->authenticationService, $managedObjectContext)->user($this->username, (string)$this->parameters["password"]);
+        $user = $this->authenticate($this->username, (string)$this->parameters["password"]);
         if ($user === null) {
             $this->statusCode = HTTPStatusCode::forbidden;
-            $this->error = localized_string("The username or the password is not correct.");
+            $this->error ??= localized_string("The username or the password is not correct.");
             return null;
         }
         $managedObjectContext->transactionAuthor = $user->username;
         if ($user instanceof AuthenticationObserver) {
             $user->didLogin($this->request);
         }
-        $grant = new OAuthGrant($authorizationRequest->client->identifier, $user->username, OAuthCredentialVerifier::fingerprint($user), $authorizationRequest->resource);
+        $grant = new OAuthGrant($authorizationRequest->client->identifier, $user->username, OAuthCredentialVerifier::fingerprint($user), $authorizationRequest->resource, $authorizationRequest->client->name, new Date());
         $authorization = new OAuthAuthorizationCode($grant, $authorizationRequest->redirectURI, $authorizationRequest->codeChallenge);
         return $authorizationRequest->location(new Dictionary(["code" => new OAuthAuthorizationCodeIssuer(Application::shared()->oauthStore)->issue($authorization)]));
     }

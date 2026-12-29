@@ -143,6 +143,15 @@ final class AccessEvaluatorsTest extends TestCase
 
     /** @throws Exception */
     #[Test]
+    public function aTokenIssuedBeforeTheAccountWasDisabledIsRefused(): void
+    {
+        $payload = new JSONWebTokenPayload(isEnabled: true);
+        $this->assertTrue(new JSONWebTokenEnabledEvaluator()->evaluate($this->contextWithAuth($this->bearer($payload, $this->userAtVersion(1)))));
+        $this->assertFalse(new JSONWebTokenEnabledEvaluator()->evaluate($this->contextWithAuth($this->bearer($payload, $this->userAtVersion(1, false)))));
+    }
+
+    /** @throws Exception */
+    #[Test]
     public function versionEvaluatorAllowsNonBearerAuthentication(): void
     {
         $this->assertTrue(
@@ -231,17 +240,20 @@ final class AccessEvaluatorsTest extends TestCase
     }
 
     /** @noinspection PhpSameParameterValueInspection */
-    private function userAtVersion(int $version): Authorizable
+    private function userAtVersion(int $version, bool $isEnabled = true): Authorizable
     {
-        return new class ($version) implements Authorizable {
+        return new class ($version, $isEnabled) implements Authorizable {
             public string $username { get => "ada"; }
             public ?string $password { get => null; }
-            public bool $isEnabled { get => true; }
+            public bool $isEnabled { get => $this->enabled; }
             public int $refreshTokenVersion { get => $this->tokenVersion; set {} }
             public Set $roles { get => new Set(); }
 
-            /** @param int $tokenVersion */
-            public function __construct(private readonly int $tokenVersion)
+            /**
+             * @param int $tokenVersion
+             * @param bool $enabled
+             */
+            public function __construct(private readonly int $tokenVersion, private readonly bool $enabled)
             {
             }
 

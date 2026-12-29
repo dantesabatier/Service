@@ -29,6 +29,7 @@ final class LLMAgentRuntime implements LLMAgentSession
     private readonly LLMExecutionDeadline $deadline;
     private readonly LLMRunContext $runContext;
     private readonly ?self $parent;
+    private readonly ?LLMConversationSummary $summary;
     /** @var ArrayClass<LLMMessage> */
     private ArrayClass $history;
     /** @var ArrayClass<LLMMessage> */
@@ -53,6 +54,8 @@ final class LLMAgentRuntime implements LLMAgentSession
     private int $cacheCreationInputTokens = 0;
     /** @var int<0, max> */
     private int $cacheReadInputTokens = 0;
+    /** @var int<0, max> */
+    private int $contextTokens = 0;
     private bool $wasExecuted = false;
     private ?LLMAgentLoopOutcome $terminalOutcome = null;
     private ?string $failureReason = null;
@@ -96,6 +99,7 @@ final class LLMAgentRuntime implements LLMAgentSession
         $this->runContext = $runContext ?? new LLMRunContext();
         $this->parent = $parent;
         $this->history = $request->messages;
+        $this->summary = $request->summary?->matches($request->messages) === true ? $request->summary : null;
         $this->generatedMessages = new ArrayClass();
         $this->toolCallCache = new Dictionary();
         $this->advertisedSyntheticTools = new Dictionary();
@@ -287,7 +291,7 @@ final class LLMAgentRuntime implements LLMAgentSession
         $this->emit(new LLMContextAssemblyStartedEvent($this->runContext, $this->environment->clock->timestamp, $iteration, $history->count));
         $startedAt = $this->environment->clock->monotonicTime;
         try {
-            $context = $this->environment->contextAssembler->assemble($history, $tools, $this->systemPrompt);
+            $context = $this->summary === null ? $this->environment->contextAssembler->assemble($history, $tools, $this->systemPrompt) : $this->assembleSummarized($history, $tools, $this->summary);
         } catch (Throwable $exception) {
             $this->emit(new LLMContextAssemblyFailedEvent($this->runContext, $this->environment->clock->timestamp, $iteration, $exception::class, $exception->getMessage(), $this->environment->clock->monotonicTime - $startedAt));
             throw $exception;
@@ -297,6 +301,26 @@ final class LLMAgentRuntime implements LLMAgentSession
             $this->interrupt(LLMRunStopReason::contextLimit, false);
         }
         return $context;
+    }
+
+    /**
+     * Only the assembler receives the shortened history: the complete one still tells which tools the conversation loaded. An assembler that drops the summary counts it as omitted, but it was never a message of the history, so it is discounted.
+     *
+     * @param ArrayClass<LLMMessage> $history
+     * @param ArrayClass<ToolDescriptor> $tools
+     * @param LLMConversationSummary $summary
+     * @return LLMContext
+     * @throws Throwable
+     */
+    private function assembleSummarized(ArrayClass $history, ArrayClass $tools, LLMConversationSummary $summary): LLMContext
+    {
+        $message = $summary->message;
+        $system = new ArrayClass($history->prefix($summary->messageCount))->filter(fn(LLMMessage $candidate): bool => $candidate->role === LLMMessageRole::system);
+        $messages = $system->appending($message)->appendingContentsOf($history->dropFirst($summary->messageCount));
+        $context = $this->environment->contextAssembler->assemble($messages, $tools, $this->systemPrompt);
+        $isSent = $context->messages->contains(fn(LLMMessage $candidate): bool => $candidate->role === $message->role && $candidate->content === $message->content);
+        $omittedMessageCount = $summary->messageCount - $system->count + $context->omittedMessageCount - ($isSent ? 0 : 1);
+        return new LLMContext($context->messages, $context->systemPrompt, max(0, $omittedMessageCount), $isSent || $context->wasCompacted, $context->isWithinLimit);
     }
 
     /**
@@ -325,6 +349,9 @@ final class LLMAgentRuntime implements LLMAgentSession
             throw $exception;
         }
         $this->recordTokens($turn);
+        if (!$isReview) {
+            $this->contextTokens = $turn->inputTokens + $turn->outputTokens;
+        }
         if ($isClosing) {
             $this->recordClosingTurn($turn, $startedAt);
         } elseif (!$isReview) {
@@ -639,7 +666,7 @@ final class LLMAgentRuntime implements LLMAgentSession
 
     private function runForOutcome(LLMAgentLoopOutcome $outcome): LLMRun
     {
-        $run = new LLMRun(clone $this->generatedMessages, $this->inputTokens, $this->outputTokens, $outcome->stopReason, $outcome->isRetryable, $this->failureReason ?? $outcome->failureReason, $this->cacheCreationInputTokens, $this->cacheReadInputTokens);
+        $run = new LLMRun(clone $this->generatedMessages, $this->inputTokens, $this->outputTokens, $outcome->stopReason, $outcome->isRetryable, $this->failureReason ?? $outcome->failureReason, $this->cacheCreationInputTokens, $this->cacheReadInputTokens, $this->contextTokens);
         if ($outcome->stopReason === LLMRunStopReason::done && !$run->isComplete) {
             fatal_error("An agent loop cannot complete without a conclusive assistant turn recorded by its session.");
         }

@@ -49,7 +49,7 @@ final readonly class WindowedLLMContextAssembler implements LLMContextAssembler
         /** @var ArrayClass<LLMMessage> $current */
         $current = new ArrayClass();
         foreach ($messages as $message) {
-            if (!$current->isEmpty && !$message->isCorrection && ($message->role === LLMMessageRole::user || $message->role === LLMMessageRole::system)) {
+            if (!$current->isEmpty && $message->opensTurn()) {
                 $segments->append($current);
                 /** @var ArrayClass<LLMMessage> $current */
                 $current = new ArrayClass();

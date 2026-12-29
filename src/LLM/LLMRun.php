@@ -50,8 +50,9 @@ final class LLMRun
      * @param string|null $failureReason What the failing provider reported, in its own words, when the run stopped on `providerFailure` or `toolProviderFailure`; the correction still pending when it stopped on `verificationFailed`; `null` for every other ending.
      * @param int<0, max> $cacheCreationInputTokens The part of `$inputTokens` the provider wrote to its prompt cache.
      * @param int<0, max> $cacheReadInputTokens The part of `$inputTokens` the provider read from its prompt cache.
+     * @param int<0, max> $contextTokens The input and output tokens of the last turn the provider answered in this run, reviews and subagents excluded: about what the conversation weighs when the next run sends it again. The other totals add up every turn, so they cannot tell it. `0` when no turn was answered or the provider reports no usage.
      */
-    public function __construct(public readonly ArrayClass $messages, public readonly int $inputTokens = 0, public readonly int $outputTokens = 0, public readonly LLMRunStopReason $stopReason = LLMRunStopReason::done, public readonly ?bool $isRetryable = null, public readonly ?string $failureReason = null, public readonly int $cacheCreationInputTokens = 0, public readonly int $cacheReadInputTokens = 0)
+    public function __construct(public readonly ArrayClass $messages, public readonly int $inputTokens = 0, public readonly int $outputTokens = 0, public readonly LLMRunStopReason $stopReason = LLMRunStopReason::done, public readonly ?bool $isRetryable = null, public readonly ?string $failureReason = null, public readonly int $cacheCreationInputTokens = 0, public readonly int $cacheReadInputTokens = 0, public readonly int $contextTokens = 0)
     {
         $last = $this->messages->last;
         $isConclusive = $last !== null && $last->role === LLMMessageRole::assistant && $last->toolCalls?->isEmpty !== false;

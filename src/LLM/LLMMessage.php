@@ -29,6 +29,16 @@ final readonly class LLMMessage
     }
 
     /**
+     * Whether a conversation turn starts at this message, which is where a history may be cut without separating a question from its answer or a call from its result.
+     *
+     * @return bool
+     */
+    public function opensTurn(): bool
+    {
+        return !$this->isCorrection && ($this->role === LLMMessageRole::user || $this->role === LLMMessageRole::system);
+    }
+
+    /**
      * Returns the message without its Anthropic thinking, everything else in its place, for a request that no longer matches the one the thinking was written for.
      *
      * @return self

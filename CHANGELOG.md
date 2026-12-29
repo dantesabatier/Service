@@ -7,6 +7,13 @@ onward.
 
 ## [Unreleased]
 
+### Added
+
+- `LLMRun::$contextTokens`, the input and output tokens of the last turn of a run, reviews and subagents excluded. It tells about how much of the context window the conversation takes, which the totals of the run cannot, since they add up every turn. It is `0` when no turn was answered or the provider reports no usage.
+- `LLMAgent::run()` accepts an `LLMConversationSummary`, which it sends in place of the oldest messages of the conversation. The history it receives stays complete, so the tools the conversation loaded are still available, and a subagent never receives the summary. A summary that does not end where a turn ends is ignored and every message is sent.
+- `LLMConversationCompactor` writes that summary. Before a run, it checks the context against a limit the application sets and, past it, summarizes the oldest turns with one request, starting from the previous summary. The answer is an `LLMConversationCompaction`, with the summary to use and the tokens it took. A provider failure keeps the previous summary.
+- `LLMMessage::opensTurn()` and `LLMConversationSummary::matches()` tell where a history can be cut.
+
 ## [1.20.3] - 2026-12-28
 
 ### Added

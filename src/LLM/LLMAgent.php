@@ -40,12 +40,13 @@ final readonly class LLMAgent
      *
      * @param ArrayClass<LLMMessage> $messages The input conversation history; cloned before the strategy receives it.
      * @param string|null $systemPrompt The system prompt to send on every model turn, or `null` for none.
+     * @param LLMConversationSummary|null $summary What to send in place of the messages it covers, or `null` to send them all. `$messages` still carries the complete history, which tells the tools the conversation loaded. A summary that does not end where a turn of that history ends is ignored.
      * @return LLMRun The generated messages, provider token usage and normalized stopping reason.
      * @throws Throwable A fatal program fault raised by the loop or one of its dependencies.
      */
-    public function run(ArrayClass $messages, ?string $systemPrompt = null): LLMRun
+    public function run(ArrayClass $messages, ?string $systemPrompt = null, ?LLMConversationSummary $summary = null): LLMRun
     {
-        $request = new LLMAgentRunRequest(clone $messages, $systemPrompt);
+        $request = new LLMAgentRunRequest(clone $messages, $systemPrompt, $summary);
         return new LLMAgentRuntime($request, $this->environment)->execute($this->loop);
     }
 }

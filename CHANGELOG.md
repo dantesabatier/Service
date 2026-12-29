@@ -7,6 +7,8 @@ onward.
 
 ## [Unreleased]
 
+## [1.20.6] - 2026-12-29
+
 ### Added
 
 - `LLMConversationCompaction::$failureReason` says why a conversation could not be summarized. The failure was silent.

@@ -7,6 +7,8 @@ onward.
 
 ## [Unreleased]
 
+## [1.20.4] - 2026-12-28
+
 ### Added
 
 - `LLMRun::$contextTokens`, the input and output tokens of the last turn of a run, reviews and subagents excluded. It tells about how much of the context window the conversation takes, which the totals of the run cannot, since they add up every turn. It is `0` when no turn was answered or the provider reports no usage.

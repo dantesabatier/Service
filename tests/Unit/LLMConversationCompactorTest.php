@@ -179,7 +179,7 @@ final class LLMConversationCompactorTest extends TestCase
         $compaction = $this->compact($client, $this->history(6), 1001);
 
         $this->assertSame("prompt is too long", $compaction->failureReason);
-        $this->assertSame(1351, $compaction->deferredTokens);
+        $this->assertSame(1251, $compaction->deferredTokens);
     }
 
     #[Test]
@@ -201,6 +201,47 @@ final class LLMConversationCompactorTest extends TestCase
     }
 
     #[Test]
+    public function aQuestionEstimatedAboveItsRealSizeDoesNotCancelTheWait(): void
+    {
+        $history = new ArrayClass([new LLMMessage(LLMMessageRole::user, "first"), new LLMMessage(LLMMessageRole::assistant, str_repeat("x", 90_000)), new LLMMessage(LLMMessageRole::user, str_repeat("x", 60_000))]);
+
+        $this->assertSame(0, $this->requestsAfterAFailure($history, 90_000, 104_300));
+    }
+
+    #[Test]
+    public function aQuestionAsLargeAsTheWaitIsAttemptedAgainOnTheNextMessage(): void
+    {
+        $history = new ArrayClass([new LLMMessage(LLMMessageRole::user, "first"), new LLMMessage(LLMMessageRole::assistant, str_repeat("x", 90_000)), new LLMMessage(LLMMessageRole::user, str_repeat("x", 75_000))]);
+
+        $this->assertSame(0, $this->requestsAfterAFailure($history, 90_000, 114_900));
+        $this->assertSame(1, $this->requestsAfterAFailure($history, 90_000, 115_000));
+    }
+
+    #[Test]
+    public function aWaitCountedFromAnEstimateIsLostWhenTheMeasureIsMuchLower(): void
+    {
+        $history = new ArrayClass([new LLMMessage(LLMMessageRole::user, "first"), new LLMMessage(LLMMessageRole::assistant, str_repeat("x", 270_000)), new LLMMessage(LLMMessageRole::user, str_repeat("x", 60_000))]);
+
+        $this->assertSame(0, $this->requestsAfterAFailure($history, 0, 112_000));
+        $this->assertSame(1, $this->requestsAfterAFailure($history, 0, 104_300));
+    }
+
+    #[Test]
+    public function aQuestionHeavierThanTheWaitIsNotPaidForAgainOnRetry(): void
+    {
+        $history = new ArrayClass([new LLMMessage(LLMMessageRole::user, "first"), new LLMMessage(LLMMessageRole::assistant, str_repeat("x", 90_000)), new LLMMessage(LLMMessageRole::user, str_repeat("x", 90_000))]);
+        $failing = new ReviewScriptedClient(new ArrayClass([new LLMTurn("  ", new ArrayClass(), 40, 4)]));
+
+        $failed = new LLMConversationCompactor($failing, 100_000, 100)->compact($history, 90_000);
+        $client = $this->client();
+        $retried = new LLMConversationCompactor($client, 100_000, 100)->compact($history, 90_000, null, $failed->deferredTokens);
+
+        $this->assertNotNull($failed->failureReason);
+        $this->assertSame(120_001, $retried->deferredTokens);
+        $this->assertTrue($client->requests->isEmpty);
+    }
+
+    #[Test]
     public function aWaitFromAHigherLimitIsIgnored(): void
     {
         $this->assertNotNull($this->compact($this->client(), $this->history(6), 1001, deferredTokens: 5000)->summary);
@@ -217,7 +258,7 @@ final class LLMConversationCompactorTest extends TestCase
         $this->assertSame($summary, $compaction->summary);
         $this->assertSame([40, 4], [$compaction->inputTokens, $compaction->outputTokens]);
         $this->assertSame($failureReason, $compaction->failureReason);
-        $this->assertSame(1351, $compaction->deferredTokens);
+        $this->assertSame(1251, $compaction->deferredTokens);
     }
 
     /** @return array<string, array{LLMTurn, string}> */
@@ -256,6 +297,22 @@ final class LLMConversationCompactorTest extends TestCase
     private function compact(ReviewScriptedClient $client, ArrayClass $history, int $contextTokens, ?LLMConversationSummary $summary = null, int $deferredTokens = 0): LLMConversationCompaction
     {
         return new LLMConversationCompactor($client, 1000, 350)->compact($history, $contextTokens, $summary, $deferredTokens);
+    }
+
+    /**
+     * @param ArrayClass<LLMMessage> $history
+     * @param int $contextTokens
+     * @param int $nextContextTokens
+     * @return int
+     */
+    private function requestsAfterAFailure(ArrayClass $history, int $contextTokens, int $nextContextTokens): int
+    {
+        $failed = new LLMConversationCompactor(new ReviewScriptedClient(new ArrayClass([new LLMTurn("  ", new ArrayClass(), 40, 4)])), 100_000, 100)->compact($history, $contextTokens);
+        $this->assertNotNull($failed->failureReason);
+        $client = $this->client();
+        $next = $history->appendingContentsOf(new ArrayClass([new LLMMessage(LLMMessageRole::assistant, "answer"), new LLMMessage(LLMMessageRole::user, "next")]));
+        new LLMConversationCompactor($client, 100_000, 100)->compact($next, $nextContextTokens, null, $failed->deferredTokens);
+        return $client->requests->count;
     }
 
     private function client(): ReviewScriptedClient

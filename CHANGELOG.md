@@ -7,6 +7,10 @@ onward.
 
 ## [Unreleased]
 
+### Fixed
+
+- A failed summary is not requested again too soon after a long question. Its size was estimated above the real one, and `LLMConversationCompactor` took the wait for one written under a higher limit and ignored it. A question heavier than a quarter of the limit does not cancel the wait either: it was summarized, and paid for, on every retry.
+
 ## [1.20.6] - 2026-12-29
 
 ### Added

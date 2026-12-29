@@ -57,7 +57,7 @@ final readonly class LLMConversationCompactor
      * @param ArrayClass<LLMMessage> $messages The complete history, the messages already summarized included.
      * @param int $contextTokens What the latest run measured in `LLMRun::$contextTokens`, or `0` to estimate it from the messages. The messages after the last answer, which it could not measure, are estimated and added.
      * @param LLMConversationSummary|null $summary The summary the conversation already has. One that does not end where a turn ends is discarded.
-     * @param int $deferredTokens The `LLMConversationCompaction::$deferredTokens` of the previous call, or `0` for none. One written under a higher limit is ignored, so lowering the limit takes effect at once.
+     * @param int $deferredTokens The `LLMConversationCompaction::$deferredTokens` of the previous call, or `0` for none. One too far away was written under a higher limit and is ignored, so lowering the limit takes effect at once; it counts from the measure unless the question alone exceeds it, because an estimate above the real size would look the same.
      * @return LLMConversationCompaction
      * @throws Exception
      */
@@ -65,10 +65,11 @@ final readonly class LLMConversationCompactor
     {
         $summary = $summary?->matches($messages) === true ? $summary : null;
         $start = $summary->messageCount ?? 0;
-        $contextTokens = $contextTokens > 0 ? $contextTokens + $this->unmeasuredTokens($messages, $start) : $this->estimatedTokens(new ArrayClass($messages->dropFirst($start)));
+        $measuredTokens = $contextTokens > 0 ? $contextTokens : $this->estimatedTokens(new ArrayClass($messages->dropFirst($start)));
+        $contextTokens = $contextTokens > 0 ? $contextTokens + $this->unmeasuredTokens($messages, $start) : $measuredTokens;
         $deferredTokens = max(0, $deferredTokens);
         $minimumTokens = intdiv($this->maximumTokens, self::minimumFraction);
-        $retryTokens = max(0, $contextTokens + $minimumTokens);
+        $retryTokens = max(0, $measuredTokens + $minimumTokens, $contextTokens + 1);
         $isDeferred = $contextTokens < $deferredTokens && $deferredTokens - $contextTokens <= $minimumTokens;
         $end = $contextTokens > $this->maximumTokens && !$isDeferred ? $this->retainedIndex($messages, $start) : null;
         if ($end === null) {

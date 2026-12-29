@@ -59,7 +59,7 @@ final class ErrorResponder extends Responder
                         AuthenticationScheme::bearer => sprintf("Bearer realm=\"%s\", error=\"%s\", error_description=\"%s\"", $realm, $localizedDescription, $localizedFailureReason ?? ""),
                         default => sprintf("%s realm=\"%s\"", $scheme->value, $realm),
                     };
-                    $headerFields["WWW-Authenticate"] = $this->resourceMetadataChallenge() ?? $schemeHeader;
+                    $headerFields["WWW-Authenticate"] = $this->resourceMetadataChallenge ?? $schemeHeader;
                 }
                 if ($throwable instanceof TooManyRequestsException) {
                     $headerFields["Retry-After"] = (string)$throwable->retryAfter;
@@ -77,19 +77,22 @@ final class ErrorResponder extends Responder
     private bool $isDevelopmentMode {
         get => $this->isDevelopmentMode ??= $this->environment[ApplicationEnvironmentKey] === ApplicationEnvironmentDevelopment;
     }
-    private Throwable $throwable;
-
-    /** An MCP client starts the authorization from this challenge whatever it presented, and tells a refused token from an absent one by `invalid_token`, the code RFC 6750 gives it. */
-    private function resourceMetadataChallenge(): ?string
-    {
-        $request = $this->request;
-        $configuration = new OAuthConfiguration($this->environment);
-        if (!string_is_equal($request->url->path, MCPEndpointPath, CompareOptions::caseInsensitive) || !$configuration->isEnabled) {
-            return null;
+    /** @var string|null An MCP client starts the authorization from this challenge whatever it presented, and tells a refused token from an absent one by `invalid_token`, the code RFC 6750 gives it. */
+    private ?string $resourceMetadataChallenge {
+        get {
+            if (isset($this->resourceMetadataChallenge)) {
+                return $this->resourceMetadataChallenge;
+            }
+            $request = $this->request;
+            $configuration = new OAuthConfiguration($this->environment);
+            if (!string_is_equal($request->url->path, MCPEndpointPath, CompareOptions::caseInsensitive) || !$configuration->isEnabled) {
+                return null;
+            }
+            $error = $request->authorizationHeader->scheme === AuthenticationScheme::bearer ? "error=\"invalid_token\", " : "";
+            return $this->resourceMetadataChallenge = "Bearer {$error}resource_metadata=\"$configuration->resourceMetadataURL\"";
         }
-        $error = $request->authorizationHeader->scheme === AuthenticationScheme::bearer ? "error=\"invalid_token\", " : "";
-        return "Bearer {$error}resource_metadata=\"$configuration->resourceMetadataURL\"";
     }
+    private Throwable $throwable;
 
     public function handle(Throwable $throwable): never
     {

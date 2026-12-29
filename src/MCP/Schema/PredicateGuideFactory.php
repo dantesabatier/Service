@@ -19,35 +19,11 @@ use const Sabatier\Service\MCPPredicateExamplesFilenameKey;
  * are loaded from a localized JSON bundle resource; the filename can be
  * overridden via the `MCPPredicateExamplesFilenameKey` environment variable.
  */
-final readonly class PredicateGuideFactory
+final class PredicateGuideFactory
 {
-    public function make(): PredicateGuide
-    {
-        return new PredicateGuide(
-            [
-                "%K" => "Key path — use dot notation to traverse relationships (e.g. \"area.name\", \"category.name\")",
-                "%s" => "String, boolean, string enum value, or array (for IN and BETWEEN). For BETWEEN pass a two-element array: predicate=\"%K BETWEEN %s\", arguments=[\"total\", [100, 500]]",
-                "%@" => "Alias of %s (object placeholder retained for format-string compatibility).",
-                "%d" => "Integer or integer enum value",
-                "%f" => "Float",
-            ],
-            [
-                "=", "!=", "<", ">", "<=", ">=",
-                "CONTAINS[cd]", "LIKE[cd]", "IN", "BETWEEN",
-                "ANY", "ALL", "NONE",
-                "AND", "OR", "NOT",
-            ],
-            [...$this->baseExamples(), ...$this->loadExamples()],
-            $this->rules()
-        );
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function rules(): array
-    {
-        return [
+    /** @var list<string> */
+    private array $rules {
+        get => $this->rules ??= [
             "The number of arguments must equal the number of placeholders exactly — one element per placeholder, in the same order. %K counts as a placeholder: if %K appears twice, the key path must appear twice in arguments. A key path or value written in the format itself takes no argument.",
             "Match the placeholder to the attribute type: string, boolean, mixed, array (for IN and BETWEEN) and string enum value → %s; integer, objectID and integer enum value → %d; float → %f.",
             "For an enum attribute, the schema's \"cases\" map gives each case name its value. Pass the value, never the case name: with {\"completed\": 2}, pass 2 with %d, not \"completed\" with %s.",
@@ -60,13 +36,9 @@ final readonly class PredicateGuideFactory
             "Temporal variables can stand for an argument and are resolved server-side before the placeholders are evaluated: \$TODAY and \$NOW (Y-m-d\\TH:i:s), \$WEEK_START and \$WEEK_END (Monday and Sunday), \$MONTH_START and \$MONTH_END, \$YEAR_START and \$YEAR_END, all Y-m-d except \$NOW. Example, this week so far: predicate=\"%K >= %s\", arguments=[\"creationDate\", \"\$WEEK_START\"]. The variables ending in _END are the start of that last day: for a range that includes it, pass the day after as a date.",
         ];
     }
-
-    /**
-     * @return list<string>
-     */
-    private function baseExamples(): array
-    {
-        return [
+    /** @var list<string> */
+    private array $baseExamples {
+        get => $this->baseExamples ??= [
             "Equality (string): predicate=\"%K = %s\", arguments=[\"name\", \"Acme\"]",
             "Equality (integer enum — pass the mapped value, never the case name): predicate=\"%K = %d\", arguments=[\"status\", 2]",
             "Equality (string enum — pass the mapped value, never the case name): predicate=\"%K = %s\", arguments=[\"status\", \"active\"]",
@@ -85,6 +57,27 @@ final readonly class PredicateGuideFactory
             "A total over the related objects, with the operator after the attribute (also @avg, @min and @max): predicate=\"%K > %d\", arguments=[\"products.quantity.@sum\", 100]",
             "Several conditions on the same related object: predicate=\"SUBQUERY(%K, \$product, \$product.quantity > %d AND \$product.name CONTAINS[cd] %s).@count > %d\", arguments=[\"products\", 100, \"logo\", 0]",
         ];
+    }
+
+    public function make(): PredicateGuide
+    {
+        return new PredicateGuide(
+            [
+                "%K" => "Key path — use dot notation to traverse relationships (e.g. \"area.name\", \"category.name\")",
+                "%s" => "String, boolean, string enum value, or array (for IN and BETWEEN). For BETWEEN pass a two-element array: predicate=\"%K BETWEEN %s\", arguments=[\"total\", [100, 500]]",
+                "%@" => "Alias of %s (object placeholder retained for format-string compatibility).",
+                "%d" => "Integer or integer enum value",
+                "%f" => "Float",
+            ],
+            [
+                "=", "!=", "<", ">", "<=", ">=",
+                "CONTAINS[cd]", "LIKE[cd]", "IN", "BETWEEN",
+                "ANY", "ALL", "NONE",
+                "AND", "OR", "NOT",
+            ],
+            [...$this->baseExamples, ...$this->loadExamples()],
+            $this->rules
+        );
     }
 
     /**

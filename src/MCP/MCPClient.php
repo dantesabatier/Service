@@ -52,6 +52,10 @@ final class MCPClient
     private Dictionary $clientInfo {
         get => $this->clientInfo ??= new Dictionary(["name" => $this->clientName, "version" => $this->clientVersion]);
     }
+    /** @var Dictionary<mixed> Rebuilt on every read, since the negotiation changes the protocol version. */
+    private Dictionary $meta {
+        get => new Dictionary([MCPProtocolVersionMetaKey => $this->protocolVersion, MCPClientCapabilitiesMetaKey => new stdClass(), MCPClientInfoMetaKey => $this->clientInfo]);
+    }
 
     /**
      * @param MCPTransport $transport The mechanism that sends JSON-RPC messages.
@@ -410,7 +414,7 @@ final class MCPClient
     private function send(MCPMethod $method, ?Dictionary $params, ?float $timeout): array
     {
         if ($this->isStateless) {
-            $params = ($params ?? new Dictionary())->merging(["_meta" => $this->meta()]);
+            $params = ($params ?? new Dictionary())->merging(["_meta" => $this->meta]);
         }
         $headers = $this->headers($method, $params);
         $identifier = $this->nextIdentifier++;
@@ -452,12 +456,6 @@ final class MCPClient
             self::inputRequiredResultType => throw new MCPClientException("The MCP server asked for client input, which this client cannot provide: it declares no client capabilities.", false),
             default => throw new MCPClientException(is_string($resultType) ? "The MCP server returned the unknown result type $resultType." : "The MCP server returned a result type that is not a string.", false),
         };
-    }
-
-    /** @return Dictionary<mixed> */
-    private function meta(): Dictionary
-    {
-        return new Dictionary([MCPProtocolVersionMetaKey => $this->protocolVersion, MCPClientCapabilitiesMetaKey => new stdClass(), MCPClientInfoMetaKey => $this->clientInfo]);
     }
 
     /**

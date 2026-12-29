@@ -32,6 +32,24 @@ final class ToolCallToPersistentHistoryChangeRequestAdapter
     public PersistentHistoryChangeRequest $changeRequest {
         get => $this->changeRequest ??= $this->build();
     }
+    private PersistentHistoryChangeRequest $fetchScope {
+        get {
+            if (isset($this->fetchScope)) {
+                return $this->fetchScope;
+            }
+            $arguments = $this->arguments;
+            if ($date = $arguments[PersistentHistoryAfterDateKey]) {
+                return $this->fetchScope = PersistentHistoryChangeRequest::fetchHistoryAfterDate($this->date($date));
+            }
+            if (($transaction = $arguments[PersistentHistoryAfterTransactionKey]) !== null) {
+                return $this->fetchScope = PersistentHistoryChangeRequest::fetchHistoryAfterTransaction($this->transaction($transaction));
+            }
+            if ($token = $arguments[PersistentHistoryAfterTokenKey]) {
+                return $this->fetchScope = PersistentHistoryChangeRequest::fetchHistoryAfterToken($this->token($token));
+            }
+            fatal_error("A scope is required: \"" . PersistentHistoryAfterDateKey . "\", \"" . PersistentHistoryAfterTransactionKey . "\" or \"" . PersistentHistoryAfterTokenKey . "\" to fetch, \"" . PersistentHistoryBeforeDateKey . "\", \"" . PersistentHistoryBeforeTransactionKey . "\" or \"" . PersistentHistoryBeforeTokenKey . "\" to purge.");
+        }
+    }
 
     /**
      * @param Dictionary<mixed> $arguments The arguments the caller supplied.
@@ -52,26 +70,11 @@ final class ToolCallToPersistentHistoryChangeRequestAdapter
         if ($token = $arguments[PersistentHistoryBeforeTokenKey]) {
             return PersistentHistoryChangeRequest::deleteHistoryBeforeToken($this->token($token));
         }
-        $changeRequest = $this->fetchScope();
+        $changeRequest = $this->fetchScope;
         if (($resultType = $arguments[PersistentHistoryResultTypeKey]) !== null) {
             $changeRequest->resultType = PersistentHistoryResultType::tryFrom((int)(string)$resultType) ?? fatal_error("Invalid resultType \"$resultType\". Accepted values: " . new ArrayClass(PersistentHistoryResultType::cases())->map(fn(PersistentHistoryResultType $type): string => "$type->value ($type->name)")->join(", ") . ".");
         }
         return $changeRequest;
-    }
-
-    private function fetchScope(): PersistentHistoryChangeRequest
-    {
-        $arguments = $this->arguments;
-        if ($date = $arguments[PersistentHistoryAfterDateKey]) {
-            return PersistentHistoryChangeRequest::fetchHistoryAfterDate($this->date($date));
-        }
-        if (($transaction = $arguments[PersistentHistoryAfterTransactionKey]) !== null) {
-            return PersistentHistoryChangeRequest::fetchHistoryAfterTransaction($this->transaction($transaction));
-        }
-        if ($token = $arguments[PersistentHistoryAfterTokenKey]) {
-            return PersistentHistoryChangeRequest::fetchHistoryAfterToken($this->token($token));
-        }
-        fatal_error("A scope is required: \"" . PersistentHistoryAfterDateKey . "\", \"" . PersistentHistoryAfterTransactionKey . "\" or \"" . PersistentHistoryAfterTokenKey . "\" to fetch, \"" . PersistentHistoryBeforeDateKey . "\", \"" . PersistentHistoryBeforeTransactionKey . "\" or \"" . PersistentHistoryBeforeTokenKey . "\" to purge.");
     }
 
     private function date(mixed $date): Date

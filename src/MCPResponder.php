@@ -70,6 +70,16 @@ final class MCPResponder extends Responder
     private MCPTransportGuard $guard {
         get => $this->guard ??= new MCPTransportGuard($this->subject);
     }
+    /** @var string|null The JSON-RPC method the body invokes, or null when it names none. Read straight from the request because the guard runs before parsing, and a notification parses to no message at all. */
+    private ?string $method {
+        get {
+            if (isset($this->method)) {
+                return $this->method;
+            }
+            $method = $this->request->parameters["method"];
+            return $this->method = is_string($method) && $method !== "" ? $method : null;
+        }
+    }
     private MCPServerDescription $serverDescription {
         get => $this->serverDescription ??= new MCPServerDescription();
     }
@@ -109,7 +119,7 @@ final class MCPResponder extends Responder
     private function handle(): mixed
     {
         $request = $this->request;
-        $result = $this->guard->enforce($request, $this->method()) ?? $this->dispatch($request);
+        $result = $this->guard->enforce($request, $this->method) ?? $this->dispatch($request);
         if ($result instanceof JSONRPCError && $result->statusCode !== null) {
             $this->statusCode = $result->statusCode;
         }
@@ -130,17 +140,5 @@ final class MCPResponder extends Responder
         $protocolVersion = $context->isStateless ? $context->protocolVersion : $this->guard->touchSession($request)?->protocolVersion;
         $result = new MCPRequestHandler(new JSONRPCRequestParser(), new MethodDispatcher($this->initializeHandler, new ToolsListHandler($this->registry), new ToolsCallHandler($this->registry, $protocolVersion ?? MCPProtocolVersionLatestStable), new ResourcesListHandler($this->resourceRegistry), new ResourcesReadHandler($this->resourceRegistry), new DiscoverHandler($this->serverDescription), $context->isStateless))->handle($request);
         return $context->isStateless && $result instanceof JsonSerializable && !$result instanceof JSONRPCError ? new StatelessResult($result, $this->serverDescription->serverInfo) : $result;
-    }
-
-    /**
-     * Returns the JSON-RPC method the body invokes, or null when it names none.
-     *
-     * Read straight from the request rather than from the parsed message, because the guard
-     * runs before parsing and a notification parses to no message at all.
-     */
-    private function method(): ?string
-    {
-        $method = $this->request->parameters["method"];
-        return is_string($method) && $method !== "" ? $method : null;
     }
 }

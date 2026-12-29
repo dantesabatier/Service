@@ -28,7 +28,7 @@ final class LLMConversationCompactorTest extends TestCase
         $client = $this->client();
         $summary = new LLMConversationSummary("earlier", 2);
 
-        $compaction = $this->compact($client, $this->history(5), 1000, $summary);
+        $compaction = $this->compact($client, $this->history(5), 900, $summary);
 
         $this->assertSame($summary, $compaction->summary);
         $this->assertSame(0, $compaction->inputTokens);
@@ -89,6 +89,29 @@ final class LLMConversationCompactorTest extends TestCase
         $this->assertSame(1, $client->requests->count);
     }
 
+    /** @param ArrayClass<LLMMessage> $unmeasured */
+    #[Test]
+    #[DataProvider("unmeasuredMessages")]
+    public function whatFollowsTheLastAnswerIsAddedToTheMeasure(ArrayClass $unmeasured): void
+    {
+        $client = $this->client();
+        $history = new ArrayClass($this->history(6)->dropLast(1));
+
+        $this->assertNull($this->compact($client, $history, 900)->summary);
+        $this->assertNotNull($this->compact($client, $history->appendingContentsOf($unmeasured), 900)->summary);
+        $this->assertSame(1, $client->requests->count);
+    }
+
+    /** @return array<string, array{ArrayClass<LLMMessage>}> */
+    public static function unmeasuredMessages(): array
+    {
+        return [
+            "a long question" => [new ArrayClass([new LLMMessage(LLMMessageRole::user, str_repeat("x", 303))])],
+            "an image" => [new ArrayClass([new LLMMessage(LLMMessageRole::user, "look", images: new ArrayClass([new Dictionary(["mimeType" => "image/png", "data" => "bytes"])]))])],
+            "the result of an approved call" => [new ArrayClass([new LLMMessage(LLMMessageRole::tool, str_repeat("x", 303), toolCallId: "a")])],
+        ];
+    }
+
     #[Test]
     public function turnsTooLightToBeWorthARequestWait(): void
     {
@@ -144,11 +167,48 @@ final class LLMConversationCompactorTest extends TestCase
 
         $this->assertSame($summary, $compaction->summary);
         $this->assertSame(0, $compaction->inputTokens);
+        $this->assertSame("The LLM provider returned HTTP 503", $compaction->failureReason);
+        $this->assertSame(0, $compaction->deferredTokens);
+    }
+
+    #[Test]
+    public function aDefinitiveProviderFailureWaits(): void
+    {
+        $client = new ReviewScriptedClient(new ArrayClass(), fn(int $request): never => throw new LLMProviderException("prompt is too long"));
+
+        $compaction = $this->compact($client, $this->history(6), 1001);
+
+        $this->assertSame("prompt is too long", $compaction->failureReason);
+        $this->assertSame(1351, $compaction->deferredTokens);
+    }
+
+    #[Test]
+    public function aFailedSummaryIsNotAttemptedAgainUntilTheContextGrows(): void
+    {
+        $client = $this->client();
+
+        $waiting = $this->compact($client, $this->history(6), 1250, deferredTokens: 1351);
+
+        $this->assertTrue($client->requests->isEmpty);
+        $this->assertNull($waiting->failureReason);
+        $this->assertSame(1351, $waiting->deferredTokens);
+
+        $attempted = $this->compact($client, $this->history(6), 1251, deferredTokens: $waiting->deferredTokens);
+
+        $this->assertNotNull($attempted->summary);
+        $this->assertNull($attempted->failureReason);
+        $this->assertSame(0, $attempted->deferredTokens);
+    }
+
+    #[Test]
+    public function aWaitFromAHigherLimitIsIgnored(): void
+    {
+        $this->assertNotNull($this->compact($this->client(), $this->history(6), 1001, deferredTokens: 5000)->summary);
     }
 
     #[Test]
     #[DataProvider("unusableTurns")]
-    public function anUnusableAnswerKeepsThePreviousSummaryAndItsTokens(LLMTurn $turn): void
+    public function anUnusableAnswerKeepsThePreviousSummaryAndItsTokens(LLMTurn $turn, string $failureReason): void
     {
         $summary = new LLMConversationSummary("earlier", 2);
 
@@ -156,15 +216,17 @@ final class LLMConversationCompactorTest extends TestCase
 
         $this->assertSame($summary, $compaction->summary);
         $this->assertSame([40, 4], [$compaction->inputTokens, $compaction->outputTokens]);
+        $this->assertSame($failureReason, $compaction->failureReason);
+        $this->assertSame(1351, $compaction->deferredTokens);
     }
 
-    /** @return array<string, array{LLMTurn}> */
+    /** @return array<string, array{LLMTurn, string}> */
     public static function unusableTurns(): array
     {
         return [
-            "empty" => [new LLMTurn("  ", new ArrayClass(), 40, 4)],
-            "cut short" => [new LLMTurn("half a summ", new ArrayClass(), 40, 4, stopReason: LLMTurnStopReason::outputLimit)],
-            "refused" => [new LLMTurn("I cannot", new ArrayClass(), 40, 4, stopReason: LLMTurnStopReason::refusal)],
+            "empty" => [new LLMTurn("  ", new ArrayClass(), 40, 4), "The model answered an empty summary."],
+            "cut short" => [new LLMTurn("half a summ", new ArrayClass(), 40, 4, stopReason: LLMTurnStopReason::outputLimit), "The model did not finish the summary: outputLimit."],
+            "refused" => [new LLMTurn("I cannot", new ArrayClass(), 40, 4, stopReason: LLMTurnStopReason::refusal), "The model did not finish the summary: refusal."],
         ];
     }
 
@@ -188,11 +250,12 @@ final class LLMConversationCompactorTest extends TestCase
      * @param ArrayClass<LLMMessage> $history
      * @param int $contextTokens
      * @param LLMConversationSummary|null $summary
+     * @param int $deferredTokens
      * @return LLMConversationCompaction
      */
-    private function compact(ReviewScriptedClient $client, ArrayClass $history, int $contextTokens, ?LLMConversationSummary $summary = null): LLMConversationCompaction
+    private function compact(ReviewScriptedClient $client, ArrayClass $history, int $contextTokens, ?LLMConversationSummary $summary = null, int $deferredTokens = 0): LLMConversationCompaction
     {
-        return new LLMConversationCompactor($client, 1000, 350)->compact($history, $contextTokens, $summary);
+        return new LLMConversationCompactor($client, 1000, 350)->compact($history, $contextTokens, $summary, $deferredTokens);
     }
 
     private function client(): ReviewScriptedClient

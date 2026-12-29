@@ -7,6 +7,15 @@ onward.
 
 ## [Unreleased]
 
+### Added
+
+- `LLMConversationCompaction::$failureReason` says why a conversation could not be summarized. The failure was silent.
+- `LLMConversationCompaction::$deferredTokens`, which `LLMConversationCompactor::compact()` accepts back as its last argument. After a summary that came empty, cut short or refused, or an error the provider would repeat, no request is made until the context grows by a quarter of the limit. The application has to store it; without it, a failed summary is requested and paid for again on every message.
+
+### Fixed
+
+- `LLMConversationCompactor` adds to `contextTokens` an estimate of the messages after the last answer. A long question, an image or the result of an approved call was not counted, so the conversation could pass the limit without being summarized.
+
 ## [1.20.5] - 2026-12-29
 
 ### Added

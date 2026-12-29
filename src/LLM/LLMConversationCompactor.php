@@ -12,11 +12,11 @@ use function Sabatier\Foundation\fatal_error;
 /**
  * Summarizes the oldest turns of a conversation with one request, once its context passes a limit, so the next run can send the summary in their place.
  *
- * It cuts only between complete turns, and the latest one, which holds the question to answer, is never summarized. A later summary is written from the previous one and the turns since, so each message is read once. When the provider fails or answers nothing usable the conversation keeps the summary it had: the next run is longer than wanted, but not lost.
+ * It cuts only between complete turns, and the latest one, which holds the question to answer, is never summarized. A later summary is written from the previous one and the turns since, so each message is read once. When the provider fails or answers nothing usable the conversation keeps the summary it had: the next run is longer than wanted, but not lost. A failure that would repeat itself is not paid for on every message: the next attempt waits until the context has grown.
  */
 final readonly class LLMConversationCompactor
 {
-    /** Turns lighter than this fraction of the limit are not worth a request, and the prompt cache it discards. Without it, a conversation whose instructions or latest turns are what fills the context would be summarized on every message. */
+    /** Turns lighter than this fraction of the limit are not worth a request, and the prompt cache it discards; it is also what the context must grow before a failed summary is attempted again. Without it, a conversation whose instructions or latest turns are what fills the context would be summarized on every message. */
     private const int minimumFraction = 4;
     /** JSON and Spanish take fewer bytes per token than the four usual in English. */
     private const int bytesPerToken = 3;
@@ -55,35 +55,44 @@ final readonly class LLMConversationCompactor
      * Summarizes the conversation if it needs it. Call it before a run, with the question the run will answer already in the history.
      *
      * @param ArrayClass<LLMMessage> $messages The complete history, the messages already summarized included.
-     * @param int $contextTokens What the latest run measured in `LLMRun::$contextTokens`, or `0` to estimate it from the messages.
+     * @param int $contextTokens What the latest run measured in `LLMRun::$contextTokens`, or `0` to estimate it from the messages. The messages after the last answer, which it could not measure, are estimated and added.
      * @param LLMConversationSummary|null $summary The summary the conversation already has. One that does not end where a turn ends is discarded.
+     * @param int $deferredTokens The `LLMConversationCompaction::$deferredTokens` of the previous call, or `0` for none. One written under a higher limit is ignored, so lowering the limit takes effect at once.
      * @return LLMConversationCompaction
      * @throws Exception
      */
-    public function compact(ArrayClass $messages, int $contextTokens = 0, ?LLMConversationSummary $summary = null): LLMConversationCompaction
+    public function compact(ArrayClass $messages, int $contextTokens = 0, ?LLMConversationSummary $summary = null, int $deferredTokens = 0): LLMConversationCompaction
     {
         $summary = $summary?->matches($messages) === true ? $summary : null;
         $start = $summary->messageCount ?? 0;
-        $contextTokens = $contextTokens > 0 ? $contextTokens : $this->estimatedTokens(new ArrayClass($messages->dropFirst($start)));
-        $end = $contextTokens > $this->maximumTokens ? $this->retainedIndex($messages, $start) : null;
+        $contextTokens = $contextTokens > 0 ? $contextTokens + $this->unmeasuredTokens($messages, $start) : $this->estimatedTokens(new ArrayClass($messages->dropFirst($start)));
+        $deferredTokens = max(0, $deferredTokens);
+        $minimumTokens = intdiv($this->maximumTokens, self::minimumFraction);
+        $retryTokens = max(0, $contextTokens + $minimumTokens);
+        $isDeferred = $contextTokens < $deferredTokens && $deferredTokens - $contextTokens <= $minimumTokens;
+        $end = $contextTokens > $this->maximumTokens && !$isDeferred ? $this->retainedIndex($messages, $start) : null;
         if ($end === null) {
-            return new LLMConversationCompaction($summary);
+            return new LLMConversationCompaction($summary, deferredTokens: $deferredTokens);
         }
         $covered = new ArrayClass($messages->prefix($end));
         $conversation = new ArrayClass($covered->dropFirst($start))->filter(fn(LLMMessage $message): bool => $message->role !== LLMMessageRole::system);
         if ($this->estimatedTokens($conversation) * self::minimumFraction < $this->maximumTokens) {
-            return new LLMConversationCompaction($summary);
+            return new LLMConversationCompaction($summary, deferredTokens: $deferredTokens);
         }
         $material = new Dictionary(["summary" => $summary?->text, "conversation" => $conversation->map(fn(LLMMessage $message): Dictionary => $this->entry($message))]);
         $content = json_encode($material, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
         try {
             $turn = $this->client->complete(new ArrayClass([new LLMMessage(LLMMessageRole::user, $content)]), new ArrayClass(), self::instructions);
-        } catch (LLMProviderException) {
-            return new LLMConversationCompaction($summary);
+        } catch (LLMProviderException $exception) {
+            return new LLMConversationCompaction($summary, failureReason: $exception->getMessage(), deferredTokens: $exception->isTransient ? 0 : $retryTokens);
         }
         $text = trim((string)$turn->text);
-        $isUsable = $turn->stopReason === LLMTurnStopReason::completed && $text !== "";
-        return new LLMConversationCompaction($isUsable ? new LLMConversationSummary($text, $end) : $summary, $turn->inputTokens, $turn->outputTokens, $turn->cacheCreationInputTokens, $turn->cacheReadInputTokens);
+        $failureReason = match (true) {
+            $turn->stopReason !== LLMTurnStopReason::completed => "The model did not finish the summary: {$turn->stopReason->value}.",
+            $text === "" => "The model answered an empty summary.",
+            default => null,
+        };
+        return new LLMConversationCompaction($failureReason === null ? new LLMConversationSummary($text, $end) : $summary, $turn->inputTokens, $turn->outputTokens, $turn->cacheCreationInputTokens, $turn->cacheReadInputTokens, $failureReason, $failureReason === null ? 0 : $retryTokens);
     }
 
     /**
@@ -112,11 +121,22 @@ final readonly class LLMConversationCompactor
 
     /**
      * @param ArrayClass<LLMMessage> $messages
-     * @return int
+     * @param int $start
+     * @return int<0, max>
+     */
+    private function unmeasuredTokens(ArrayClass $messages, int $start): int
+    {
+        $answerIndex = $messages->lastIndex(fn(LLMMessage $message): bool => $message->role === LLMMessageRole::assistant) ?? -1;
+        return $this->estimatedTokens(new ArrayClass($messages->dropFirst(max($start, $answerIndex + 1))));
+    }
+
+    /**
+     * @param ArrayClass<LLMMessage> $messages
+     * @return int<0, max>
      */
     private function estimatedTokens(ArrayClass $messages): int
     {
-        return (int)$messages->map(fn(LLMMessage $message): int => $this->tokens($message))->sum();
+        return max(0, (int)$messages->map(fn(LLMMessage $message): int => $this->tokens($message))->sum());
     }
 
     private function tokens(LLMMessage $message): int

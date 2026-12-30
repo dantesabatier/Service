@@ -7,6 +7,10 @@ onward.
 
 ## [Unreleased]
 
+### Fixed
+
+- An `own` scope on the entity of the users reaches only the account of whoever asks. An account declares no `#[Owner]`, and a row without an owner is open to everybody, so with `User:update:own` anybody could change the account of anybody else.
+
 ## [1.22.0] - 2026-12-29
 
 ### Changed

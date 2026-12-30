@@ -406,6 +406,27 @@ final class PrivateResourceTest extends TestCase
     }
 
     /**
+     * @throws Exception
+     */
+    #[Test]
+    public function anOwnScopeOnAccountsReachesOnlyTheAccountOfTheSubject(): void
+    {
+        $policy = $this->policy(true, "PrivateAccount:update:own");
+        $this->assertSame("lovelace", $this->update("PrivateAccount", "ada", ["username" => "lovelace"], $policy)["username"]);
+        $this->expectException(ForbiddenException::class);
+        $this->update("PrivateAccount", "bob", ["username" => "robert"], $policy);
+    }
+
+    /**
+     * @throws Exception
+     */
+    #[Test]
+    public function aScopeOnEveryAccountWinsOverTheOwnOne(): void
+    {
+        $this->assertSame("robert", $this->update("PrivateAccount", "bob", ["username" => "robert"], $this->policy(true, "PrivateAccount:update:own", "PrivateAccount:update:all"))["username"]);
+    }
+
+    /**
      * @param string $name
      * @return PrivateAccountFixture
      * @throws Exception
@@ -504,12 +525,13 @@ final class PrivateResourceTest extends TestCase
      * @param string $entityName
      * @param string $name
      * @param array<string, mixed> $values
+     * @param FieldLevelSecurityPolicy|null $policy
      * @return Dictionary<mixed>
      * @throws Exception
      */
-    private function update(string $entityName, string $name, array $values): Dictionary
+    private function update(string $entityName, string $name, array $values, ?FieldLevelSecurityPolicy $policy = null): Dictionary
     {
-        return new UpdatePersistentSpaceOperation($this->context, $this->policy(), $this->description($entityName), $this->ids[$name], Dictionary::dictionaryWithArray($values))->perform();
+        return new UpdatePersistentSpaceOperation($this->context, $policy ?? $this->policy(), $this->description($entityName), $this->ids[$name], Dictionary::dictionaryWithArray($values))->perform();
     }
 
     /**
@@ -524,8 +546,8 @@ final class PrivateResourceTest extends TestCase
         return new CreatePersistentSpaceOperation($this->context, $this->policy(), $this->description($entityName), Dictionary::dictionaryWithArray($values))->perform();
     }
 
-    private function policy(bool $isSecurityEnabled = true): FieldLevelSecurityPolicy
+    private function policy(bool $isSecurityEnabled = true, string ...$scopes): FieldLevelSecurityPolicy
     {
-        return new FieldLevelSecurityPolicy(new AuthorizationContext($this->ada, new ArrayClass(), $isSecurityEnabled));
+        return new FieldLevelSecurityPolicy(new AuthorizationContext($this->ada, new ArrayClass($scopes), $isSecurityEnabled));
     }
 }

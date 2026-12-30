@@ -29,10 +29,8 @@ final class OwnerResolver
                 return $this->owner;
             }
             $this->isOwnerResolved = true;
-            if (!($keyPath = self::getOwnerKeyPath($this->resource::class))) {
-                return $this->owner = null;
-            }
-            $value = $this->resource->valueForKeyPath($keyPath);
+            // A user who names no owner is their own: with none, an `own` scope would let anybody write the account.
+            $value = ($keyPath = self::getOwnerKeyPath($this->resource::class)) ? $this->resource->valueForKeyPath($keyPath) : $this->resource;
             return $this->owner = $value instanceof Authorizable ? $value : null;
         }
     }
